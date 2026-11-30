@@ -51,6 +51,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<BitacoraPsicosocial> BitacorasPsicosociales { get; set; } = null!;
     public DbSet<Asistencia> Asistencias { get; set; } = null!;
     public DbSet<AtrasoLlegada> AtrasosLlegada { get; set; } = null!;
+    public DbSet<AutorizadoRetiro> AutorizadosRetiro { get; set; } = null!;
     public DbSet<SesionClase> SesionesClase { get; set; } = null!;
     public DbSet<ReemplazoClase> ReemplazosClase { get; set; } = null!;
     public DbSet<EventoCalendario> EventosCalendario { get; set; } = null!;
@@ -147,6 +148,12 @@ public class ApplicationDbContext : DbContext
             e.ToTable("AtrasosLlegada");
             e.HasIndex(a => new { a.ColegioId, a.Fecha });
             e.HasOne(a => a.Estudiante).WithMany().HasForeignKey(a => a.EstudianteId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AutorizadoRetiro>(e =>
+        {
+            e.ToTable("AutorizadosRetiro");
+            e.HasIndex(x => new { x.EstudianteId, x.Activo });
+            e.HasOne(x => x.Estudiante).WithMany().HasForeignKey(x => x.EstudianteId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<Asistencia>(e =>
         {

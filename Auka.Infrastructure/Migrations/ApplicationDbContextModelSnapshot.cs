@@ -268,91 +268,6 @@ namespace Auka.Infrastructure.Migrations
                     b.ToTable("Asistencias", (string)null);
                 });
 
-            modelBuilder.Entity("Auka.Application.Entities.SesionClase", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("BloqueJornadaId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("CursoId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("Fecha")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("FinUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime>("InicioUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("ProfesorId")
-                        .HasColumnType("integer");
-
-                    b.Property<bool>("Reemplazo")
-                        .HasColumnType("boolean");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ColegioId", "Fecha");
-
-                    b.HasIndex("CursoId", "BloqueJornadaId", "Fecha");
-
-                    b.ToTable("SesionesClase", (string)null);
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.ReemplazoClase", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("AsignadoPorId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("BloqueJornadaId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("CreadoUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("CursoId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("Fecha")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Motivo")
-                        .HasColumnType("text");
-
-                    b.Property<int>("ProfesorId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("TitularId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CursoId", "BloqueJornadaId", "Fecha");
-
-                    b.HasIndex("ProfesorId", "Fecha");
-
-                    b.ToTable("ReemplazosClase", (string)null);
-                });
-
             modelBuilder.Entity("Auka.Application.Entities.AtrasoLlegada", b =>
                 {
                     b.Property<int>("Id")
@@ -390,6 +305,54 @@ namespace Auka.Infrastructure.Migrations
                     b.HasIndex("ColegioId", "Fecha");
 
                     b.ToTable("AtrasosLlegada", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.AutorizadoRetiro", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Parentesco")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("QuitadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RegistradoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Rut")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Telefono")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstudianteId", "Activo");
+
+                    b.ToTable("AutorizadosRetiro", (string)null);
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.BitacoraPsicosocial", b =>
@@ -456,6 +419,37 @@ namespace Auka.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("BloquesHorarios", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.BloqueJornada", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeSpan>("HoraFin")
+                        .HasColumnType("interval");
+
+                    b.Property<TimeSpan>("HoraInicio")
+                        .HasColumnType("interval");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ColegioId", "Orden")
+                        .IsUnique();
+
+                    b.ToTable("BloquesJornada", (string)null);
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.Calificacion", b =>
@@ -525,6 +519,9 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<int>("CreadaPorId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Destinatario")
+                        .HasColumnType("text");
+
                     b.Property<int>("Estado")
                         .HasColumnType("integer");
 
@@ -537,24 +534,21 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<DateOnly>("Fecha")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("FechaPropuesta")
+                        .HasColumnType("date");
+
                     b.Property<TimeOnly?>("Hora")
                         .HasColumnType("time without time zone");
 
-                    b.Property<string>("Motivo")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Destinatario")
-                        .HasColumnType("text");
-
-                    b.Property<DateOnly?>("FechaPropuesta")
-                        .HasColumnType("date");
+                    b.Property<TimeOnly?>("HoraPropuesta")
+                        .HasColumnType("time without time zone");
 
                     b.Property<bool>("InformarOtro")
                         .HasColumnType("boolean");
 
-                    b.Property<TimeOnly?>("HoraPropuesta")
-                        .HasColumnType("time without time zone");
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Participantes")
                         .HasColumnType("text");
@@ -572,6 +566,51 @@ namespace Auka.Infrastructure.Migrations
                     b.ToTable("Citaciones", (string)null);
                 });
 
+            modelBuilder.Entity("Auka.Application.Entities.ClaseHorario", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Asignatura")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("BloqueJornadaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CursoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Dia")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ModificadaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ProfesorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sala")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BloqueJornadaId");
+
+                    b.HasIndex("CursoId", "Dia", "BloqueJornadaId")
+                        .IsUnique();
+
+                    b.HasIndex("ProfesorId", "Dia", "BloqueJornadaId");
+
+                    b.ToTable("ClasesHorario", (string)null);
+                });
+
             modelBuilder.Entity("Auka.Application.Entities.Colegio", b =>
                 {
                     b.Property<int>("Id")
@@ -583,7 +622,16 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<bool>("Activo")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("BitacoraCompartida")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CalendarioCompartido")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ClubesPermitidos")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ConfigAlertas")
                         .HasColumnType("text");
 
                     b.Property<string>("ContactoCorreo")
@@ -599,6 +647,12 @@ namespace Auka.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("EspecialidadDesdePrimeroMedio")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Especialidades")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("FechaBaja")
                         .HasColumnType("timestamp with time zone");
 
@@ -608,11 +662,17 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<DateTime?>("FechaVencimiento")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("FichasPorArea")
+                        .HasColumnType("text");
+
                     b.Property<double>("LatitudColegio")
                         .HasColumnType("double precision");
 
                     b.Property<double>("LongitudColegio")
                         .HasColumnType("double precision");
+
+                    b.Property<string>("MetasDireccion")
+                        .HasColumnType("text");
 
                     b.Property<string>("MotivoBaja")
                         .HasColumnType("text");
@@ -624,41 +684,26 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<string>("NotasInternas")
                         .HasColumnType("text");
 
-                    b.Property<string>("ConfigAlertas")
+                    b.Property<string>("PeriodosMatricula")
                         .HasColumnType("text");
-
-                    b.Property<string>("Especialidades")
-                        .HasColumnType("text");
-
-                    b.Property<TimeSpan?>("ViernesSalida")
-                        .HasColumnType("interval");
-
-                    b.Property<bool>("ViernesTardeActiva")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("Permisos")
                         .HasColumnType("text");
 
-                    b.Property<string>("PeriodosMatricula")
-                        .HasColumnType("text");
-
-                    b.Property<bool>("RotarLetraJefes")
+                    b.Property<bool>("PlanPsicosocialActivo")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("EspecialidadDesdePrimeroMedio")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("MetasDireccion")
+                    b.Property<string>("PlanillasActivas")
                         .HasColumnType("text");
+
+                    b.Property<int?>("PrecioMensual")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("PsicosocialAdministrador")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("PlanPsicosocialActivo")
+                    b.Property<bool>("RotarLetraJefes")
                         .HasColumnType("boolean");
-
-                    b.Property<int?>("PrecioMensual")
-                        .HasColumnType("integer");
 
                     b.Property<string>("Rut")
                         .IsRequired()
@@ -671,21 +716,15 @@ namespace Auka.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("PlanillasActivas")
-                        .HasColumnType("text");
-
                     b.Property<string>("TipoOrganizacion")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<bool>("BitacoraCompartida")
-                        .HasColumnType("boolean");
+                    b.Property<TimeSpan?>("ViernesSalida")
+                        .HasColumnType("interval");
 
-                    b.Property<bool>("CalendarioCompartido")
+                    b.Property<bool>("ViernesTardeActiva")
                         .HasColumnType("boolean");
-
-                    b.Property<string>("FichasPorArea")
-                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -712,21 +751,15 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<int>("ColegioId")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Letra")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<TimeSpan?>("ViernesSalida")
-                        .HasColumnType("interval");
-
-                    b.Property<bool?>("ViernesTarde")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("HorarioBloqueado")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("JefeNoSigue")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Letra")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
@@ -734,6 +767,12 @@ namespace Auka.Infrastructure.Migrations
 
                     b.Property<int?>("ProfesorJefeId")
                         .HasColumnType("integer");
+
+                    b.Property<TimeSpan?>("ViernesSalida")
+                        .HasColumnType("interval");
+
+                    b.Property<bool?>("ViernesTarde")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -758,25 +797,19 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<int>("ColegioId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("CursoId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("FechaMatricula")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateOnly?>("FechaNacimiento")
-                        .HasColumnType("date");
-
-                    b.Property<bool>("FueCambiadoPorExcepcion")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("MotivoCambioExcepcion")
-                        .HasColumnType("text");
-
                     b.Property<string>("ColegioOrigen")
                         .HasColumnType("text");
 
                     b.Property<string>("ComunaOrigen")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CorreoContacto")
+                        .HasColumnType("text");
+
+                    b.Property<int>("CursoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Direccion")
                         .HasColumnType("text");
 
                     b.Property<string>("DocumentosPendientes")
@@ -785,8 +818,20 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<string>("Especialidad")
                         .HasColumnType("text");
 
+                    b.Property<DateTime>("FechaMatricula")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("FechaNacimiento")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly?>("FechaTraslado")
                         .HasColumnType("date");
+
+                    b.Property<bool>("FueCambiadoPorExcepcion")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("MotivoCambioExcepcion")
+                        .HasColumnType("text");
 
                     b.Property<string>("MotivoTraslado")
                         .HasColumnType("text");
@@ -797,20 +842,14 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<string>("RbdOrigen")
                         .HasColumnType("text");
 
+                    b.Property<string>("Telefono")
+                        .HasColumnType("text");
+
                     b.Property<int>("TipoMatricula")
                         .HasColumnType("integer");
 
                     b.Property<int>("UsuarioId")
                         .HasColumnType("integer");
-
-                    b.Property<string>("CorreoContacto")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Direccion")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Telefono")
-                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -833,6 +872,9 @@ namespace Auka.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<bool>("EsSostenedorPrincipal")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EsSuplente")
                         .HasColumnType("boolean");
 
                     b.Property<int>("EstudianteId")
@@ -1012,6 +1054,154 @@ namespace Auka.Infrastructure.Migrations
                     b.ToTable("HorarioClase");
                 });
 
+            modelBuilder.Entity("Auka.Application.Entities.InscripcionTaller", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("InscritoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstudianteId");
+
+                    b.HasIndex("TallerId", "EstudianteId")
+                        .IsUnique();
+
+                    b.ToTable("InscripcionesTaller", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.InteresTaller", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Atendido")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Categoria")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Comentario")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RegistradoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TallerId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstudianteId");
+
+                    b.HasIndex("ColegioId", "Atendido");
+
+                    b.ToTable("InteresesTaller", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.LogroTaller", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Detalle")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Evento")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<int>("RegistradoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TallerId");
+
+                    b.ToTable("LogrosTaller", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.MatriculaAnual", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Anio")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CursoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CursoId");
+
+                    b.HasIndex("EstudianteId", "Anio")
+                        .IsUnique();
+
+                    b.ToTable("MatriculasAnuales", (string)null);
+                });
+
             modelBuilder.Entity("Auka.Application.Entities.MensajePlataforma", b =>
                 {
                     b.Property<int>("Id")
@@ -1145,6 +1335,50 @@ namespace Auka.Infrastructure.Migrations
                     b.ToTable("Notificaciones", (string)null);
                 });
 
+            modelBuilder.Entity("Auka.Application.Entities.ReemplazoClase", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AsignadoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BloqueJornadaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CursoId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Motivo")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ProfesorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TitularId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfesorId", "Fecha");
+
+                    b.HasIndex("CursoId", "BloqueJornadaId", "Fecha");
+
+                    b.ToTable("ReemplazosClase", (string)null);
+                });
+
             modelBuilder.Entity("Auka.Application.Entities.RegistroPsicosocial", b =>
                 {
                     b.Property<int>("Id")
@@ -1215,6 +1449,119 @@ namespace Auka.Infrastructure.Migrations
                     b.ToTable("RegistrosTarea", (string)null);
                 });
 
+            modelBuilder.Entity("Auka.Application.Entities.SalidaTaller", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AvisadoMejora")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("PorId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Promedio")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstudianteId", "AvisadoMejora");
+
+                    b.ToTable("SalidasTaller", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.SesionClase", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BloqueJornadaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CursoId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FinUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("InicioUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ProfesorId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Reemplazo")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ColegioId", "Fecha");
+
+                    b.HasIndex("CursoId", "BloqueJornadaId", "Fecha");
+
+                    b.ToTable("SesionesClase", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.SesionTaller", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Dia")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeSpan>("HoraFin")
+                        .HasColumnType("interval");
+
+                    b.Property<TimeSpan>("HoraInicio")
+                        .HasColumnType("interval");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TallerId");
+
+                    b.HasIndex("ColegioId", "Dia");
+
+                    b.ToTable("SesionesTaller", (string)null);
+                });
+
             modelBuilder.Entity("Auka.Application.Entities.SetBeneficio", b =>
                 {
                     b.Property<int>("Id")
@@ -1258,337 +1605,6 @@ namespace Auka.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("SetsBeneficio", (string)null);
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.Taller", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("Activo")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Descripcion")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Categoria")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int?>("Cupo")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("CupoMinimo")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("DocenteCargo")
-                        .HasColumnType("text");
-
-                    b.Property<int?>("DocenteId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Horario")
-                        .HasColumnType("text");
-
-                    b.Property<DateOnly?>("FechaFin")
-                        .HasColumnType("date");
-
-                    b.Property<DateOnly?>("FechaInicio")
-                        .HasColumnType("date");
-
-                    b.Property<string>("Lugar")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Niveles")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Nombre")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DocenteId");
-
-                    b.ToTable("Talleres", (string)null);
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.InteresTaller", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("Atendido")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Categoria")
-                        .HasColumnType("text");
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Comentario")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("CreadoUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("EstudianteId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("RegistradoPorId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("TallerId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("EstudianteId");
-
-                    b.HasIndex("ColegioId", "Atendido");
-
-                    b.ToTable("InteresesTaller", (string)null);
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.SalidaTaller", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("AvisadoMejora")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("EstudianteId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("FechaUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Motivo")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("PorId")
-                        .HasColumnType("integer");
-
-                    b.Property<decimal?>("Promedio")
-                        .HasColumnType("numeric");
-
-                    b.Property<int>("TallerId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("EstudianteId", "AvisadoMejora");
-
-                    b.ToTable("SalidasTaller", (string)null);
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.LogroTaller", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Detalle")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Evento")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateOnly>("Fecha")
-                        .HasColumnType("date");
-
-                    b.Property<int>("RegistradoPorId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Resultado")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("TallerId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TallerId");
-
-                    b.ToTable("LogrosTaller", (string)null);
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.SolicitudClub", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Bloqueo")
-                        .HasColumnType("text");
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Comentario")
-                        .HasColumnType("text");
-
-                    b.Property<int?>("CupoPedido")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("EstudianteId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Estado")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("PedidaPorId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("PedidaUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Respuesta")
-                        .HasColumnType("text");
-
-                    b.Property<int?>("ResueltaPorId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("ResueltaUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("TallerId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Tipo")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TallerId");
-
-                    b.HasIndex("ColegioId", "Estado");
-
-                    b.ToTable("SolicitudesClub", (string)null);
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.SesionTaller", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Dia")
-                        .HasColumnType("integer");
-
-                    b.Property<TimeSpan>("HoraFin")
-                        .HasColumnType("interval");
-
-                    b.Property<TimeSpan>("HoraInicio")
-                        .HasColumnType("interval");
-
-                    b.Property<int>("TallerId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TallerId");
-
-                    b.HasIndex("ColegioId", "Dia");
-
-                    b.ToTable("SesionesTaller", (string)null);
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.InscripcionTaller", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("EstudianteId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("FechaUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int?>("InscritoPorId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("TallerId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("EstudianteId");
-
-                    b.HasIndex("TallerId", "EstudianteId")
-                        .IsUnique();
-
-                    b.ToTable("InscripcionesTaller", (string)null);
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.BloqueJornada", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<TimeSpan>("HoraFin")
-                        .HasColumnType("interval");
-
-                    b.Property<TimeSpan>("HoraInicio")
-                        .HasColumnType("interval");
-
-                    b.Property<int>("Orden")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Tipo")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ColegioId", "Orden")
-                        .IsUnique();
-
-                    b.ToTable("BloquesJornada", (string)null);
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.SolicitudCambioHorario", b =>
@@ -1654,7 +1670,7 @@ namespace Auka.Infrastructure.Migrations
                     b.ToTable("SolicitudesCambioHorario", (string)null);
                 });
 
-            modelBuilder.Entity("Auka.Application.Entities.ClaseHorario", b =>
+            modelBuilder.Entity("Auka.Application.Entities.SolicitudClub", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1662,44 +1678,56 @@ namespace Auka.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Asignatura")
+                    b.Property<string>("Bloqueo")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Comentario")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("CupoPedido")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PedidaPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("PedidaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Respuesta")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ResueltaPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResueltaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("BloqueJornadaId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("ColegioId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("CursoId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Dia")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("ModificadaUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int?>("ProfesorId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Sala")
-                        .HasColumnType("text");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("BloqueJornadaId");
+                    b.HasIndex("TallerId");
 
-                    b.HasIndex("CursoId", "Dia", "BloqueJornadaId")
-                        .IsUnique();
+                    b.HasIndex("ColegioId", "Estado");
 
-                    b.HasIndex("ProfesorId", "Dia", "BloqueJornadaId");
-
-                    b.ToTable("ClasesHorario", (string)null);
+                    b.ToTable("SolicitudesClub", (string)null);
                 });
 
-            modelBuilder.Entity("Auka.Application.Entities.MatriculaAnual", b =>
+            modelBuilder.Entity("Auka.Application.Entities.Taller", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -1707,32 +1735,55 @@ namespace Auka.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("Anio")
-                        .HasColumnType("integer");
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<int>("ColegioId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("CursoId")
+                    b.Property<int?>("Cupo")
                         .HasColumnType("integer");
 
-                    b.Property<int>("EstudianteId")
+                    b.Property<int?>("CupoMinimo")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("FechaUtc")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("text");
 
-                    b.Property<int>("Tipo")
+                    b.Property<string>("DocenteCargo")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("DocenteId")
                         .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("FechaFin")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("FechaInicio")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Horario")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Lugar")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Niveles")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CursoId");
+                    b.HasIndex("DocenteId");
 
-                    b.HasIndex("EstudianteId", "Anio")
-                        .IsUnique();
-
-                    b.ToTable("MatriculasAnuales", (string)null);
+                    b.ToTable("Talleres", (string)null);
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.TokenRecuperacion", b =>
@@ -1774,6 +1825,9 @@ namespace Auka.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AceptoTerminosUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Activo")
                         .HasColumnType("boolean");
 
@@ -1802,14 +1856,30 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<bool>("DebeCambiarPassword")
                         .HasColumnType("boolean");
 
-                    b.Property<string>("Direccion")
-                        .HasColumnType("text");
-
                     b.Property<string>("Departamento")
                         .HasColumnType("text");
 
-                    b.Property<int?>("HorasContrato")
-                        .HasColumnType("integer");
+                    b.Property<string>("Direccion")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("EmailPersonal")
+                        .HasColumnType("text");
+
+                    b.Property<bool?>("EnColegio")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("EnColegioUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("EsInspectorGeneral")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("HorarioAprobadoUtc")
                         .HasColumnType("timestamp with time zone");
@@ -1823,27 +1893,11 @@ namespace Auka.Infrastructure.Migrations
                     b.Property<string>("HorarioObservacion")
                         .HasColumnType("text");
 
+                    b.Property<int?>("HorasContrato")
+                        .HasColumnType("integer");
+
                     b.Property<string>("JornadaPersonal")
                         .HasColumnType("text");
-
-                    b.Property<bool?>("EnColegio")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTime?>("EnColegioUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("EmailPersonal")
-                        .HasColumnType("text");
-
-                    b.Property<bool>("EsInspectorGeneral")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTime>("FechaCreacion")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
@@ -1862,9 +1916,6 @@ namespace Auka.Infrastructure.Migrations
 
                     b.Property<string>("Telefono")
                         .HasColumnType("text");
-
-                    b.Property<DateTime?>("AceptoTerminosUtc")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("VersionTerminosAceptada")
                         .HasColumnType("text");
@@ -1925,17 +1976,6 @@ namespace Auka.Infrastructure.Migrations
                     b.Navigation("Docente");
                 });
 
-            modelBuilder.Entity("Auka.Application.Entities.AtrasoLlegada", b =>
-                {
-                    b.HasOne("Auka.Application.Entities.Estudiante", "Estudiante")
-                        .WithMany()
-                        .HasForeignKey("EstudianteId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Estudiante");
-                });
-
             modelBuilder.Entity("Auka.Application.Entities.Asistencia", b =>
                 {
                     b.HasOne("Auka.Application.Entities.Asignatura", "Asignatura")
@@ -1951,6 +1991,28 @@ namespace Auka.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Asignatura");
+
+                    b.Navigation("Estudiante");
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.AtrasoLlegada", b =>
+                {
+                    b.HasOne("Auka.Application.Entities.Estudiante", "Estudiante")
+                        .WithMany()
+                        .HasForeignKey("EstudianteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Estudiante");
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.AutorizadoRetiro", b =>
+                {
+                    b.HasOne("Auka.Application.Entities.Estudiante", "Estudiante")
+                        .WithMany()
+                        .HasForeignKey("EstudianteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Estudiante");
                 });
@@ -1991,6 +2053,32 @@ namespace Auka.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Estudiante");
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.ClaseHorario", b =>
+                {
+                    b.HasOne("Auka.Application.Entities.BloqueJornada", "Bloque")
+                        .WithMany()
+                        .HasForeignKey("BloqueJornadaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Auka.Application.Entities.Curso", "Curso")
+                        .WithMany()
+                        .HasForeignKey("CursoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Auka.Application.Entities.Usuario", "Profesor")
+                        .WithMany()
+                        .HasForeignKey("ProfesorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Bloque");
+
+                    b.Navigation("Curso");
+
+                    b.Navigation("Profesor");
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.Curso", b =>
@@ -2100,39 +2188,34 @@ namespace Auka.Infrastructure.Migrations
                     b.Navigation("Profesor");
                 });
 
-            modelBuilder.Entity("Auka.Application.Entities.RegistroPsicosocial", b =>
+            modelBuilder.Entity("Auka.Application.Entities.InscripcionTaller", b =>
                 {
                     b.HasOne("Auka.Application.Entities.Estudiante", "Estudiante")
                         .WithMany()
-                        .HasForeignKey("EstudianteId");
+                        .HasForeignKey("EstudianteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Auka.Application.Entities.Taller", "Taller")
+                        .WithMany("Inscripciones")
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Estudiante");
+
+                    b.Navigation("Taller");
                 });
 
-            modelBuilder.Entity("Auka.Application.Entities.ClaseHorario", b =>
+            modelBuilder.Entity("Auka.Application.Entities.InteresTaller", b =>
                 {
-                    b.HasOne("Auka.Application.Entities.BloqueJornada", "Bloque")
+                    b.HasOne("Auka.Application.Entities.Estudiante", "Estudiante")
                         .WithMany()
-                        .HasForeignKey("BloqueJornadaId")
+                        .HasForeignKey("EstudianteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Auka.Application.Entities.Curso", "Curso")
-                        .WithMany()
-                        .HasForeignKey("CursoId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Auka.Application.Entities.Usuario", "Profesor")
-                        .WithMany()
-                        .HasForeignKey("ProfesorId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("Bloque");
-
-                    b.Navigation("Curso");
-
-                    b.Navigation("Profesor");
+                    b.Navigation("Estudiante");
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.MatriculaAnual", b =>
@@ -2154,41 +2237,11 @@ namespace Auka.Infrastructure.Migrations
                     b.Navigation("Estudiante");
                 });
 
-            modelBuilder.Entity("Auka.Application.Entities.InscripcionTaller", b =>
+            modelBuilder.Entity("Auka.Application.Entities.RegistroPsicosocial", b =>
                 {
                     b.HasOne("Auka.Application.Entities.Estudiante", "Estudiante")
                         .WithMany()
-                        .HasForeignKey("EstudianteId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Auka.Application.Entities.Taller", "Taller")
-                        .WithMany("Inscripciones")
-                        .HasForeignKey("TallerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Estudiante");
-
-                    b.Navigation("Taller");
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.Taller", b =>
-                {
-                    b.HasOne("Auka.Application.Entities.Usuario", "Docente")
-                        .WithMany()
-                        .HasForeignKey("DocenteId");
-
-                    b.Navigation("Docente");
-                });
-
-            modelBuilder.Entity("Auka.Application.Entities.InteresTaller", b =>
-                {
-                    b.HasOne("Auka.Application.Entities.Estudiante", "Estudiante")
-                        .WithMany()
-                        .HasForeignKey("EstudianteId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("EstudianteId");
 
                     b.Navigation("Estudiante");
                 });
@@ -2202,6 +2255,15 @@ namespace Auka.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Taller");
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.Taller", b =>
+                {
+                    b.HasOne("Auka.Application.Entities.Usuario", "Docente")
+                        .WithMany()
+                        .HasForeignKey("DocenteId");
+
+                    b.Navigation("Docente");
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.Usuario", b =>

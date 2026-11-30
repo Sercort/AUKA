@@ -25,6 +25,12 @@
             <nav class="ad-links">
                 <a class="on" asp-controller="Psychosocial" asp-action="Index">Panel</a>
                 <a href="~/Psychosocial#psx">Planilla</a>
+                @if (User.IsInRole("Orientadora") && User.FindFirst("PlanPremium")?.Value != "false")
+                {
+                    @* Plan Premium: la orientadora también trabaja con la parte del colegio (cursos, ficha del alumno/a, asistencia) *@
+                    <a asp-controller="Cursos" asp-action="Index">🏫 Cursos</a>
+                    <a asp-controller="Asistencia" asp-action="Index">✅ Asistencia</a>
+                }
                 @if (!equipo)
                 {
                     <a asp-controller="Home" asp-action="Index">Modo institucional</a>

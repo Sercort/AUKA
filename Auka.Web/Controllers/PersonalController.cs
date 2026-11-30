@@ -24,10 +24,11 @@ public class PersonalController : Controller
         RolUsuario.Psicologo, RolUsuario.Psicopedagogo, RolUsuario.TrabajadorSocial, RolUsuario.Orientadora
     };
 
-    // Roles que solo existen en colegios con el módulo Psicosocial activo
+    // Roles que solo existen en colegios con el módulo Psicosocial activo.
+    // La orientadora NO va aquí: es uno de los 11 roles del Plan Premium (orientación escolar), tenga o no el módulo.
     private static readonly HashSet<RolUsuario> RolesSoloPsicosocial = new()
     {
-        RolUsuario.TrabajadorSocial, RolUsuario.Orientadora
+        RolUsuario.TrabajadorSocial
     };
 
     // Plan Psicosocial: solo se puede agregar personal del área psicosocial y profesores/as jefe (guía)

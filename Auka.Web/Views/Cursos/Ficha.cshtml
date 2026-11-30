@@ -10,6 +10,8 @@
     var clubes = ViewBag.Clubes as List<OpcionVm> ?? new();
     var historial = ViewBag.Historial as List<MatriculaAnual> ?? new();
     var puedeClave = ViewBag.PuedeClave == true;
+    var puedeResp = ViewBag.PuedeResponsables == true;
+    var autorizados = ViewBag.Autorizados as List<AutorizadoRetiro> ?? new();
     var pos = anot.Count(a => a.Tipo == TipoAnotacion.Positiva);
     var neg = anot.Count(a => a.Tipo == TipoAnotacion.Negativa);
     var pctAsis = asisT == 0 ? (int?)null : (int)Math.Round(asisP * 100.0 / asisT);
@@ -132,35 +134,91 @@
         }
     </div>
 
-    <!-- Apoderados -->
+    <!-- Apoderados: titular, suplente y demás -->
     <div class="au-card fi-sec">
         <h3>👨‍👩‍👧 Apoderados/as</h3>
         @if (!Model.Apoderados.Any(a => a.Apoderado?.Usuario != null))
         {
             <p class="text-muted mb-0">Sin apoderado/a registrado.</p>
         }
-        @foreach (var a in Model.Apoderados.Where(a => a.Apoderado?.Usuario != null).OrderByDescending(a => a.EsSostenedorPrincipal))
+        @foreach (var a in Model.Apoderados.Where(a => a.Apoderado?.Usuario != null).OrderByDescending(a => a.EsSostenedorPrincipal).ThenByDescending(a => a.EsSuplente))
         {
             var au = a.Apoderado!.Usuario!;
             <div class="fi-apo">
                 <div class="d">
-                    <b>@au.Nombre @au.Apellido</b> @if (a.EsSostenedorPrincipal) { <span class="au-chip ms-1">Titular</span> }
+                    <b>@au.Nombre @au.Apellido</b>
+                    @if (a.EsSostenedorPrincipal) { <span class="au-chip ms-1">Titular</span> }
+                    @if (a.EsSuplente) { <span class="au-chip teal ms-1">Suplente</span> }
                     <br /><small>@a.Parentesco · @au.Rut</small>
                     <br /><small>
                         @if (!string.IsNullOrEmpty(a.Apoderado.TelefonoContacto)) { <a href="tel:@a.Apoderado.TelefonoContacto">📞 @a.Apoderado.TelefonoContacto</a> }
                         @if (!Interno(au.Email)) { <a href="mailto:@au.Email" class="ms-2">✉️ @au.Email</a> }
                     </small>
                 </div>
-                @if (puedeClave)
+                <div class="d-flex gap-2 flex-wrap">
+                    @if (puedeResp && !a.EsSostenedorPrincipal)
+                    {
+                        <form asp-controller="Responsables" asp-action="HacerTitular" method="post" class="m-0" data-c="¿Dejar a @au.Nombre como apoderado/a titular?" onsubmit="return confirm(this.dataset.c);">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="estudianteId" value="@Model.Id" />
+                            <input type="hidden" name="vinculoId" value="@a.Id" />
+                            <button class="btn btn-outline-primary btn-sm px-3">Hacer titular</button>
+                        </form>
+                        <form asp-controller="Responsables" asp-action="MarcarSuplente" method="post" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="estudianteId" value="@Model.Id" />
+                            <input type="hidden" name="vinculoId" value="@a.Id" />
+                            <input type="hidden" name="quitar" value="@(a.EsSuplente ? "true" : "false")" />
+                            <button class="btn btn-outline-secondary btn-sm px-3">@(a.EsSuplente ? "Quitar suplente" : "Hacer suplente")</button>
+                        </form>
+                    }
+                    @if (puedeClave)
+                    {
+                        <form asp-action="ClaveProvisoria" method="post" class="m-0" data-c="¿Generar una clave provisoria para @au.Nombre? La clave anterior dejará de funcionar." onsubmit="return confirm(this.dataset.c);">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="estudianteId" value="@Model.Id" />
+                            <input type="hidden" name="usuarioId" value="@au.Id" />
+                            <button class="btn btn-outline-warning btn-sm px-3">🔑 Clave provisoria</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Pueden retirar al alumno/a -->
+    <div class="au-card fi-sec">
+        <h3>🚸 Pueden retirar a @u.Nombre</h3>
+        <p class="text-muted small mb-2">El titular y el suplente siempre pueden retirar. Además, hasta @ResponsablesController.MaxAutorizados personas autorizadas por el titular (sin cuenta en Auka). Inspectoría verifica su RUT al retirar.</p>
+        @foreach (var a in Model.Apoderados.Where(a => a.Apoderado?.Usuario != null && (a.EsSostenedorPrincipal || a.EsSuplente)).OrderByDescending(a => a.EsSostenedorPrincipal))
+        {
+            <div class="fi-apo"><div class="d"><b>@a.Apoderado!.Usuario!.Nombre @a.Apoderado.Usuario.Apellido</b> <span class="au-chip @(a.EsSuplente ? "teal" : "") ms-1">@(a.EsSostenedorPrincipal ? "Titular" : "Suplente")</span><br /><small>@a.Parentesco · @a.Apoderado.Usuario.Rut</small></div></div>
+        }
+        @foreach (var p in autorizados)
+        {
+            <div class="fi-apo">
+                <div class="d"><b>@p.Nombre</b> <span class="au-chip sol ms-1">Autorizado/a</span><br /><small>@p.Parentesco · @p.Rut@(string.IsNullOrEmpty(p.Telefono) ? "" : " · 📞 " + p.Telefono)</small></div>
+                @if (puedeResp)
                 {
-                    <form asp-action="ClaveProvisoria" method="post" class="m-0" data-c="¿Generar una clave provisoria para @au.Nombre? La clave anterior dejará de funcionar." onsubmit="return confirm(this.dataset.c);">
+                    <form asp-controller="Responsables" asp-action="QuitarAutorizado" method="post" class="m-0" data-c="¿Quitar la autorización de @p.Nombre? Queda en el historial." onsubmit="return confirm(this.dataset.c);">
                         @Html.AntiForgeryToken()
-                        <input type="hidden" name="estudianteId" value="@Model.Id" />
-                        <input type="hidden" name="usuarioId" value="@au.Id" />
-                        <button class="btn btn-outline-warning btn-sm px-3">🔑 Clave provisoria</button>
+                        <input type="hidden" name="id" value="@p.Id" />
+                        <button class="btn btn-outline-danger btn-sm px-3">Quitar</button>
                     </form>
                 }
             </div>
+        }
+        @if (puedeResp && autorizados.Count < ResponsablesController.MaxAutorizados)
+        {
+            <form asp-controller="Responsables" asp-action="AgregarAutorizado" method="post" class="row g-2 mt-2">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="estudianteId" value="@Model.Id" />
+                <div class="col-md-4"><input name="nombre" class="form-control form-control-sm" placeholder="Nombre completo" required maxlength="80" /></div>
+                <div class="col-md-2"><input name="rut" class="form-control form-control-sm" placeholder="RUT" required maxlength="12" /></div>
+                <div class="col-md-2"><input name="parentesco" class="form-control form-control-sm" placeholder="Parentesco" required maxlength="40" /></div>
+                <div class="col-md-2"><input name="telefono" class="form-control form-control-sm" placeholder="Teléfono" maxlength="20" /></div>
+                <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">➕ Autorizar</button></div>
+            </form>
         }
     </div>
 

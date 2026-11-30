@@ -95,6 +95,11 @@
 
                 <nav class="au-links" aria-label="Menú principal">
                     <a class="@on("Home", "")" asp-controller="Home" asp-action="Index">🏠 Inicio</a>
+                    @if (User.IsInRole("Orientadora"))
+                    {
+                        @* Vuelta a su panel de orientación (Panel Psicosocial) *@
+                        <a class="@on("Psychosocial", "")" asp-controller="Psychosocial" asp-action="Index">💙 Orientación</a>
+                    }
                     @if (User.IsInRole("SuperAdmin"))
                     {
                         <a class="@on("Direccion", "")" asp-controller="Direccion" asp-action="Index">🧭 Dirección</a>

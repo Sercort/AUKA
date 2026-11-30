@@ -549,6 +549,9 @@ public class CursosController : Controller
         ViewBag.Historial = await _context.MatriculasAnuales.AsNoTracking().Include(m => m.Curso).Where(m => m.EstudianteId == id)
             .OrderByDescending(m => m.Anio).ToListAsync();
         ViewBag.PuedeClave = User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP") || User.IsInRole("Inspector");
+        // Personas autorizadas a retirar (sin cuenta) y quién puede editar titular, suplente y autorizados
+        ViewBag.Autorizados = await _context.AutorizadosRetiro.AsNoTracking().Where(a => a.EstudianteId == id && a.Activo).OrderBy(a => a.CreadoUtc).ToListAsync();
+        ViewBag.PuedeResponsables = await Permisos.PuedeAsync(_context, User, Permisos.Retiro);
         return View(e);
     }
 

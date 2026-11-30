@@ -15,6 +15,7 @@ public static class Permisos
     public const string Inscribir = "inscribir";  // inscribir y quitar alumnos de un club
     public const string Horarios = "horarios";    // armar horarios de cursos y profesores
     public const string ProfJefe = "profjefe";    // asignar profesores jefes
+    public const string Retiro = "retiro";        // apoderado titular, suplente y personas autorizadas a retirar
 
     public record Accion(string Clave, string Titulo, string Ayuda, string[] Roles, string[] PorDefecto);
 
@@ -29,6 +30,8 @@ public static class Permisos
             new[] { "UTP", "Orientadora" }, new[] { "UTP" }),
         new(ProfJefe, "Asignar profesores jefes", "Elige el profesor jefe de cada curso.",
             new[] { "UTP", "Director" }, new[] { "UTP" }),
+        new(Retiro, "Apoderados y quién puede retirar", "Eligen al titular y al suplente, y agregan o quitan personas autorizadas a retirar.",
+            new[] { "Director", "UTP", "Orientadora", "InspectorGeneral" }, new[] { "UTP" }),
     };
 
     public static string NombreRol(string r) => r switch
