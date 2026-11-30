@@ -529,7 +529,11 @@ public class AccountController : Controller
         {
             return RedirectToAction("Index", "Familia");
         }
-        if (planPsicosocial && !planPremium && (rol == "Estudiante" || rol == "Docente"))
+        if (planPsicosocial && !planPremium && rol == "Estudiante")
+        {
+            return RedirectToAction("Index", "Alumno");
+        }
+        if (planPsicosocial && !planPremium && rol == "Docente")
         {
             return RedirectToAction("Index", "Portafolio");
         }

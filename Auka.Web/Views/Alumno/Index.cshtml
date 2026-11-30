@@ -1,0 +1,286 @@
+@* Auka.Web/Views/Alumno/Index.cshtml : inicio del alumno/a. Lo urgente arriba; cada tarjeta se abre para ver el detalle. *@
+@using System.Globalization
+@model Auka.Web.Controllers.AlumnoVm
+@{
+    ViewData["Title"] = "Inicio";
+    if (!Model.EsPremium) { Layout = "_LayoutPortafolio"; }
+    var cl = new CultureInfo("es-CL");
+    var premium = Model.EsPremium;
+    string Pct(decimal? a) => a == null ? "—" : a.Value.ToString("0.#", cl) + "%";
+    var dias = new[] { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes" };
+    var faltan = Model.Asistencia.HasValue && Model.Asistencia < 85m ? Math.Ceiling(85m - Model.Asistencia.Value) : 0;
+}
+@if (!premium)
+{
+    <link rel="stylesheet" href="~/css/auka-app.css" asp-append-version="true" />
+}
+<style>
+    .al-grid{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch;margin-top:20px}
+    .al-card{padding:20px;min-width:0}
+    .al-card h3{font-size:1.05rem;margin:0 0 .75rem}
+    .al-et{font-size:.75rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+    .al-fila{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--a-line)}
+    .al-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:20px}
+    .al-kpi{all:unset;box-sizing:border-box;cursor:pointer;display:block;padding:18px;border-radius:20px;border:1px solid var(--a-line);box-shadow:var(--a-sombra)}
+    .al-kpi:focus-visible{outline:3px solid var(--a-teal)}
+    .al-kpi.on{border:2px solid var(--a-navy)}
+    .al-kpi .v{font-size:1.9rem;font-weight:900;line-height:1.2}
+    .al-kpi .ver{float:right;font-size:.8rem;font-weight:800;color:var(--a-navy)}
+    .al-det{display:none;margin-top:14px;padding:20px}
+    .al-det.on{display:block}
+    .al-barras{display:flex;align-items:flex-end;gap:8px;height:140px;border-bottom:1px solid var(--a-line);position:relative}
+    .al-barras .meta{position:absolute;left:0;right:0;bottom:85%;border-top:1px dashed #a86600}
+    .al-barras div.b{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:.72rem;font-weight:800;color:var(--a-mut)}
+    .al-sem{display:grid;grid-template-columns:70px repeat(5,minmax(110px,1fr));gap:6px;min-width:660px;font-size:.85rem}
+    .al-c{padding:8px;border-radius:10px;background:#f2f5fa}
+    .al-c.hoy{background:#eaf1ff}
+    .al-c small{display:block;color:var(--a-mut)}
+</style>
+
+@if (!Model.TieneFicha)
+{
+    <div class="au-card al-card"><h3>Aún no tienes tu ficha de alumno/a</h3><p class="mb-0 text-muted">Pide al colegio que te vincule a tu curso.</p></div>
+}
+else
+{
+    <div class="al-grid" style="margin-top:0">
+        <div style="flex:1 1 300px;border-radius:20px;padding:20px;color:#fff;background:var(--a-grad);box-shadow:0 14px 30px rgba(36,89,176,.25)">
+            <div class="al-et" style="color:#c9d6f5">@DateTime.Now.ToString("dddd d 'de' MMMM", cl)</div>
+            <div style="font-size:1.6rem;font-weight:900">¡Hola, @Model.Nombre!</div>
+            @if (Model.Curso != "") { <div style="color:#dbe4fa;font-weight:700">@Model.Curso</div> }
+            @if (premium)
+            {
+                @if (Model.Ahora != null)
+                {
+                    <div class="al-et" style="color:#c9d6f5;margin-top:12px">Ahora estás en</div>
+                    <div style="font-size:1.25rem;font-weight:900">@Model.Ahora.Asignatura</div>
+                    <div style="color:#dbe4fa">@Model.Ahora.Profesor@(Model.Ahora.Sala != "" ? " · " + Model.Ahora.Sala : "") · @Model.Ahora.Hora</div>
+                }
+                else
+                {
+                    <div style="color:#dbe4fa;margin-top:12px">En este momento no tienes clase.</div>
+                }
+                @if (Model.Despues != null)
+                {
+                    <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.25);color:#dbe4fa">Después: <b style="color:#fff">@Model.Despues.Asignatura</b> · @Model.Despues.Hora@(Model.Despues.Sala != "" ? " · " + Model.Despues.Sala : "")</div>
+                }
+            }
+        </div>
+
+        <div class="au-card al-card" style="flex:1 1 320px;border:1px solid var(--a-teal)">
+            <div class="al-et" style="color:#0c6f7a">Mis citaciones</div>
+            @if (Model.Citas.Count == 0)
+            {
+                <p class="text-muted mb-0 mt-2">No tienes citaciones próximas.</p>
+            }
+            @foreach (var c in Model.Citas.Take(2))
+            {
+                <div style="margin-top:8px">
+                    <div style="font-weight:900">@c.Motivo</div>
+                    <small class="text-muted">@c.Cuando · @(c.PorResponder ? "Por confirmar" : "Confirmada")</small>
+                </div>
+            }
+            @if (Model.PuedeIrAlPortafolio && Model.Citas.Count > 0)
+            {
+                <a class="btn btn-primary rounded-pill px-3 mt-3" asp-controller="Portafolio" asp-action="Index">@(Model.Citas.Any(c => c.PorResponder) ? "Responder" : "Ver mis citaciones")</a>
+            }
+        </div>
+
+        @if (premium)
+        {
+            <div class="au-card al-card" style="flex:1 1 300px">
+                <div class="al-et" style="color:var(--a-mut)">Lo que viene</div>
+                @if (Model.Proximos.Count == 0)
+                {
+                    <p class="text-muted mb-0 mt-2">No tienes pruebas en los próximos 7 días.</p>
+                }
+                @foreach (var e in Model.Proximos.Take(4))
+                {
+                    <div class="al-fila"><b style="width:56px;color:#a86600">@e.Fecha.ToString("ddd d", cl)</b><span><b>@e.Titulo</b> · @e.Detalle</span></div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="al-kpis">
+        @if (premium)
+        {
+            <button type="button" class="al-kpi" data-det="asis" aria-expanded="false" style="background:#e9f9fa">
+                <span class="ver">Ver detalle</span><small class="text-muted">Mi asistencia @DateTime.Now.Year</small>
+                <div class="v">@Pct(Model.Asistencia)</div>
+                <div style="font-weight:700">de tus clases asistidas</div>
+                <small class="text-muted">@(Model.Asistencia == null ? "Aún sin registros" : faltan > 0 ? $"Para pasar de curso necesitas 85% o más · te faltan {faltan:0} puntos" : "Vas bien: con 85% o más pasas de curso")</small>
+            </button>
+            <button type="button" class="al-kpi" data-det="prom" aria-expanded="false" style="background:#f0f4ff">
+                <span class="ver">Ver detalle</span><small class="text-muted">Mi promedio del año</small>
+                <div class="v" style="color:var(--a-navy)">@(Model.Promedio?.ToString("0.0", cl) ?? "—")</div>
+                <div style="font-weight:700">@Model.Notas.Count asignatura(s)</div>
+                <small class="text-muted">@(Model.AsignaturasRojas == 0 ? "Ninguna bajo 4,0" : Model.AsignaturasRojas + " bajo 4,0")</small>
+            </button>
+        }
+        <button type="button" class="al-kpi" data-det="anot" aria-expanded="false" style="background:#f3f2ff">
+            <span class="ver">Ver detalle</span><small class="text-muted">Mis anotaciones</small>
+            <div class="v"><span style="color:#13865a">+@Model.PositivasMes</span> · <span style="color:#c2412d">−@Model.NegativasMes</span></div>
+            <div style="font-weight:700">este mes</div>
+            <small class="text-muted">Año @DateTime.Now.Year: +@Model.PositivasAnio · −@Model.NegativasAnio</small>
+        </button>
+        @if (premium)
+        {
+            <button type="button" class="al-kpi" data-det="club" aria-expanded="false" style="background:#fff7e3">
+                <span class="ver">Ver detalle</span><small class="text-muted">Mis clubes</small>
+                <div class="v" style="color:#6c5ce7">@Model.Clubes.Count</div>
+                <div style="font-weight:700">@(Model.Clubes.Count == 0 ? "Aún no estás en un club" : string.Join(" · ", Model.Clubes.Select(c => c.Nombre)))</div>
+                <small class="text-muted">@(Model.Clubes.Count > 0 && Model.AsignaturasRojas > 0 ? "Revisa el aviso al abrir" : "Todo en orden")</small>
+            </button>
+        }
+    </div>
+
+    @if (premium)
+    {
+        <div class="au-card al-det" id="det-asis">
+            <div style="display:flex;flex-wrap:wrap;gap:28px">
+                <div style="flex:2 1 420px;min-width:0">
+                    <h3>Asistencia por mes · @DateTime.Now.Year</h3>
+                    <p class="text-muted small">La línea marca el 85%: con eso o más, pasas de curso. Con menos, repites.</p>
+                    @if (Model.Meses.Count == 0) { <p class="text-muted">Aún no hay registros este año.</p> }
+                    else
+                    {
+                        <div class="al-barras"><span class="meta"></span>
+                            @foreach (var m in Model.Meses)
+                            {
+                                <div class="b"><span>@m.Porcentaje.ToString("0", cl)%</span><div style="width:100%;border-radius:4px 4px 0 0;height:@m.Porcentaje.ToString(CultureInfo.InvariantCulture)%;background:@(m.Porcentaje >= 85m ? "#2459b0" : "#d98b3a")"></div><span>@m.Mes</span></div>
+                            }
+                        </div>
+                    }
+                </div>
+                <div style="flex:1 1 220px;min-width:0">
+                    <h3>Mis años en el colegio</h3>
+                    @foreach (var a in Model.Anios)
+                    {
+                        <div class="al-fila"><span style="flex:1">@a.Anio@(a.Curso != "" ? " · " + a.Curso : "")</span><b style="color:@(a.Porcentaje >= 85m ? "#13865a" : "#c2412d")">@Pct(a.Porcentaje)</b></div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="au-card al-det" id="det-prom">
+            <h3>Promedios por asignatura · @DateTime.Now.Year</h3>
+            @if (Model.Notas.Count == 0) { <p class="text-muted mb-0">Aún no tienes notas este año.</p> }
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+                @foreach (var n in Model.Notas)
+                {
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:12px;background:#f7f9fc"><div><b>@n.Asignatura</b><small class="d-block text-muted">@n.Notas</small></div><b style="font-size:1.15rem;color:@(n.Promedio < 4.0m ? "#c2412d" : "#14233a")">@n.Promedio.ToString("0.0", cl)</b></div>
+                }
+            </div>
+        </div>
+
+        <div class="au-card al-det" id="det-club">
+            <h3>Mis clubes</h3>
+            @if (Model.Clubes.Count == 0) { <p class="text-muted mb-0">Aún no estás en un club. Pregunta a tu profesor/a jefe cuáles hay.</p> }
+            @foreach (var c in Model.Clubes)
+            {
+                <div class="al-fila"><b style="flex:1">@c.Nombre</b><small class="text-muted">@c.Horario@(c.Lugar != "" ? " · " + c.Lugar : "")</small></div>
+            }
+            @if (Model.Clubes.Count > 0 && Model.AsignaturasRojas > 0)
+            {
+                <div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#fdf4f2;border:1px solid #f4d6d0;color:#8e2a1c;font-weight:700">Ojo: tienes asignaturas bajo 4,0. El profesor/a del club puede revisar si sigues participando. ¡Subir tus notas te ayuda a mantenerte!</div>
+            }
+        </div>
+    }
+
+    <div class="au-card al-det" id="det-anot">
+        <div style="display:flex;flex-wrap:wrap;gap:28px">
+            <div style="flex:1 1 240px">
+                <h3>Resumen</h3>
+                <div class="al-fila"><span style="flex:1">Este mes</span><span><b style="color:#13865a">+@Model.PositivasMes</b> · <b style="color:#c2412d">−@Model.NegativasMes</b></span></div>
+                <div class="al-fila"><span style="flex:1">Año @DateTime.Now.Year</span><span><b style="color:#13865a">+@Model.PositivasAnio</b> · <b style="color:#c2412d">−@Model.NegativasAnio</b></span></div>
+                <div class="al-fila"><span style="flex:1">Año @(DateTime.Now.Year - 1)</span><span><b style="color:#13865a">+@Model.PositivasAnterior</b> · <b style="color:#c2412d">−@Model.NegativasAnterior</b></span></div>
+            </div>
+            <div style="flex:2 1 400px">
+                <h3>Últimas anotaciones</h3>
+                @if (Model.Anotaciones.Count == 0) { <p class="text-muted mb-0">No tienes anotaciones.</p> }
+                @foreach (var a in Model.Anotaciones)
+                {
+                    <div class="al-fila" style="display:block"><b style="color:@(a.Positiva ? "#13865a" : "#c2412d")">@(a.Positiva ? "Positiva" : "Negativa")</b> · @a.Fecha · @a.Detalle <span class="text-muted">@a.Autor</span></div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if (premium)
+    {
+        <div class="al-grid">
+            <div class="au-card al-card" style="flex:3 1 640px">
+                <div style="display:flex;justify-content:space-between;align-items:center"><h3>Mi horario de la semana</h3><small class="text-muted">@Model.Curso</small></div>
+                @if (Model.Semana.Count == 0)
+                {
+                    <p class="text-muted mb-0">Tu horario aún no está publicado.</p>
+                }
+                else
+                {
+                    <div style="overflow-x:auto">
+                        <div class="al-sem">
+                            <div></div>
+                            @for (var d = 1; d <= 5; d++)
+                            {
+                                <div style="font-weight:900;padding:4px;color:@(d == Model.DiaHoy ? "var(--a-navy)" : "var(--a-mut)")">@dias[d - 1]</div>
+                            }
+                            @for (var f = 0; f < Model.Bloques.Count; f++)
+                            {
+                                var b = Model.Bloques[f];
+                                <div style="color:var(--a-mut);padding:8px 0;font-weight:700">@b.Hora</div>
+                                @if (!b.EsClase)
+                                {
+                                    <div style="grid-column:span 5;padding:4px 8px;color:var(--a-mut);font-size:.78rem">@b.Etiqueta</div>
+                                }
+                                else
+                                {
+                                    @for (var d = 1; d <= 5; d++)
+                                    {
+                                        if (Model.Semana.TryGetValue((d, f), out var c))
+                                        {
+                                            <div class="al-c @(d == Model.DiaHoy ? "hoy" : "")"><b>@c.Asignatura</b>@if (c.Sala != "") { <small>@c.Sala</small> }</div>
+                                        }
+                                        else
+                                        {
+                                            <div></div>
+                                        }
+                                    }
+                                }
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="au-card al-card" style="flex:1 1 280px">
+                <h3>Mis notas</h3>
+                <small class="text-muted d-block mb-2">Notas del año. Cuando el colegio use semestres, aparecerán separadas.</small>
+                @if (Model.Notas.Count == 0) { <p class="text-muted mb-0">Aún no tienes notas.</p> }
+                @foreach (var n in Model.Notas)
+                {
+                    <div class="al-fila"><span style="flex:1;font-weight:700">@n.Asignatura</span><b style="color:@(n.Promedio < 4.0m ? "#c2412d" : "#14233a")">@n.Promedio.ToString("0.0", cl)</b></div>
+                }
+            </div>
+        </div>
+    }
+
+    @if (!premium && Model.PuedeIrAlPortafolio)
+    {
+        <div class="al-grid"><a class="btn btn-primary rounded-pill px-4" asp-controller="Portafolio" asp-action="Index">Ir a mi portafolio</a></div>
+    }
+}
+
+<script>
+    // Al tocar una tarjeta se abre su detalle; al abrir otra, la anterior se cierra.
+    document.querySelectorAll('.al-kpi').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var id = 'det-' + btn.dataset.det, abrir = !btn.classList.contains('on');
+            document.querySelectorAll('.al-kpi').forEach(function (b) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); b.querySelector('.ver').textContent = 'Ver detalle'; });
+            document.querySelectorAll('.al-det').forEach(function (d) { d.classList.remove('on'); });
+            if (abrir) {
+                btn.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); btn.querySelector('.ver').textContent = 'Ocultar';
+                var det = document.getElementById(id); if (det) { det.classList.add('on'); det.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+            }
+        });
+    });
+</script>
