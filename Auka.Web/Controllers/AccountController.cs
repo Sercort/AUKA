@@ -524,7 +524,12 @@ public class AccountController : Controller
         }
 
         // Plan Psicosocial (sin Premium): alumnos/as y apoderados/as van a su portafolio psicosocial
-        if (planPsicosocial && !planPremium && (rol == "Estudiante" || rol == "Apoderado" || rol == "Docente"))
+        // El apoderado/a llega a su inicio con todos sus pupilos (mismo inicio en todos los planes; muestra solo lo contratado)
+        if (planPsicosocial && !planPremium && rol == "Apoderado")
+        {
+            return RedirectToAction("Index", "Familia");
+        }
+        if (planPsicosocial && !planPremium && (rol == "Estudiante" || rol == "Docente"))
         {
             return RedirectToAction("Index", "Portafolio");
         }

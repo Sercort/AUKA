@@ -42,6 +42,10 @@ public class HomeController : Controller
         if (User.IsInRole("Director"))
             return RedirectToAction("Index", "Direccion");
 
+        // Apoderado/a: su inicio con todos sus pupilos (Premium y Psicosocial; cada uno ve solo lo que su colegio contrató)
+        if (User.IsInRole("Apoderado"))
+            return RedirectToAction("Index", "Familia");
+
         // Administrador del colegio: panel de gestión del colegio (Plan Premium)
         if (User.IsInRole("SuperAdmin") || User.IsInRole("Director"))
             return View("PanelAdmin", await ArmarPanelAdminAsync());

@@ -1,0 +1,210 @@
+@* Auka.Web/Views/Familia/Index.cshtml : inicio del apoderado/a (Plan Premium). Vista "Todos" + detalle de un pupilo. *@
+@using System.Globalization
+@model Auka.Web.Controllers.FamiliaVm
+@{
+    ViewData["Title"] = "Inicio";
+    // Plan Psicosocial: mismo inicio, con el diseño del portafolio y solo lo contratado (citaciones y anotaciones)
+    if (!Model.EsPremium) { Layout = "_LayoutPortafolio"; }
+    var premium = Model.EsPremium;
+    var cl = new CultureInfo("es-CL");
+    var sel = Model.Seleccionado;
+    string ColorAsis(decimal? a) => a == null ? "#5d6f86" : a >= Auka.Web.Controllers.FamiliaController.MinimoAsistencia ? "#13865a" : "#c2412d";
+    string Pct(decimal? a) => a == null ? "—" : a.Value.ToString("0.#", cl) + "%";
+    string Nota(decimal? n) => n == null ? "—" : n.Value.ToString("0.0", cl);
+    var porResponder = Model.Hijos.Sum(h => h.CitacionesPendientes);
+}
+@if (!premium)
+{
+    <link rel="stylesheet" href="~/css/auka-app.css" asp-append-version="true" />
+}
+<style>
+    .fa-tabs{display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:999px;flex-wrap:wrap}
+    .fa-tabs a{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;color:#fff;font-weight:800;text-decoration:none}
+    .fa-tabs a.on{background:#fff;color:var(--a-navy)}
+    .fa-ini{width:24px;height:24px;border-radius:7px;color:#fff;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+    .fa-grid{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch;margin-top:20px}
+    .fa-card{padding:20px;min-width:0}
+    .fa-card h3{font-size:1.05rem;margin:0 0 .75rem}
+    .fa-fila{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--a-line);flex-wrap:wrap}
+    .fa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+    .fa-kpi{padding:12px;border-radius:12px}
+    .fa-kpi small{display:block;font-weight:800;font-size:.75rem}
+    .fa-kpi b{display:block;font-size:1.4rem;font-weight:900;line-height:1.2}
+    .fa-kpi span{font-size:.72rem;color:var(--a-mut)}
+    .fa-alerta{padding:12px;border-radius:12px;background:#fdf4f2;border:1px solid #f4d6d0;margin-bottom:10px}
+    @@media (max-width:640px){.fa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+
+<div class="au-head compacto">
+    <div class="txt">
+        <h2>¡Hola, @Model.NombreApoderado!</h2>
+        <p>
+            @if (Model.Hijos.Count == 0)
+            {
+                <span>Aún no tienes pupilos asociados. Pide al colegio que te vincule.</span>
+            }
+            else if (sel == null)
+            {
+                <span>Esto es lo importante de @string.Join(" y ", Model.Hijos.Select(h => h.Corto)). Tienes <b>@porResponder por responder</b>.</span>
+            }
+            else
+            {
+                <span>Estás viendo a @sel.Nombre · @sel.Curso</span>
+            }
+        </p>
+    </div>
+    @if (Model.Hijos.Count > 1)
+    {
+        <div class="acc">
+            <nav class="fa-tabs" aria-label="Elegir pupilo">
+                <a class="@(sel == null ? "on" : "")" asp-action="Index">Todos</a>
+                @foreach (var h in Model.Hijos)
+                {
+                    <a class="@(sel?.Id == h.Id ? "on" : "")" asp-action="Index" asp-route-hijo="@h.Id"><span class="fa-ini" style="background:@h.Color">@h.Inicial</span>@h.Corto</a>
+                }
+            </nav>
+        </div>
+    }
+</div>
+
+@if (Model.Hijos.Count > 0)
+{
+    <div class="fa-grid">
+        <div class="au-card fa-card" style="flex:2 1 520px">
+            <div style="display:flex;justify-content:space-between;align-items:center"><h3>Por responder</h3><span class="au-chip sol">@Model.Pendientes.Count pendiente(s)</span></div>
+            @if (Model.Pendientes.Count == 0)
+            {
+                <p class="text-muted mb-0">Todo al día. No tienes nada por responder.</p>
+            }
+            @foreach (var p in Model.Pendientes)
+            {
+                var h = Model.Hijo(p.HijoId);
+                <div class="fa-fila">
+                    <span style="display:flex;align-items:center;gap:6px;min-width:110px;font-weight:800"><span class="fa-ini" style="background:@h.Color">@h.Inicial</span>@h.Corto</span>
+                    <div style="flex:1;min-width:200px"><div style="font-weight:800">@p.Titulo</div><small class="text-muted">@p.Detalle</small></div>
+                    @if (Model.PuedeIrAlPortafolio)
+                    {
+                        <a class="btn btn-primary rounded-pill px-3" asp-controller="Portafolio" asp-action="Index" asp-route-estudianteId="@h.Id">Responder</a>
+                    }
+                </div>
+            }
+        </div>
+        <div class="au-card fa-card" style="flex:1 1 300px">
+            <h3>Ojo con esto</h3>
+            @if (Model.Alertas.Count == 0)
+            {
+                <p class="text-muted mb-0">Sin alertas. ¡Bien!</p>
+            }
+            @foreach (var a in Model.Alertas.Take(4))
+            {
+                var h = Model.Hijo(a.HijoId);
+                <div class="fa-alerta">
+                    <small style="display:flex;align-items:center;gap:6px;font-weight:800;color:var(--a-mut)"><span class="fa-ini" style="background:@h.Color;width:18px;height:18px;font-size:10px">@h.Inicial</span>@h.Corto</small>
+                    <div style="font-weight:800;color:#8e2a1c;margin-top:4px">@a.Titulo</div>
+                    <small>@a.Detalle</small>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (Model.Seleccionado == null && Model.Hijos.Count > 1)
+    {
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:20px;margin-top:20px">
+            @foreach (var h in Model.Hijos)
+            {
+                <div class="au-card fa-card">
+                    <div style="display:flex;align-items:center;gap:12px">
+                        <span class="fa-ini" style="background:@h.Color;width:40px;height:40px;font-size:16px;border-radius:12px">@h.Inicial</span>
+                        <div style="flex:1"><div style="font-weight:900">@h.Nombre</div><small class="text-muted">@h.Curso@(h.ProfesorJefe != "" ? " · Prof. jefe " + h.ProfesorJefe : "")</small></div>
+                        <a class="btn btn-outline-primary rounded-pill px-3" asp-action="Index" asp-route-hijo="@h.Id">Ver todo de @h.Corto</a>
+                    </div>
+                    <div class="fa-kpis" style="@(premium ? "" : "grid-template-columns:repeat(2,minmax(0,1fr))")">
+                        @if (premium)
+                        {
+                            <div class="fa-kpi" style="background:#dff6f8"><small style="color:#0c6f7a">Asistencia</small><b style="color:@ColorAsis(h.Asistencia)">@Pct(h.Asistencia)</b><span>Para pasar: 85%</span></div>
+                            <div class="fa-kpi" style="background:#eef3ff"><small style="color:#1a319b">Promedio</small><b style="color:#1a319b">@Nota(h.Promedio)</b><span>Este año</span></div>
+                        }
+                        <div class="fa-kpi" style="background:#ecebff"><small style="color:#4b3fb8">Anotaciones</small><b><span style="color:#13865a">+@h.Positivas</span> <span style="color:#c2412d">−@h.Negativas</span></b><span>Este mes</span></div>
+                        <div class="fa-kpi" style="background:#fff3d6"><small style="color:#8a5200">Citaciones</small><b>@h.CitacionesPendientes</b><span>Por confirmar</span></div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @if (sel != null && !premium)
+    {
+        <div class="fa-grid">
+            <div class="au-card fa-card" style="flex:1 1 420px">
+                <h3>@sel.Corto · @(sel.Curso)</h3>
+                <p class="text-muted">Anotaciones del mes: <b style="color:#13865a">+@sel.Positivas</b> · <b style="color:#c2412d">−@sel.Negativas</b> · Citaciones por confirmar: <b>@sel.CitacionesPendientes</b></p>
+                <a class="btn btn-primary rounded-pill px-3" asp-controller="Portafolio" asp-action="Index" asp-route-estudianteId="@sel.Id">Ver portafolio de @sel.Corto</a>
+            </div>
+        </div>
+    }
+
+    @if (sel != null && premium)
+    {
+        <div class="fa-kpis" style="margin-top:20px">
+            <div class="au-card fa-card"><small class="text-muted">Asistencia del año</small><div style="font-size:1.8rem;font-weight:900;color:@ColorAsis(sel.Asistencia)">@Pct(sel.Asistencia)</div><small class="text-muted">@(sel.Asistencia == null ? "Aún sin registros" : sel.Asistencia >= Auka.Web.Controllers.FamiliaController.MinimoAsistencia ? "Va bien: con 85% o más pasa de curso" : "Con menos de 85%, repite de curso")</small></div>
+            <div class="au-card fa-card"><small class="text-muted">Promedio del año</small><div style="font-size:1.8rem;font-weight:900;color:#1a319b">@Nota(sel.Promedio)</div><small class="text-muted">@(sel.AsignaturasRojas == 0 ? "Sin asignaturas bajo 4,0" : sel.AsignaturasRojas + " asignatura(s) bajo 4,0")</small></div>
+            <div class="au-card fa-card"><small class="text-muted">Anotaciones del mes</small><div style="font-size:1.8rem;font-weight:900"><span style="color:#13865a">+@sel.Positivas</span> <span style="color:#c2412d">−@sel.Negativas</span></div><small class="text-muted">Positivas y negativas</small></div>
+            <div class="au-card fa-card"><small class="text-muted">Citaciones por confirmar</small><div style="font-size:1.8rem;font-weight:900">@sel.CitacionesPendientes</div><small class="text-muted">Profesor/a jefe: @(sel.ProfesorJefe == "" ? "por asignar" : sel.ProfesorJefe)</small></div>
+        </div>
+
+        <div class="fa-grid">
+            <div class="au-card fa-card" style="flex:1 1 420px">
+                <h3>Horario de hoy · @sel.Corto, @sel.Curso</h3>
+                @if (Model.HorarioHoy.Count == 0)
+                {
+                    <p class="text-muted mb-0">Hoy no hay clases registradas.</p>
+                }
+                @foreach (var c in Model.HorarioHoy)
+                {
+                    <div class="fa-fila" style="@(c.Estado == "En clase ahora" ? "background:#e8f8fa;border-radius:12px;padding:10px 12px" : "")">
+                        <div style="width:110px;font-weight:800;color:var(--a-mut)">@c.Hora</div>
+                        <div style="flex:1"><div style="font-weight:800">@c.Asignatura</div><small class="text-muted">@c.Profesor@(c.Sala != "" ? " · " + c.Sala : "")</small></div>
+                        <small style="font-weight:800;color:var(--a-navy)">@c.Estado</small>
+                    </div>
+                }
+            </div>
+            <div class="au-card fa-card" style="flex:1 1 420px">
+                <h3>Notas del año · @sel.Corto</h3>
+                @if (Model.Notas.Count == 0)
+                {
+                    <p class="text-muted mb-0">Aún no hay notas registradas.</p>
+                }
+                @foreach (var n in Model.Notas)
+                {
+                    <div class="fa-fila">
+                        <div style="flex:1;font-weight:800">@n.Asignatura</div>
+                        <small class="text-muted">@n.Notas</small>
+                        <b style="min-width:40px;text-align:right;color:@(n.Promedio < 4.0m ? "#c2412d" : "#14233a")">@n.Promedio.ToString("0.0", cl)</b>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @if (premium)
+    {
+    <div class="fa-grid">
+        <div class="au-card fa-card" style="flex:1 1 480px">
+            <h3>Lo que viene esta semana</h3>
+            @if (Model.Proximos.Count == 0)
+            {
+                <p class="text-muted mb-0">No hay evaluaciones en los próximos 7 días.</p>
+            }
+            @foreach (var e in Model.Proximos)
+            {
+                var h = Model.Hijo(e.HijoId);
+                <div class="fa-fila">
+                    <div style="width:70px;font-weight:800;color:var(--a-mut)">@e.Fecha.ToString("ddd d", cl)</div>
+                    <span class="fa-ini" style="background:@h.Color">@h.Inicial</span>
+                    <div style="flex:1"><b>@e.Titulo</b> <span class="text-muted">· @h.Corto</span></div>
+                </div>
+            }
+        </div>
+    </div>
+    }
+}
