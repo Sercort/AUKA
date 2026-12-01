@@ -41,6 +41,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/auka-app.css" asp-append-version="true" />
+    @await Html.PartialAsync("_Temporada")
 </head>
 <body class="au-app">
     <header class="au-top">
@@ -64,6 +65,7 @@
                 <div class="au-right">
                     @await Html.PartialAsync("_SelectorModulo")
                     @* Campana de avisos: citaciones, alertas de convivencia, etc. *@
+                    @await Html.PartialAsync("_CalendarioMini")
                     @await Html.PartialAsync("_Campana")
                     <button type="button" class="au-idea" data-bs-toggle="modal" data-bs-target="#auIdea" title="Envíanos una idea para mejorar AUKA">💡 <span>Sugerencias</span></button>
                     <div class="dropdown au-user">

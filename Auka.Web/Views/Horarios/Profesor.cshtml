@@ -79,6 +79,16 @@
             </div>
             @if (!string.IsNullOrEmpty(jor.Nota)) { <small class="text-muted d-block mt-2">📝 @jor.Nota</small> }
         }
+        @{
+            // Ley 21.561 (40 horas): desde el 26-abr-2026 la jornada ordinaria es de hasta 42 horas semanales (40 en abril de 2028).
+            double horasSemana = 0;
+            foreach (var dj in jor.Dias)
+                if (TimeSpan.TryParse(dj.Entrada, out var e1) && TimeSpan.TryParse(dj.Salida, out var s1) && s1 > e1) horasSemana += (s1 - e1).TotalHours;
+        }
+        @if (horasSemana > 42)
+        {
+            <div class="alert alert-info mt-2 mb-0 small">ℹ️ <b>Aviso Ley 40 horas:</b> esta jornada suma @horasSemana.ToString("0.#") horas a la semana (contando la colación) y el máximo hoy es de 42. Es solo un aviso: revisen si corresponde descontar la colación o si hay un acuerdo distinto.</div>
+        }
     </div>
 }
 
@@ -86,6 +96,13 @@
     var confirmado = Model.ConfirmadoUtc != null && (Model.UltimoCambioUtc == null || Model.ConfirmadoUtc >= Model.UltimoCambioUtc);
     var cambio = Model.ConfirmadoUtc != null && !confirmado;
     var exceso = Model.HorasContrato is > 0 && Model.Horas > Model.HorasContrato;
+    // Ley 20.903: de las horas de contrato (cronológicas), hasta un 65% frente a curso y al menos un 35% no lectivas.
+    // Las clases se cuentan en horas pedagógicas de 45 minutos. Es solo un aviso: se puede acordar otra cosa y dejarla escrita.
+    var lectivasCrono = Model.Horas * 45m / 60m;
+    var max65 = Model.HorasContrato is > 0 ? Model.HorasContrato.Value * 0.65m : 0m;
+    var pasa65 = Model.HorasContrato is > 0 && Model.Horas > 0 && lectivasCrono > max65;
+    var historial = ViewBag.Historial as List<Auka.Application.Entities.RegistroHorario> ?? new();
+    var histAut = ViewBag.HistAutores as Dictionary<int, string> ?? new();
     var pendientes = Model.Solicitudes.Where(x => x.Estado == Auka.Application.Entities.EstadoSolicitudHorario.Pendiente).ToList();
     var respondidas = Model.Solicitudes.Where(x => x.Estado != Auka.Application.Entities.EstadoSolicitudHorario.Pendiente).ToList();
     var sugerencias = new[] { "Tengo otro compromiso a esa hora", "Es mi hora administrativa / de planificación", "Choca con otra actividad del colegio", "Motivos personales" };
@@ -113,9 +130,36 @@
     }
 </div>
 
+@if (pasa65)
+{
+    <div class="alert alert-info mb-3">
+        ℹ️ <b>Aviso 65/35 (Ley 20.903):</b> con @Model.HorasContrato horas de contrato, las clases deberían llegar hasta unas
+        <b>@max65.ToString("0.#") horas cronológicas</b> y hoy suman <b>@lectivasCrono.ToString("0.#")</b> (@Model.Horas horas pedagógicas de 45 min).
+        No se bloquea nada: si el profesor/a y la UTP lo conversaron y están de acuerdo, déjenlo escrito al confirmar y queda en el historial.
+    </div>
+}
+
 @if (Model.Observacion != null)
 {
     <div class="alert alert-warning mb-3"><b>@(Model.ProfesorBloqueado ? "📝 Solicitud de cambio:" : "✋ Lo que le complica:")</b> «@Model.Observacion»</div>
+}
+
+@* Historial de acuerdos: queda escrito quién estuvo de acuerdo, con qué comentario y cuándo *@
+@if (historial.Any())
+{
+    <details class="au-card p-3 mb-3">
+        <summary class="fw-bold" style="cursor:pointer;color:var(--a-navy)">📜 Historial de acuerdos del horario (@historial.Count)</summary>
+        <div class="mt-2">
+            @foreach (var r in historial)
+            {
+                <div class="py-2 border-top small">
+                    <b>@r.Accion</b> · @r.FechaUtc.ToLocalTime().ToString("dd-MM-yyyy HH:mm") · @(histAut.GetValueOrDefault(r.AutorId) ?? "—")
+                    @if (r.HorasClase != null) { <span class="text-secondary">· @r.HorasClase h de clase@(r.HorasContrato is > 0 ? $" de {r.HorasContrato} de contrato" : "")</span> }
+                    @if (r.Comentario != null) { <div class="text-secondary">«@r.Comentario»</div> }
+                </div>
+            }
+        </div>
+    </details>
 }
 
 @* El docente: estoy / no estoy de acuerdo *@
@@ -125,8 +169,9 @@
         <b class="me-2">¿Estás de acuerdo con tu horario?</b>
         @if (!confirmado)
         {
-            <form method="post" action="/Horarios/ConfirmarHorario" class="m-0">
+            <form method="post" action="/Horarios/ConfirmarHorario" class="m-0 d-flex gap-2 flex-wrap align-items-center">
                 @Html.AntiForgeryToken()
+                <input name="comentario" class="form-control" style="max-width:340px" maxlength="500" placeholder="Comentario (opcional): ej. «de acuerdo con la hora extra del jueves»" />
                 <button class="btn btn-success px-4">✅ Sí, estoy de acuerdo</button>
             </form>
         }

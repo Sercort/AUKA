@@ -61,6 +61,14 @@ public class Colegio
     // Metas del año que fija la dirección (JSON: asistencia %, promedio, matrícula, anotaciones negativas por mes). Ver Services/MetasDireccion.cs
     public string? MetasDireccion { get; set; }
 
+    // ---- Calendario ----
+    // Región de Chile (ej. "Antofagasta"): trae el calendario escolar regional que carga el dueño de la plataforma
+    public string? Region { get; set; }
+    // Fecha de fundación o aniversario: ese día el logo celebra (el año se usa para contar los años)
+    public DateOnly? FechaAniversario { get; set; }
+    // Cuántos días dura la celebración del aniversario, desde esa fecha (1, 2, 3, 5, 7 o 14)
+    public int DiasAniversario { get; set; } = 7;
+
     // ---- Horarios ----
     // Los viernes se sale a esta hora (null = 13:00). Los bloques posteriores quedan bloqueados...
     public TimeSpan? ViernesSalida { get; set; }

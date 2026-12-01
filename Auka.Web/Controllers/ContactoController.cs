@@ -17,7 +17,14 @@ public class ContactoController : Controller
     public ContactoController(ApplicationDbContext context, IMemoryCache cache) { _context = context; _cache = cache; }
 
     [HttpGet]
-    public IActionResult Index() { ViewBag.Tipos = Tipos; return View(); }
+    public IActionResult Index(string? plan, string? pago)
+    {
+        ViewBag.Tipos = Tipos;
+        // Si viene desde un plan de la página principal, el mensaje parte escrito
+        if (!string.IsNullOrWhiteSpace(plan) && plan.Length <= 80)
+            ViewBag.Mensaje = $"Hola, me interesa el plan {plan.Trim()}" + (pago is "anual" ? " con pago anual" : pago is "mensual" ? " con pago mensual" : "") + ".\n\nLo que necesito o quiero cotizar: ";
+        return View();
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]

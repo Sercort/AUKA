@@ -1,0 +1,92 @@
+﻿@* Auka.Web/Views/Calendario/Regional.cshtml : el dueño de la plataforma carga el calendario escolar de cada región (una vez al año) *@
+@{
+    Layout = "_LayoutPlataforma";
+    ViewData["Title"] = "Calendarios regionales";
+    int anio = ViewBag.Anio;
+    string? elegida = ViewBag.Region;
+    var cargados = ((List<Auka.Application.Entities.CalendarioRegional>)ViewBag.Cargados).ToDictionary(c => c.Region);
+    var colegios = (Dictionary<string, int>)ViewBag.Colegios;
+    string F(DateOnly? d) => d?.ToString("yyyy-MM-dd") ?? "";
+}
+<style>
+    .cr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .cr-reg{display:block;padding:14px 16px;border-radius:16px;background:#fff;border:1.5px solid var(--a-line);text-decoration:none;color:var(--a-ink)}
+    .cr-reg:hover,.cr-reg.on{border-color:var(--a-teal);box-shadow:0 6px 18px rgba(31,181,197,.15)}
+    .cr-reg b{display:block;color:var(--a-navy)}
+    .cr-ok{color:#12744a;font-weight:800;font-size:.8rem}.cr-no{color:#a86600;font-weight:800;font-size:.8rem}
+</style>
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="m-0" style="font-size:1.5rem;font-weight:900;color:var(--a-navy)">📅 Calendarios escolares por región</h1>
+        <div class="text-secondary">Se cargan una vez al año, cuando el Mineduc publica el calendario de cada región (normalmente en diciembre). Les llega a todos los colegios de esa región.</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary rounded-pill" href="/Calendario/Regional?anio=@(anio - 1)">‹ @(anio - 1)</a>
+        <span class="btn btn-primary rounded-pill">@anio</span>
+        <a class="btn btn-outline-secondary rounded-pill" href="/Calendario/Regional?anio=@(anio + 1)">@(anio + 1) ›</a>
+    </div>
+</div>
+
+@{ var cfg = (Auka.Application.Entities.ConfigPlataforma)ViewBag.Config; }
+<div class="ad-card p-3 mb-4 d-flex align-items-end gap-3 flex-wrap">
+    <div style="flex:1 1 260px">
+        <b style="color:var(--a-navy)">🎂 Aniversario de AUKA</b>
+        <div class="small text-secondary">El día en que se creó AUKA. Durante la celebración, todos (colegios, organizaciones y la página principal) ven globos en el logo y «¡AUKA está de aniversario!».</div>
+    </div>
+    <form method="post" action="/Calendario/AniversarioAuka" class="d-flex gap-2 flex-wrap align-items-end m-0">
+        @Html.AntiForgeryToken()
+        <div><label class="form-label small fw-bold mb-1">Fecha de creación</label><input type="date" name="fecha" class="form-control" value="@cfg.AniversarioAuka?.ToString("yyyy-MM-dd")" /></div>
+        <div><label class="form-label small fw-bold mb-1">Dura</label>
+            <select name="dias" class="form-select">
+                @foreach (var d in Auka.Web.Controllers.CalendarioController.DiasValidos)
+                {
+                    <option value="@d" selected="@(d == cfg.DiasAniversarioAuka)">@(d == 1 ? "1 día" : d == 7 ? "Una semana" : d == 14 ? "Dos semanas" : d + " días")</option>
+                }
+            </select></div>
+        <button class="btn btn-primary rounded-pill px-4">Guardar</button>
+    </form>
+</div>
+
+<div class="cr-grid mb-4">
+    @foreach (var r in Auka.Web.Services.CalendarioEscolar.Regiones)
+    {
+        var ok = cargados.TryGetValue(r, out var c);
+        <a class="cr-reg @(r == elegida ? "on" : "")" href="/Calendario/Regional?anio=@anio&region=@Uri.EscapeDataString(r)">
+            <b>@r</b>
+            <span class="@(ok ? "cr-ok" : "cr-no")">@(ok ? "✅ Cargado" + (c!.PdfArchivo != null ? " · con PDF" : "") : "⏳ Falta cargar")</span>
+            <small class="d-block text-secondary">@(colegios.GetValueOrDefault(r)) colegio(s) en esta región</small>
+        </a>
+    }
+</div>
+
+@if (elegida != null)
+{
+    cargados.TryGetValue(elegida, out var c);
+    <div class="ad-card p-4" style="max-width:760px">
+        <h2 style="font-size:1.2rem;font-weight:900;color:var(--a-navy)">@elegida · @anio</h2>
+        <p class="text-secondary">Abre el PDF del Mineduc de esta región y copia estas 6 fechas. Si una no aparece, déjala en blanco. Además puedes subir el PDF: los colegios lo podrán abrir como documento oficial.</p>
+        <form method="post" action="/Calendario/GuardarRegional" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="region" value="@elegida" /><input type="hidden" name="anio" value="@anio" />
+            <div class="row g-3">
+                <div class="col-md-6"><label class="form-label fw-bold small">1. Ingreso de profesores</label><input type="date" name="ingresoProfesores" class="form-control" value="@F(c?.IngresoProfesores)" /></div>
+                <div class="col-md-6"><label class="form-label fw-bold small">2. Inicio de clases (alumnos)</label><input type="date" name="inicioClases" class="form-control" value="@F(c?.InicioClases)" /></div>
+                <div class="col-md-6"><label class="form-label fw-bold small">3. Último día del primer semestre</label><input type="date" name="finPrimerSemestre" class="form-control" value="@F(c?.FinPrimerSemestre)" /></div>
+                <div class="col-md-6"><label class="form-label fw-bold small">6. Término de clases</label><input type="date" name="finClases" class="form-control" value="@F(c?.FinClases)" /></div>
+                <div class="col-md-6"><label class="form-label fw-bold small">4. Vacaciones de invierno: desde</label><input type="date" name="inicioInvierno" class="form-control" value="@F(c?.InicioVacacionesInvierno)" /></div>
+                <div class="col-md-6"><label class="form-label fw-bold small">5. Vacaciones de invierno: hasta</label><input type="date" name="finInvierno" class="form-control" value="@F(c?.FinVacacionesInvierno)" /></div>
+                <div class="col-12">
+                    <label class="form-label fw-bold small">PDF oficial del Mineduc (opcional, hasta 15 MB)</label>
+                    <input type="file" name="pdf" accept="application/pdf" class="form-control" />
+                    @if (c?.PdfArchivo != null) { <div class="small mt-1">Ya hay un PDF guardado: <a href="/Calendario/Pdf/@c.Id">abrir</a>. Si subes otro, lo reemplaza.</div> }
+                </div>
+            </div>
+            <button class="btn btn-primary rounded-pill px-4 mt-3">Guardar calendario de @elegida</button>
+        </form>
+    </div>
+}
+else
+{
+    <div class="alert alert-info">Elige una región para cargar o revisar sus fechas.</div>
+}

@@ -31,6 +31,7 @@
                 {
                     <a class="@(act("Administracion/Cursos").Trim())" asp-controller="Administracion" asp-action="Cursos">Cursos</a>
                 }
+                <a class="@(act("Calendario").Trim())" asp-controller="Calendario" asp-action="Index">📅 Calendario</a>
             </nav>
             <div class="ad-user">
                 @if (User.FindFirst("PlanPremium")?.Value != "false")

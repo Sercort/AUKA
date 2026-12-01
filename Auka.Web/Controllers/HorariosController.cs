@@ -917,15 +917,29 @@ public class HorariosController : Controller
         return Json(new { ok = true });
     }
 
-    /// <summary>El docente confirma que está de acuerdo con su horario.</summary>
+    /// <summary>Deja constancia en el historial de acuerdos del horario (quién, qué, comentario y horas de ese momento).</summary>
+    private async Task RegistrarAcuerdoAsync(Usuario u, string accion, string? comentario)
+    {
+        comentario = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim();
+        if (comentario?.Length > 500) comentario = comentario[..500];
+        var horas = (await HorasProfesoresAsync(u.ColegioId, u.Id)).GetValueOrDefault(u.Id);
+        _context.RegistrosHorario.Add(new RegistroHorario
+        {
+            ColegioId = u.ColegioId, UsuarioId = u.Id, AutorId = UsuarioId(), Accion = accion, Comentario = comentario,
+            HorasClase = horas, HorasContrato = u.HorasContrato, FechaUtc = DateTime.UtcNow
+        });
+    }
+
+    /// <summary>El docente confirma que está de acuerdo con su horario (puede dejar un comentario: queda en el historial).</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ConfirmarHorario()
+    public async Task<IActionResult> ConfirmarHorario(string? comentario)
     {
         var u = await _context.Usuarios.FirstOrDefaultAsync(x => x.Id == UsuarioId());
         if (u == null) return NotFound();
         u.HorarioConfirmadoUtc = DateTime.UtcNow;
         u.HorarioObservacion = null;
+        await RegistrarAcuerdoAsync(u, "✅ De acuerdo con su horario", comentario);
         await _context.SaveChangesAsync();
         await AvisarUtpAsync(u.ColegioId, "✅ Horario confirmado", $"{u.Nombre} {u.Apellido} está de acuerdo con su horario. Apruébalo para dejarlo bloqueado 🔒.", $"/Horarios/Profesor/{u.Id}");
         TempData["SuccessMessage"] = "¡Gracias! Quedó registrado que estás de acuerdo con tu horario. La UTP lo revisará para dejarlo fijo.";
@@ -945,6 +959,7 @@ public class HorariosController : Controller
         u.HorarioConfirmadoUtc = null;
         u.HorarioBloqueado = false;
         u.HorarioAprobadoUtc = null;
+        await RegistrarAcuerdoAsync(u, "✋ No está de acuerdo", u.HorarioObservacion);
         await _context.SaveChangesAsync();
         await AvisarUtpAsync(u.ColegioId, "✋ Un docente no está de acuerdo con su horario", $"{u.Nombre} {u.Apellido}: «{u.HorarioObservacion}»", $"/Horarios/Profesor/{u.Id}");
         TempData["SuccessMessage"] = "Listo: la UTP recibió tu comentario y revisará tu horario.";
@@ -1009,6 +1024,7 @@ public class HorariosController : Controller
         {
             u.HorarioBloqueado = false;
             u.HorarioAprobadoUtc = null;
+            await RegistrarAcuerdoAsync(u, "🔓 UTP desbloqueó el horario", null);
             TempData["SuccessMessage"] = $"🔓 Horario de {u.Nombre} {u.Apellido} desbloqueado: ya se puede modificar. Cuando esté listo, que lo confirme de nuevo.";
         }
         else
@@ -1021,6 +1037,7 @@ public class HorariosController : Controller
             }
             u.HorarioBloqueado = true;
             u.HorarioAprobadoUtc = DateTime.UtcNow;
+            await RegistrarAcuerdoAsync(u, "🔒 UTP aprobó el horario", null);
             _context.Notificaciones.Add(new Notificacion
             {
                 ColegioId = colegioId, UsuarioId = u.Id, Titulo = "🔒 Tu horario quedó aprobado",
@@ -1256,6 +1273,13 @@ public class HorariosController : Controller
         ViewBag.Estado = JornadaPersonal.Estado(u);
         ViewBag.PuedeJornada = EsAdministrador() && JornadaPersonal.UsaJornada(u.Rol);
         ViewBag.PuedePresencia = u.Id == UsuarioId() && EsAdministrador();
+        // Historial de acuerdos del horario (quién dijo qué y cuándo)
+        var hist = await _context.RegistrosHorario.AsNoTracking().Where(r => r.UsuarioId == id)
+            .OrderByDescending(r => r.FechaUtc).Take(15).ToListAsync();
+        var autores = hist.Select(r => r.AutorId).Distinct().ToList();
+        ViewBag.HistAutores = await _context.Usuarios.AsNoTracking().Where(x => autores.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.Nombre + " " + x.Apellido);
+        ViewBag.Historial = hist;
         vm.MisBloques = vm.EsPropio
             ? clases.OrderBy(c => c.Dia).ThenBy(c => vm.Bloques.FindIndex(b => b.Id == c.BloqueJornadaId))
                 .Select(c => $"{Dias[c.Dia - 1]} {vm.Bloques.FirstOrDefault(b => b.Id == c.BloqueJornadaId)?.HoraInicio.ToString("hh\\:mm")} · {c.Asignatura} · {c.Curso?.Nombre} {c.Curso?.Letra}".Trim()).ToList()

@@ -1,0 +1,51 @@
+﻿@* Auka.Web/Views/Shared/_CalendarioMini.cshtml
+   Calendario chico del mes, junto a la campana. Al abrirlo trae los días con algo (feriados, calendario escolar de la región,
+   fechas del colegio u organización y aniversario) desde /Calendario/Mes. Cada persona ve solo lo que le corresponde. *@
+@if (User.FindFirst("ColegioId") != null)
+{
+<div class="dropdown" id="calMini">
+    <button class="btn btn-light rounded-circle border shadow-sm" type="button" id="cmBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+            aria-expanded="false" style="width:42px;height:42px;" title="Calendario">📅</button>
+    <div class="dropdown-menu dropdown-menu-end shadow border-0 mt-2 p-3" style="width:310px;max-width:92vw;border-radius:18px">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <button type="button" class="btn btn-sm btn-light rounded-circle" id="cmAnt" aria-label="Mes anterior">‹</button>
+            <strong id="cmTit" style="color:#1a319b;text-transform:capitalize">Calendario</strong>
+            <button type="button" class="btn btn-sm btn-light rounded-circle" id="cmSig" aria-label="Mes siguiente">›</button>
+        </div>
+        <div id="cmGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:.8rem"></div>
+        <div id="cmLista" class="mt-2" style="max-height:140px;overflow:auto;font-size:.8rem"></div>
+        <a href="/Calendario" class="btn btn-sm w-100 mt-2 rounded-pill" style="background:linear-gradient(120deg,#1a319b,#2459b0);color:#fff;font-weight:700">Ver calendario completo</a>
+    </div>
+</div>
+<script>
+(function () {
+    var $ = function (i) { return document.getElementById(i); };
+    var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var COL = { feriado: '#d64545', regional: '#2459b0', colegio: '#1fb5c5', aniversario: '#7b5cd6' };
+    var hoy = new Date(), y = hoy.getFullYear(), m = hoy.getMonth() + 1, cargado = false;
+    function pintar(j) {
+        $('cmTit').textContent = j.titulo || '';
+        var porDia = {}; (j.items || []).forEach(function (x) { (porDia[x.d] = porDia[x.d] || []).push(x); });
+        var h = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (d) { return '<b style="color:#5d6f86;font-size:.7rem">' + d + '</b>'; }).join('');
+        var ini = (new Date(y, m - 1, 1).getDay() + 6) % 7, n = new Date(y, m, 0).getDate();
+        for (var i = 0; i < ini; i++) h += '<span></span>';
+        for (var d = 1; d <= n; d++) {
+            var es = porDia[d], esHoy = d === hoy.getDate() && m === hoy.getMonth() + 1 && y === hoy.getFullYear();
+            var punto = es ? '<i style="display:block;width:5px;height:5px;border-radius:50%;margin:1px auto 0;background:' + COL[es[0].k] + '"></i>' : '<i style="display:block;height:6px"></i>';
+            h += '<span title="' + (es ? esc(es.map(function (x) { return x.t; }).join(' · ')) : '') + '" style="padding:3px 0;border-radius:8px;font-weight:' + (es ? 800 : 600) + ';' + (esHoy ? 'background:#e4f8fa;color:#0c6f7a;' : '') + '">' + d + punto + '</span>';
+        }
+        $('cmGrid').innerHTML = h;
+        var vistos = {}, lista = (j.items || []).filter(function (x) { var k = x.t; if (vistos[k] && x.k === 'regional') return false; vistos[k] = 1; return true; });
+        $('cmLista').innerHTML = lista.length ? lista.map(function (x) {
+            return '<div class="d-flex gap-2 py-1 border-top"><b style="min-width:22px;color:#1a319b">' + x.d + '</b><span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:' + COL[x.k] + '"></i>' + esc(x.t) + '</span></div>';
+        }).join('') : '<div class="text-secondary py-1">No hay fechas este mes.</div>';
+    }
+    function cargar() {
+        fetch('/Calendario/Mes?y=' + y + '&m=' + m, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(pintar).catch(function () { });
+    }
+    $('cmBtn').addEventListener('click', function () { if (!cargado) { cargado = true; cargar(); } });
+    $('cmAnt').addEventListener('click', function () { m--; if (m < 1) { m = 12; y--; } cargar(); });
+    $('cmSig').addEventListener('click', function () { m++; if (m > 12) { m = 1; y++; } cargar(); });
+})();
+</script>
+}

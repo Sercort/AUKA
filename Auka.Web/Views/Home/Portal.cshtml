@@ -176,6 +176,20 @@
         .plan li { padding-left: 1.6rem; position: relative; font-size: .95rem; color: #33465f; }
         .plan li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 800; }
         .plan .btn { justify-content: center; }
+        /* Precios: interruptor mensual/anual y nota chica de extras */
+        .periodo { display: inline-flex; gap: 4px; margin-top: 1.4rem; padding: 4px; border-radius: 999px; background: #fff; border: 1.5px solid var(--line); }
+        .periodo button { border: 0; background: transparent; padding: .5rem 1.2rem; border-radius: 999px; font-weight: 800; color: var(--mut); cursor: pointer; font-family: inherit; }
+        .periodo button small { font-weight: 700; color: var(--teal); margin-left: .3rem; }
+        .periodo button.on { background: var(--grad); color: #fff; } .periodo button.on small { color: #e4fbff; }
+        .planes-grupo { font-size: 1rem; font-weight: 800; color: var(--mut); letter-spacing: .04em; text-transform: uppercase; margin: 1.8rem 0 .9rem; }
+        .precio { display: flex; align-items: baseline; gap: .35rem; margin-bottom: .15rem; }
+        .precio b { font-size: 2rem; font-weight: 900; color: var(--navy); line-height: 1.1; }
+        .precio .per { color: var(--mut); font-weight: 700; }
+        .precio-nota { font-size: .8rem; color: var(--mut); margin-bottom: 1rem; }
+        .plan .mas { display: block; text-align: center; margin-top: .7rem; font-size: .8rem; color: var(--mut); text-decoration: underline; text-underline-offset: 3px; }
+        .plan .mas:hover { color: var(--navy); }
+        .cotiza { margin-top: 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1.3rem 1.6rem; border-radius: 22px; background: #fff; border: 1.5px solid var(--line); }
+        .cotiza b { display: block; color: var(--navy); font-size: 1.1rem; } .cotiza span { color: var(--mut); font-size: .92rem; }
         .cinta { align-self: flex-start; font-size: .72rem; font-weight: 800; color: #fff; background: var(--grad); padding: .25rem .75rem; border-radius: 999px; margin-bottom: .8rem; }
         .plan:not(.sel) .btn-p { background: #fff; color: var(--navy); border: 1.5px solid var(--line); box-shadow: none; animation: none; }
         .plan:not(.sel) .btn-p::after { display: none; }
@@ -323,6 +337,7 @@
             .ley button { flex-wrap: wrap; } .ley button small { min-width: 0; }
         }
     </style>
+    @await Html.PartialAsync("_Temporada")
 </head>
 <body>
     <div class="fondo" aria-hidden="true"><i class="m1"></i><i class="m2"></i></div>
@@ -497,49 +512,100 @@
         </div>
     </section>
 
-    <!-- Planes -->
+    <!-- Planes: precio fijo por plan, sin importar cuántos alumnos o pacientes. Mensual o anual (paga 10 meses y usa 12). Todo + IVA. -->
     <section id="planes">
         <div class="wrap">
             <div class="titulo-sec center rev">
                 <div class="eyebrow">Planes</div>
                 <h2>Elige cómo quieres acompañar</h2>
-                <p class="lead">Toca un plan para compararlo. Cada organización es distinta: por eso el valor se cotiza según tu tamaño y lo que necesites.</p>
+                <p class="lead">Un precio fijo por plan, sin cobrar por cantidad de alumnos o pacientes. Si necesitas más personal, lo cotizamos contigo.</p>
+                <div class="periodo" role="group" aria-label="Forma de pago">
+                    <button type="button" class="on" data-periodo="mensual">Mensual</button>
+                    <button type="button" data-periodo="anual">Anual <small>2 meses gratis</small></button>
+                </div>
             </div>
-            <div class="grid g3" id="planes-lista">
-                <div class="plan rev d1" tabindex="0">
-                    <h3>Plan Psicosocial</h3>
-                    <div class="para-quien">Para colegios que quieren ordenar su equipo psicosocial.</div>
-                    <ul>
-                        <li>Psicólogo, trabajador social y orientador</li>
-                        <li>Fichas, seguimiento y protocolos</li>
-                        <li>Citaciones por correo y portal para familias</li>
-                        <li>Administración del colegio: alumnos y equipo</li>
-                    </ul>
-                    <a asp-controller="Contacto" asp-action="Index" class="btn btn-p">Solicitar cotización</a>
-                </div>
-                <div class="plan rev d2 sel" tabindex="0">
+            <div id="planes-lista">
+                <h3 class="planes-grupo rev">Para colegios e institutos</h3>
+                <div class="grid g2">
+                <div class="plan rev sel" tabindex="0" data-plan="Colegio Completo">
                     <span class="cinta">El más completo</span>
-                    <h3>Plan Premium</h3>
-                    <div class="para-quien">Para colegios e institutos que quieren todo en AUKA.</div>
+                    <h3>Colegio Completo</h3>
+                    <div class="para-quien">Todo AUKA para tu colegio: gestión escolar y psicosocial.</div>
+                    <div class="precio"><b data-mensual="290000">$290.000</b><span class="per">/ mes</span></div>
+                    <div class="precio-nota">+ IVA · <span class="anual-txt">o $2.900.000 al año (2 meses gratis)</span></div>
                     <ul>
-                        <li>Todo el Plan Psicosocial</li>
-                        <li>Gestión escolar: notas, horarios y anotaciones</li>
-                        <li>Clubes, talleres y calendario de evaluaciones</li>
-                        <li>Paneles para cada rol del colegio</li>
+                        <li>Los 11 roles: dirección, UTP, profesores, inspectoría, orientación, equipo psicosocial, apoderados y alumnos</li>
+                        <li>Libro de clases, notas, asistencia, horarios y anotaciones</li>
+                        <li>Módulo Psicosocial completo incluido</li>
+                        <li>Alumnos y apoderados ilimitados, hasta 80 funcionarios</li>
                     </ul>
-                    <a asp-controller="Contacto" asp-action="Index" class="btn btn-p">Solicitar cotización</a>
+                    <a href="/Contacto?plan=Colegio+Completo&pago=mensual" class="btn btn-p btn-contratar">Contratar</a>
+                    <a href="/Contacto?plan=Colegio+Completo+con+más+personal" class="mas">¿Más personal o módulos extra? Solicita cotización</a>
                 </div>
-                <div class="plan rev d3" tabindex="0">
-                    <h3>Plan Organización</h3>
-                    <div class="para-quien">Para empresas, fundaciones y profesionales particulares.</div>
+                <div class="plan rev" tabindex="0" data-plan="Psicosocial Colegio">
+                    <h3>Psicosocial Colegio</h3>
+                    <div class="para-quien">Para colegios que ya usan otra plataforma y quieren ordenar su equipo psicosocial.</div>
+                    <div class="precio"><b data-mensual="90000">$90.000</b><span class="per">/ mes</span></div>
+                    <div class="precio-nota">+ IVA · <span class="anual-txt">o $900.000 al año (2 meses gratis)</span></div>
                     <ul>
-                        <li>Psicólogo, trabajador social y orientador</li>
+                        <li>Hasta 4 profesionales (psicólogo/a, trabajador/a social, orientador/a, psicopedagogo/a) y 1 administrador/a</li>
+                        <li>Fichas, seguimiento, protocolos y bitácora confidencial</li>
+                        <li>Citaciones por correo y portal para familias</li>
+                        <li>Alumnos y apoderados ilimitados</li>
+                    </ul>
+                    <a href="/Contacto?plan=Psicosocial+Colegio&pago=mensual" class="btn btn-p btn-contratar">Contratar</a>
+                    <a href="/Contacto?plan=Psicosocial+Colegio+con+más+personal" class="mas">¿Más personal o módulos extra? Solicita cotización</a>
+                </div>
+                </div>
+                <h3 class="planes-grupo rev">Para empresas, fundaciones y profesionales</h3>
+                <div class="grid g3">
+                <div class="plan rev" tabindex="0" data-plan="Psicosocial Empresa">
+                    <h3>Psicosocial Empresa</h3>
+                    <div class="para-quien">Para empresas que acompañan a sus trabajadores y trabajadoras.</div>
+                    <div class="precio"><b data-mensual="110000">$110.000</b><span class="per">/ mes</span></div>
+                    <div class="precio-nota">+ IVA · <span class="anual-txt">o $1.100.000 al año (2 meses gratis)</span></div>
+                    <ul>
+                        <li>Hasta 4 profesionales y 1 administrador/a</li>
                         <li>Fichas de pacientes con sus datos de contacto</li>
-                        <li>Solo las planillas que tu organización necesita</li>
-                        <li>Citaciones con asistencia y alertas de inactividad</li>
+                        <li>Solo las planillas que tu empresa necesita</li>
+                        <li>Pacientes ilimitados</li>
                     </ul>
-                    <a asp-controller="Contacto" asp-action="Index" class="btn btn-p">Solicitar cotización</a>
+                    <a href="/Contacto?plan=Psicosocial+Empresa&pago=mensual" class="btn btn-p btn-contratar">Contratar</a>
+                    <a href="/Contacto?plan=Psicosocial+Empresa+con+más+personal" class="mas">¿Más personal o módulos extra? Solicita cotización</a>
                 </div>
+                <div class="plan rev" tabindex="0" data-plan="Psicosocial Fundación">
+                    <h3>Psicosocial Fundación</h3>
+                    <div class="para-quien">Para fundaciones y organizaciones sin fines de lucro.</div>
+                    <div class="precio"><b data-mensual="70000">$70.000</b><span class="per">/ mes</span></div>
+                    <div class="precio-nota">+ IVA · <span class="anual-txt">o $700.000 al año (2 meses gratis)</span></div>
+                    <ul>
+                        <li>Hasta 4 profesionales y 1 administrador/a</li>
+                        <li>Fichas, seguimiento, visitas y derivaciones</li>
+                        <li>Citaciones con asistencia y alertas</li>
+                        <li>Personas atendidas ilimitadas</li>
+                    </ul>
+                    <a href="/Contacto?plan=Psicosocial+Fundación&pago=mensual" class="btn btn-p btn-contratar">Contratar</a>
+                    <a href="/Contacto?plan=Psicosocial+Fundación+con+más+personal" class="mas">¿Más personal o módulos extra? Solicita cotización</a>
+                </div>
+                <div class="plan rev" tabindex="0" data-plan="Profesional">
+                    <h3>Profesional</h3>
+                    <div class="para-quien">Para psicólogos/as y profesionales que atienden de forma particular.</div>
+                    <div class="precio"><b data-mensual="25000">$25.000</b><span class="per">/ mes</span></div>
+                    <div class="precio-nota">+ IVA · <span class="anual-txt">o $250.000 al año (2 meses gratis)</span></div>
+                    <ul>
+                        <li>1 profesional</li>
+                        <li>Fichas, agenda y citaciones por correo</li>
+                        <li>Portal para tus pacientes</li>
+                        <li>Pacientes ilimitados</li>
+                    </ul>
+                    <a href="/Contacto?plan=Profesional&pago=mensual" class="btn btn-p btn-contratar">Contratar</a>
+                    <a href="/Contacto?plan=Profesional+con+más+personal" class="mas">¿Más personal o módulos extra? Solicita cotización</a>
+                </div>
+                </div>
+            </div>
+            <div class="cotiza rev">
+                <div><b>¿Tienes dudas o necesitas algo distinto?</b><span>Más personal, módulos extra, migrar tus datos o capacitación: lo vemos juntos.</span></div>
+                <a asp-controller="Contacto" asp-action="Index" class="btn btn-p">Cotiza con nosotros</a>
             </div>
         </div>
     </section>
@@ -814,6 +880,22 @@
         mostrar('colegio');
 
         // Planes: el que tocas se ilumina
+        // Mensual o anual: el anual paga 10 meses y usa 12
+        var pesos = function (n) { return '$' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+        $$('.periodo button').forEach(function (bt) {
+            bt.addEventListener('click', function () {
+                $$('.periodo button').forEach(function (x) { x.classList.toggle('on', x === bt); });
+                var anual = bt.getAttribute('data-periodo') === 'anual';
+                $$('.precio b').forEach(function (b) {
+                    var m = +b.getAttribute('data-mensual');
+                    b.textContent = pesos(anual ? m * 10 : m);
+                    b.nextElementSibling.textContent = anual ? '/ año' : '/ mes';
+                    var nota = b.parentNode.nextElementSibling.querySelector('.anual-txt');
+                    nota.textContent = anual ? 'equivale a ' + pesos(Math.round(m * 10 / 12)) + ' al mes' : 'o ' + pesos(m * 10) + ' al año (2 meses gratis)';
+                });
+                $$('.btn-contratar').forEach(function (a) { a.href = a.href.replace(/(&|\?)pago=[^&]*/, '') + '&pago=' + (anual ? 'anual' : 'mensual'); });
+            });
+        });
         $$('#planes-lista .plan').forEach(function (p) {
             var elegir = function () { $$('#planes-lista .plan').forEach(function (x) { x.classList.remove('sel'); }); p.classList.add('sel'); };
             p.addEventListener('click', function (e) { if (e.target.tagName !== 'A') elegir(); });

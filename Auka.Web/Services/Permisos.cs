@@ -16,6 +16,7 @@ public static class Permisos
     public const string Horarios = "horarios";    // armar horarios de cursos y profesores
     public const string ProfJefe = "profjefe";    // asignar profesores jefes
     public const string Retiro = "retiro";        // apoderado titular, suplente y personas autorizadas a retirar
+    public const string Calendario = "calendario"; // agregar o quitar fechas del calendario del colegio
 
     public record Accion(string Clave, string Titulo, string Ayuda, string[] Roles, string[] PorDefecto);
 
@@ -32,6 +33,8 @@ public static class Permisos
             new[] { "UTP", "Director" }, new[] { "UTP" }),
         new(Retiro, "Apoderados y quién puede retirar", "Eligen al titular y al suplente, y agregan o quitan personas autorizadas a retirar.",
             new[] { "Director", "UTP", "Orientadora", "InspectorGeneral" }, new[] { "UTP" }),
+        new(Calendario, "Calendario del colegio", "Agregan o quitan actos, jornadas, reuniones y días sin clases. El aniversario y la región los fija el administrador.",
+            new[] { "Director", "UTP", "Orientadora", "InspectorGeneral" }, new[] { "Director", "UTP" }),
     };
 
     public static string NombreRol(string r) => r switch

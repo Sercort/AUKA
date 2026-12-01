@@ -50,6 +50,8 @@ public class Usuario
     public string? HorarioObservacion { get; set; }
     // Jornada en el colegio de directivos y personal sin clases (la arma el administrador): JSON con entrada y salida por día
     public string? JornadaPersonal { get; set; }
+    // Cuándo vio (o se saltó) la guía de bienvenida de AUKA; null = todavía no (se muestra al entrar)
+    public DateTime? GuiaVistaUtc { get; set; }
     // "Estoy en el colegio" / "No estoy" (botón del administrador); vale solo por el día en que se marcó
     public bool? EnColegio { get; set; }
     public DateTime? EnColegioUtc { get; set; }

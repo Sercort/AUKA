@@ -66,6 +66,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<Notificacion> Notificaciones { get; set; } = null!;
     public DbSet<TokenRecuperacion> TokensRecuperacion { get; set; } = null!;
     public DbSet<RegistroTarea> RegistrosTarea { get; set; } = null!;
+    public DbSet<CalendarioRegional> CalendariosRegionales { get; set; } = null!;
+    public DbSet<FechaColegio> FechasColegio { get; set; } = null!;
+    public DbSet<RegistroHorario> RegistrosHorario { get; set; } = null!;
+    public DbSet<ConfigPlataforma> ConfigPlataforma { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -148,6 +152,29 @@ public class ApplicationDbContext : DbContext
             e.ToTable("AtrasosLlegada");
             e.HasIndex(a => new { a.ColegioId, a.Fecha });
             e.HasOne(a => a.Estudiante).WithMany().HasForeignKey(a => a.EstudianteId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<CalendarioRegional>(e =>
+        {
+            e.ToTable("CalendariosRegionales");
+            e.HasIndex(x => new { x.Region, x.Anio }).IsUnique();
+            e.Property(x => x.Region).HasMaxLength(60);
+            e.Property(x => x.PdfArchivo).HasMaxLength(200);
+        });
+        modelBuilder.Entity<ConfigPlataforma>().ToTable("ConfigPlataforma");
+        modelBuilder.Entity<Colegio>().Property(c => c.DiasAniversario).HasDefaultValue(7);
+        modelBuilder.Entity<FechaColegio>(e =>
+        {
+            e.ToTable("FechasColegio");
+            e.HasIndex(x => new { x.ColegioId, x.Fecha });
+            e.Property(x => x.Titulo).HasMaxLength(120);
+            e.Property(x => x.Tipo).HasMaxLength(30);
+        });
+        modelBuilder.Entity<RegistroHorario>(e =>
+        {
+            e.ToTable("RegistrosHorario");
+            e.HasIndex(x => new { x.UsuarioId, x.FechaUtc });
+            e.Property(x => x.Accion).HasMaxLength(60);
+            e.Property(x => x.Comentario).HasMaxLength(500);
         });
         modelBuilder.Entity<AutorizadoRetiro>(e =>
         {

@@ -1,0 +1,171 @@
+﻿@* Auka.Web/Views/Calendario/Index.cshtml : calendario del mes (feriados, calendario escolar de la región y fechas del colegio u organización) *@
+@using System.Globalization
+@model Auka.Web.Controllers.CalendarioVm
+@{
+    ViewData["Title"] = "Calendario";
+    var plPremium = User.FindFirst("PlanPremium")?.Value != "false";
+    var equipoPsico = User.IsInRole("Psicologo") || User.IsInRole("Psicopedagogo") || User.IsInRole("TrabajadorSocial") || (User.IsInRole("Orientadora") && !plPremium);
+    if (equipoPsico) { Layout = "_LayoutPsicosocial"; }
+    else if ((User.IsInRole("Apoderado") || User.IsInRole("Estudiante")) && !plPremium) { Layout = "_LayoutPortafolio"; }
+    else if (User.IsInRole("SuperAdmin") && !plPremium) { Layout = "_LayoutAdminPsico"; }
+    var cl = new CultureInfo("es-CL");
+    var primero = new DateOnly(Model.Anio, Model.Mes, 1);
+    var desplaza = ((int)primero.DayOfWeek + 6) % 7;            // lunes = 0
+    var dias = DateTime.DaysInMonth(Model.Anio, Model.Mes);
+    var ant = primero.AddMonths(-1); var sig = primero.AddMonths(1);
+    var porDia = Model.Items.GroupBy(i => i.Fecha.Day).ToDictionary(g => g.Key, g => g.ToList());
+    string Clase(string k) => k switch { "feriado" => "fer", "regional" => "reg", "aniversario" => "ani", _ => "col" };
+    var unicos = Model.Items.Where(i => i.Tipo != "regional" || i.Titulo != "Vacaciones de invierno")
+        .Concat(Model.Items.Where(i => i.Titulo == "Vacaciones de invierno").Take(1)).OrderBy(i => i.Fecha).ToList();
+}
+@if (Layout != "_Layout")
+{
+    <link rel="stylesheet" href="~/css/auka-app.css" asp-append-version="true" />
+}
+<style>
+    .cal-wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+    .cal-mes{flex:2 1 560px;min-width:0;padding:18px}
+    .cal-lado{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:20px}
+    .cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .cal-nav h2{font-size:1.35rem;font-weight:900;color:var(--a-navy);margin:0}
+    .cal-nav a{width:40px;height:40px;border-radius:999px;border:1.5px solid var(--a-line);display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:900;color:var(--a-navy)}
+    .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+    .cal-cab{font-size:.72rem;font-weight:800;color:var(--a-mut);text-align:center;letter-spacing:.04em;padding-bottom:4px}
+    .cal-dia{min-height:86px;border:1px solid var(--a-line);border-radius:12px;padding:6px;background:#fff;display:flex;flex-direction:column;gap:3px;min-width:0}
+    .cal-dia.vacio{background:transparent;border:0}
+    .cal-dia.finde{background:#f7f9fc}
+    .cal-dia.hoy{border:2px solid var(--a-teal);box-shadow:0 0 0 3px rgba(31,181,197,.15)}
+    .cal-n{font-weight:900;font-size:.85rem;color:var(--a-ink)}
+    .cal-e{font-size:.68rem;font-weight:700;line-height:1.2;padding:2px 5px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cal-e.fer{background:#fde5e4;color:#a12d2a}.cal-e.reg{background:#e4ecfb;color:#1a319b}.cal-e.col{background:#dff6f8;color:#0c6f7a}.cal-e.ani{background:#efe8ff;color:#5b3fb8}
+    .cal-ley{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:.78rem;color:var(--a-mut);font-weight:700}
+    .cal-ley span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+    .cal-ley .fer::before{background:#f3b6b3}.cal-ley .reg::before{background:#a9c0f0}.cal-ley .col::before{background:#9fdbe6}.cal-ley .ani::before{background:#cdb9ff}
+    .cal-lista .fila{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--a-line)}
+    .cal-lista .fec{min-width:46px;text-align:center;font-weight:900;color:var(--a-navy);line-height:1.1}
+    .cal-lista .fec small{display:block;font-size:.65rem;color:var(--a-mut);font-weight:800;text-transform:uppercase}
+    .cal-card{padding:18px}
+    .cal-card h3{font-size:1.05rem;font-weight:900;color:var(--a-navy);margin:0 0 .6rem}
+    @@media (max-width:640px){.cal-dia{min-height:58px}.cal-e{font-size:0;padding:0;height:6px}}
+</style>
+
+<div class="au-head">
+    <div style="flex:1;min-width:0">
+        <h1 style="margin:0;font-size:1.6rem;font-weight:900">📅 Calendario</h1>
+        <div style="opacity:.9">Feriados, @(Model.EsColegio ? "calendario escolar de la región y " : "")fechas de tu @(Model.EsColegio ? "colegio" : "organización").</div>
+    </div>
+</div>
+
+<div class="cal-wrap">
+    <div class="au-card cal-mes">
+        <div class="cal-nav">
+            <a href="/Calendario?y=@ant.Year&m=@ant.Month" aria-label="Mes anterior">‹</a>
+            <h2>@Model.NombreMes</h2>
+            <a href="/Calendario?y=@sig.Year&m=@sig.Month" aria-label="Mes siguiente">›</a>
+        </div>
+        <div class="cal-grid">
+            @foreach (var c in new[] { "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM" }) { <div class="cal-cab">@c</div> }
+            @for (var i = 0; i < desplaza; i++) { <div class="cal-dia vacio"></div> }
+            @for (var d = 1; d <= dias; d++)
+            {
+                var f = new DateOnly(Model.Anio, Model.Mes, d);
+                var cls = (f == Model.Hoy ? " hoy" : "") + (f.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? " finde" : "");
+                <div class="cal-dia@(cls)">
+                    <span class="cal-n">@d</span>
+                    @if (porDia.TryGetValue(d, out var its))
+                    {
+                        foreach (var it in its.Take(3)) { <span class="cal-e @Clase(it.Tipo)" title="@it.Titulo">@it.Titulo</span> }
+                        if (its.Count > 3) { <span class="cal-e col">+@(its.Count - 3) más</span> }
+                    }
+                </div>
+            }
+        </div>
+        <div class="cal-ley">
+            <span class="fer">Feriado</span>
+            @if (Model.EsColegio) { <span class="reg">Calendario escolar regional</span> }
+            <span class="col">@(Model.EsColegio ? "Colegio" : "Organización")</span>
+            <span class="ani">Aniversario</span>
+        </div>
+    </div>
+
+    <div class="cal-lado">
+        <div class="au-card cal-card cal-lista">
+            <h3>Este mes</h3>
+            @if (!unicos.Any()) { <div class="text-secondary small">No hay fechas este mes.</div> }
+            @foreach (var it in unicos)
+            {
+                <div class="fila">
+                    <div class="fec">@it.Fecha.Day<small>@it.Fecha.ToString("ddd", cl)</small></div>
+                    <div style="flex:1;min-width:0"><span class="cal-e @Clase(it.Tipo)" style="font-size:.8rem;white-space:normal">@it.Titulo</span>
+                        @if (it.SoloPersonal) { <small class="text-secondary d-block">Solo personal</small> }
+                    </div>
+                    @if (it.Id != null && Model.PuedeEditar)
+                    {
+                        <form method="post" action="/Calendario/Quitar" class="m-0" data-msg="¿Quitar «@it.Titulo» del calendario?" onsubmit="return confirm(this.dataset.msg)">
+                            @Html.AntiForgeryToken()<input type="hidden" name="id" value="@it.Id" />
+                            <button class="btn btn-sm btn-outline-danger rounded-pill">Quitar</button>
+                        </form>
+                    }
+                </div>
+            }
+            @if (Model.Oficial?.PdfArchivo != null)
+            {
+                <a class="btn btn-sm btn-outline-primary rounded-pill mt-3" href="/Calendario/Pdf/@Model.Oficial.Id">📄 Calendario oficial @Model.Anio (Mineduc, @Model.Region)</a>
+            }
+        </div>
+
+        @if (Model.PuedeEditar)
+        {
+            <div class="au-card cal-card">
+                <h3>➕ Agregar una fecha</h3>
+                <form method="post" action="/Calendario/Agregar">
+                    @Html.AntiForgeryToken()
+                    <label class="form-label small fw-bold mb-1">Nombre</label>
+                    <input name="titulo" class="form-control mb-2" maxlength="120" required minlength="3" placeholder="Ej.: Día de la Convivencia Escolar" />
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-bold mb-1">Desde</label><input type="date" name="fecha" class="form-control" required /></div>
+                        <div class="col-6"><label class="form-label small fw-bold mb-1">Hasta (opcional)</label><input type="date" name="fechaFin" class="form-control" /></div>
+                    </div>
+                    <label class="form-label small fw-bold mb-1">Tipo</label>
+                    <select name="tipo" class="form-select mb-2">@foreach (var t in Auka.Web.Services.CalendarioEscolar.TiposFecha) { <option>@t</option> }</select>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="soloPersonal" value="true" id="calSolo" />
+                        <label class="form-check-label small" for="calSolo">Solo para el personal (no lo ven @(Model.EsColegio ? "apoderados ni alumnos" : "pacientes"))</label>
+                    </div>
+                    <button class="au-btn w-100">Guardar en el calendario</button>
+                </form>
+            </div>
+        }
+
+        @if (Model.EsAdministrador)
+        {
+            <div class="au-card cal-card">
+                <h3>⚙️ Región y aniversario</h3>
+                <form method="post" action="/Calendario/Configurar">
+                    @Html.AntiForgeryToken()
+                    <label class="form-label small fw-bold mb-1">Región</label>
+                    <select name="region" class="form-select mb-1">
+                        <option value="">— Elige la región —</option>
+                        @foreach (var r in Auka.Web.Services.CalendarioEscolar.Regiones)
+                        {
+                            <option value="@r" selected="@(r == Model.Region)">@r</option>
+                        }
+                    </select>
+                    <div class="small text-secondary mb-2">@(Model.EsColegio ? "Trae el calendario escolar del Mineduc de tu región (inicio de clases, vacaciones de invierno, término)." : "Sirve para los feriados de tu región.")</div>
+                    <label class="form-label small fw-bold mb-1">Fecha de fundación (día, mes y año)</label>
+                    <div class="small text-secondary mb-1">El día en que se fundó: por ejemplo, la fecha del documento oficial de creación.</div>
+                    <input type="date" name="aniversario" class="form-control mb-1" value="@Model.Aniversario?.ToString("yyyy-MM-dd")" />
+                    <label class="form-label small fw-bold mb-1">¿Cuánto dura la celebración?</label>
+                    <select name="diasAniversario" class="form-select mb-1">
+                        @foreach (var d in Auka.Web.Controllers.CalendarioController.DiasValidos)
+                        {
+                            <option value="@d" selected="@(d == Model.DiasAniversario)">@(d == 1 ? "Solo ese día" : d == 7 ? "Una semana (7 días)" : d == 14 ? "Dos semanas (14 días)" : d + " días")</option>
+                        }
+                    </select>
+                    <div class="small text-secondary mb-3">Desde la fecha de aniversario, AUKA celebra con globos en el logo y queda marcado en el calendario. 🎉</div>
+                    <button class="au-btn w-100">Guardar</button>
+                </form>
+            </div>
+        }
+    </div>
+</div>

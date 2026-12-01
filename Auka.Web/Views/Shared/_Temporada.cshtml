@@ -1,0 +1,291 @@
+﻿@* Auka.Web/Views/Shared/_Temporada.cshtml
+   El "libro mágico" de AUKA: el logo cambia solo según la fecha (hora del computador de quien mira, en Chile).
+   El resto del tiempo se ve el logo de siempre. Solo aparece algo en estas fechas:
+     - Navidad: 1 al 29 de diciembre. Gorro que se mece y nieve azul suave en la página.
+     - Año Nuevo: 30 de diciembre al 1 de enero. Fuegos artificiales que salen del libro.
+       Del 2 al 31 de enero, solo el mensaje "¡Feliz 2027!".
+     - Inicio del año escolar: todo marzo (solo colegios). Un colegio sale del libro.
+     - Fiestas Patrias: 13 al 19 de septiembre. Bandera chilena que flamea.
+     - Cambio de estación (hemisferio sur): 2 días antes y 2 días desde el inicio de la estación,
+       la que se va y la que llega se turnan en el libro ("¡Hasta luego, verano! ¡Bienvenido, otoño!").
+       Verano empieza el 21 de diciembre, otoño el 20 de marzo, invierno el 21 de junio y primavera el 22 de septiembre.
+       Verano: sol que gira. Otoño: arbolito al que se le caen las hojas. Invierno: nieve que cae del libro. Primavera: flor que florece.
+   Si dos cosas coinciden (por ejemplo Navidad y la llegada del verano), se turnan en el logo: cada uno se ve 1 minuto y pasa al siguiente (si son 3, se ven los 3).
+   Aniversarios (AUKA y cada colegio, con los días que se eligieron): el primer día globos; los días siguientes del colegio,
+   el colegio de fiesta con serpentinas y papel picado ("¡Semana de aniversario!").
+   Para verlo en cualquier fecha agrega a la dirección ?temporada=navidad
+   (o anionuevo, enero, clases, patrias, verano, otono, invierno, primavera, navidad-verano,
+   aniversario, semana-aniversario, aniversario-auka).
+   No cambia datos ni pide nada al servidor. Si la persona pidió menos movimiento (accesibilidad), queda quieto. *@
+@inject Auka.Infrastructure.Data.ApplicationDbContext TempDb
+@inject Microsoft.Extensions.Caching.Memory.IMemoryCache TempCache
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Caching.Memory
+@{
+    var esColegioTemp = (ViewData["Org"] as Auka.Web.Services.DatosOrganizacion)?.V.EsColegio ?? true;
+    // Aniversarios: el de AUKA (lo fija el dueño de la plataforma; lo ven todos) y el del colegio u organización
+    // (lo fija su administrador en Calendario). Cada uno dura los días que se eligieron.
+    var anivs = new List<object>();
+    var cfgTemp = await TempCache.GetOrCreateAsync("temporada-auka", async e =>
+    {
+        e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2);
+        return await TempDb.ConfigPlataforma.AsNoTracking().FirstOrDefaultAsync();
+    });
+    if (cfgTemp?.AniversarioAuka is DateOnly fau)
+        anivs.Add(new { m = fau.Month, d = fau.Day, y = fau.Year, dias = cfgTemp.DiasAniversarioAuka, n = "AUKA", auka = true });
+    if (int.TryParse(User.FindFirst("ColegioId")?.Value, out var cidTemp) && cidTemp > 0)
+    {
+        var colTemp = await TempDb.Colegios.AsNoTracking().Where(c => c.Id == cidTemp)
+            .Select(c => new { c.FechaAniversario, c.DiasAniversario, c.Nombre }).FirstOrDefaultAsync();
+        if (colTemp?.FechaAniversario is DateOnly fa)
+            anivs.Add(new { m = fa.Month, d = fa.Day, y = fa.Year, dias = colTemp.DiasAniversario, n = colTemp.Nombre, auka = false });
+    }
+    var anivJson = System.Text.Json.JsonSerializer.Serialize(anivs);
+}
+<style>
+    .at-wrap{position:relative;display:inline-block;line-height:0}
+    .at-magia{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
+    .at-magia *{transform-box:fill-box}
+    .at-capa{transition:opacity 2s ease}
+    /* Aniversario: globos que flotan */
+    .at-globos{transform-origin:50% 100%;animation:at-crece 1.4s ease-out both,at-flota 3s 1.4s ease-in-out infinite}
+    /* Semana de aniversario: colegio de fiesta con serpentinas que se mecen y papel picado que cae */
+    .at-serp{stroke-dasharray:6 5;animation:at-serp 1.2s linear infinite,at-mece 2.6s ease-in-out infinite;transform-origin:50% 0%}
+    .at-serp.b{animation-delay:0s,.6s}.at-serp.c{animation-delay:0s,1.2s}
+    @@keyframes at-serp{to{stroke-dashoffset:-22}}
+    .at-confeti{animation:at-confeti 3.2s linear infinite;opacity:0}
+    .at-confeti.b{animation-delay:.8s}.at-confeti.c{animation-delay:1.6s}.at-confeti.d{animation-delay:2.4s}
+    @@keyframes at-confeti{0%{opacity:0;transform:translate(0,-6px) rotate(0)}10%{opacity:1}100%{opacity:0;transform:translate(6px,44px) rotate(320deg)}}
+    .at-capa.fuera{opacity:0}
+    /* Inicio del año escolar: un colegio sale del libro y su bandera flamea */
+    .at-escuela{transform-origin:50% 100%;animation:at-crece 1.4s ease-out both,at-flota 3.2s 1.4s ease-in-out infinite}
+    @@keyframes at-flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+    /* Navidad: el gorro se mece */
+    .at-gorro{transform-origin:20% 90%;animation:at-mece 3.2s ease-in-out infinite}
+    @@keyframes at-mece{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
+    /* Año Nuevo: chispas */
+    .at-chispa line{transform-origin:center;animation:at-chispa 2.4s ease-out infinite}
+    .at-chispa.b line{animation-delay:.8s}.at-chispa.c line{animation-delay:1.6s}
+    @@keyframes at-chispa{0%{opacity:0;transform:scale(.2)}25%{opacity:1}70%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(1.15)}}
+    .at-cohete{animation:at-sube 2.4s ease-in infinite}
+    @@keyframes at-sube{0%{opacity:0;transform:translateY(30px)}20%{opacity:1}60%{opacity:1;transform:translateY(-6px)}70%,100%{opacity:0;transform:translateY(-10px)}}
+    /* Luz que sale del libro (todas las estaciones) */
+    .at-luz{animation:at-luz 3s ease-in-out infinite;transform-origin:50% 100%}
+    @@keyframes at-luz{0%,100%{opacity:.25}50%{opacity:.6}}
+    /* Verano: el sol gira y late */
+    .at-rayos{transform-origin:center;animation:at-gira 10s linear infinite}
+    .at-sol{transform-origin:center;animation:at-late 3s ease-in-out infinite}
+    @@keyframes at-gira{to{transform:rotate(360deg)}}
+    @@keyframes at-late{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+    /* Otoño: el árbol se mece y caen hojas hacia atrás */
+    .at-copa{transform-origin:50% 100%;animation:at-mece2 4s ease-in-out infinite}
+    @@keyframes at-mece2{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+    .at-hoja{animation:at-hoja 4.5s ease-in infinite;opacity:0}
+    .at-hoja.b{animation-delay:1.5s}.at-hoja.c{animation-delay:3s}
+    @@keyframes at-hoja{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:1}100%{opacity:0;transform:translate(-22px,46px) rotate(-200deg)}}
+    /* Invierno: copos que salen del libro y caen */
+    .at-copo{animation:at-copo 4s linear infinite;opacity:0}
+    .at-copo.b{animation-delay:.8s}.at-copo.c{animation-delay:1.6s}.at-copo.d{animation-delay:2.4s}.at-copo.e{animation-delay:3.2s}
+    @@keyframes at-copo{0%{opacity:0;transform:translate(0,0)}15%{opacity:1;transform:translate(var(--x,4px),-26px)}100%{opacity:0;transform:translate(calc(var(--x,4px) * 2),30px)}}
+    /* Primavera: la flor crece, abre y se mece; vuelan pétalos */
+    .at-flor{transform-origin:50% 100%;animation:at-crece 1.6s ease-out both,at-mece2 3.5s 1.6s ease-in-out infinite}
+    @@keyframes at-crece{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+    .at-petalo{animation:at-petalo 5s ease-in-out infinite;opacity:0}
+    .at-petalo.b{animation-delay:2.5s}
+    @@keyframes at-petalo{0%{opacity:0;transform:translate(0,0) rotate(0)}15%{opacity:.9}100%{opacity:0;transform:translate(26px,-20px) rotate(220deg)}}
+    /* Fiestas Patrias: la bandera flamea */
+    .at-bandera{transform-origin:0% 50%;animation:at-flamea 1.6s ease-in-out infinite}
+    @@keyframes at-flamea{0%,100%{transform:skewY(0deg) scaleX(1)}25%{transform:skewY(4deg) scaleX(.96)}75%{transform:skewY(-4deg) scaleX(1.02)}}
+    /* Nieve de Navidad en la página */
+    .at-nieve{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+    .at-nieve i{position:absolute;top:-12px;border-radius:50%;background:radial-gradient(circle,rgba(120,170,255,.75),rgba(63,150,230,.25));animation:at-cae linear infinite}
+    @@keyframes at-cae{to{transform:translate3d(var(--dx,20px),105vh,0)}}
+    /* Mensaje de la temporada */
+    .at-pill{position:fixed;left:16px;bottom:16px;z-index:1050;display:flex;align-items:center;gap:.6rem;max-width:min(92vw,420px);padding:.6rem .8rem .6rem 1rem;border-radius:16px;background:linear-gradient(120deg,#1a319b,#2459b0 60%,#1fb5c5);color:#fff;font-weight:700;font-size:.9rem;box-shadow:0 10px 30px rgba(26,49,155,.28);animation:at-entra .5s ease-out}
+    .at-pill button{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:999px;width:26px;height:26px;line-height:26px;padding:0;font-weight:800;cursor:pointer;flex:none}
+    @@keyframes at-entra{from{opacity:0;transform:translateY(12px)}}
+    @@media (prefers-reduced-motion: reduce){.at-magia *,.at-pill{animation:none!important;opacity:1}.at-hoja,.at-copo,.at-petalo,.at-cohete{display:none}.at-nieve{display:none}}
+    @@media print{.at-magia,.at-nieve,.at-pill{display:none!important}}
+</style>
+<script>
+(function () {
+    if (window.__aukaTemporada) return; window.__aukaTemporada = true;
+    var esColegio = @(esColegioTemp ? "true" : "false");
+    var ANIVS = @Html.Raw(anivJson);
+
+    // El libro está abajo a la izquierda del logo y la estrella arriba a la derecha.
+    // Todo se dibuja en una caja de 100 x 100 sobre el logo; lo que sale del libro parte cerca de (48, 52).
+    var LUZ = '<path class="at-luz" d="M40 56 L56 56 L66 4 L30 4 Z" fill="url(#atLuz)"/>';
+    var DEFS = '<defs><linearGradient id="atLuz" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3fdada" stop-opacity=".7"/><stop offset="1" stop-color="#3fdada" stop-opacity="0"/></linearGradient></defs>';
+    function caja(c) { return '<svg class="at-magia" viewBox="0 0 100 100" aria-hidden="true">' + DEFS + c + '</svg>'; }
+
+    var DIBUJO = {
+        navidad: caja('<g transform="translate(52 -22)"><g class="at-gorro"><path d="M4 34 C10 16 22 4 38 8 C33 14 35 24 40 32 Z" fill="#d62f3a"/><path d="M38 8 C43 10 45 16 43 21" stroke="#d62f3a" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="43" cy="23" r="5" fill="#fff" stroke="#e6ecf5"/><rect x="1" y="31" width="42" height="10" rx="5" fill="#fff" stroke="#e6ecf5"/></g></g>'),
+        anionuevo: caja(LUZ + (function () {
+            var cols = ['#f4b400', '#1fb5c5', '#d62f3a'], pos = [[30, -8], [78, -14], [56, -30]], n = ['', 'b', 'c'], s = '';
+            for (var k = 0; k < 3; k++) {
+                var cx = pos[k][0], cy = pos[k][1], l = '';
+                for (var a = 0; a < 8; a++) {
+                    var r = a * Math.PI / 4;
+                    l += '<line x1="' + (cx + Math.cos(r) * 4).toFixed(1) + '" y1="' + (cy + Math.sin(r) * 4).toFixed(1) + '" x2="' + (cx + Math.cos(r) * 12).toFixed(1) + '" y2="' + (cy + Math.sin(r) * 12).toFixed(1) + '" stroke="' + cols[k] + '" stroke-width="2.6" stroke-linecap="round"/>';
+                }
+                s += '<g class="at-chispa ' + n[k] + '">' + l + '</g>';
+            }
+            return s + '<circle class="at-cohete" cx="48" cy="20" r="2.4" fill="#f4b400"/>';
+        })()),
+        patrias: caja('<line x1="46" y1="58" x2="46" y2="-20" stroke="#8a6a3c" stroke-width="2.6" stroke-linecap="round"/><circle cx="46" cy="-21" r="2.6" fill="#f4b400"/>'
+            + '<g transform="translate(47 -18)"><g class="at-bandera"><rect width="44" height="14" fill="#fff" stroke="#e6ecf5" stroke-width=".6"/><rect y="14" width="44" height="14" fill="#d62f3a"/><rect width="14" height="14" fill="#1a3fa8"/>'
+            + '<polygon points="7,3 8.3,6.1 11.6,6.1 8.9,8.1 9.9,11.3 7,9.4 4.1,11.3 5.1,8.1 2.4,6.1 5.7,6.1" fill="#fff"/></g></g>'),
+        verano: caja(LUZ + '<g transform="translate(48 -12)"><g class="at-rayos"><g stroke="#f4b400" stroke-width="3" stroke-linecap="round"><line x1="0" y1="-24" x2="0" y2="-17"/><line x1="0" y1="24" x2="0" y2="17"/><line x1="-24" y1="0" x2="-17" y2="0"/><line x1="24" y1="0" x2="17" y2="0"/><line x1="-17" y1="-17" x2="-12" y2="-12"/><line x1="17" y1="17" x2="12" y2="12"/><line x1="-17" y1="17" x2="-12" y2="12"/><line x1="17" y1="-17" x2="12" y2="-12"/></g></g><circle class="at-sol" r="11" fill="#f9c339" stroke="#f4b400" stroke-width="2"/></g>'),
+        otono: caja(LUZ + '<g class="at-copa"><path d="M48 54 L48 18 M48 34 L38 24 M48 28 L58 18" stroke="#8a5a2b" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="40" cy="14" r="11" fill="#e2862f"/><circle cx="56" cy="8" r="12" fill="#d9682b"/><circle cx="48" cy="-2" r="11" fill="#eda23a"/></g>'
+            + '<path class="at-hoja" d="M60 14 q5 -6 9 0 q-4 6 -9 0z" fill="#d9682b"/><path class="at-hoja b" d="M38 8 q5 -6 9 0 q-4 6 -9 0z" fill="#e2862f"/><path class="at-hoja c" d="M52 -4 q5 -6 9 0 q-4 6 -9 0z" fill="#c4542a"/>'),
+        invierno: caja(LUZ + (function () {
+            var s = '', xs = [30, 42, 54, 64, 46], dx = [-6, -2, 3, 7, 1], n = ['', 'b', 'c', 'd', 'e'];
+            for (var i = 0; i < 5; i++) {
+                s += '<g class="at-copo ' + n[i] + '" style="--x:' + dx[i] + 'px"><g transform="translate(' + xs[i] + ' 46)" stroke="#3d78d8" stroke-width="2.2" stroke-linecap="round"><line x1="0" y1="-6.5" x2="0" y2="6.5"/><line x1="-5.6" y1="-3.2" x2="5.6" y2="3.2"/><line x1="-5.6" y1="3.2" x2="5.6" y2="-3.2"/></g></g>';
+            }
+            return s;
+        })()),
+        primavera: caja(LUZ + '<g class="at-flor"><path d="M48 56 C46 40 50 28 48 14" stroke="#3aa35b" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M48 38 C40 34 36 36 34 40 C40 42 44 41 48 38 Z" fill="#4cbf6c"/><path d="M48 30 C56 25 60 27 62 31 C56 33 52 32 48 30 Z" fill="#4cbf6c"/>'
+            + '<g transform="translate(48 8)"><circle cy="-8" r="6" fill="#f29cc1"/><circle cx="7.6" cy="-2.5" r="6" fill="#ee8ab5"/><circle cx="4.7" cy="6.5" r="6" fill="#f29cc1"/><circle cx="-4.7" cy="6.5" r="6" fill="#ee8ab5"/><circle cx="-7.6" cy="-2.5" r="6" fill="#f29cc1"/><circle r="4.2" fill="#f4b400"/></g></g>'
+            + '<circle class="at-petalo" cx="54" cy="10" r="2.6" fill="#f29cc1"/><circle class="at-petalo b" cx="42" cy="6" r="2.2" fill="#ee8ab5"/>'),
+        aniversario: caja(LUZ + '<g class="at-globos"><path d="M34 22 Q36 40 46 54 M50 12 Q50 34 48 54 M66 20 Q62 40 50 54" stroke="#8aa0c8" stroke-width="1" fill="none"/>'
+            + '<ellipse cx="34" cy="14" rx="9" ry="11" fill="#7b5cd6"/><ellipse cx="50" cy="2" rx="9" ry="11" fill="#1fb5c5"/><ellipse cx="66" cy="12" rx="9" ry="11" fill="#f4b400"/>'
+            + '<ellipse cx="31" cy="10" rx="2.5" ry="3.5" fill="#fff" opacity=".45"/><ellipse cx="47" cy="-2" rx="2.5" ry="3.5" fill="#fff" opacity=".45"/><ellipse cx="63" cy="8" rx="2.5" ry="3.5" fill="#fff" opacity=".45"/></g>'
+            + '<rect class="at-petalo" x="40" y="20" width="3" height="5" fill="#d62f3a"/><rect class="at-petalo b" x="58" y="26" width="3" height="5" fill="#2459b0"/>'),
+        semanaaniv: caja(LUZ + '<g transform="translate(2 4)"><g class="at-escuela"><rect x="30" y="18" width="38" height="30" rx="2" fill="#fff" stroke="#2459b0" stroke-width="2"/><path d="M26 20 L49 2 L72 20 Z" fill="#7b5cd6"/>'
+            + '<rect x="44" y="34" width="10" height="14" rx="1.5" fill="#2459b0"/><rect x="34" y="24" width="7" height="6" rx="1" fill="#9fdbe6"/><rect x="57" y="24" width="7" height="6" rx="1" fill="#9fdbe6"/><circle cx="49" cy="12" r="3" fill="#f4b400"/>'
+            // guirnalda de banderines entre las esquinas del techo
+            + '<path d="M22 21 Q49 34 76 21" stroke="#5d6f86" stroke-width="1" fill="none"/>'
+            + '<path d="M27 23.5 l4 1.6 -2.6 4.4z" fill="#d62f3a"/><path d="M35 26.4 l4 1 -2.2 4.6z" fill="#f4b400"/><path d="M43 27.8 l4 .3 -1.8 4.8z" fill="#1fb5c5"/><path d="M51 27.9 l4 -.3 -1.2 4.8z" fill="#7b5cd6"/><path d="M59 26.8 l4 -1 -.8 4.6z" fill="#d62f3a"/><path d="M66 24.6 l4 -1.6 -.4 4.5z" fill="#f4b400"/>'
+            + '</g></g>'
+            // serpentinas que cuelgan y se mecen
+            + '<path class="at-serp" d="M24 22 Q18 34 24 44 Q30 54 22 64" stroke="#f4b400" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
+            + '<path class="at-serp b" d="M78 22 Q84 34 78 44 Q72 54 80 64" stroke="#1fb5c5" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
+            + '<path class="at-serp c" d="M51 6 Q60 -4 68 4 Q76 12 84 2" stroke="#d62f3a" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
+            // papel picado que cae
+            + '<rect class="at-confeti" x="30" y="-6" width="4" height="6" fill="#d62f3a"/><rect class="at-confeti b" x="46" y="-14" width="4" height="6" fill="#1fb5c5"/>'
+            + '<rect class="at-confeti c" x="62" y="-8" width="4" height="6" fill="#f4b400"/><rect class="at-confeti d" x="38" y="-16" width="4" height="6" fill="#7b5cd6"/>'),
+        clases: caja(LUZ + '<g class="at-escuela"><rect x="30" y="18" width="38" height="30" rx="2" fill="#fff" stroke="#2459b0" stroke-width="2"/><path d="M26 20 L49 2 L72 20 Z" fill="#d9682b"/>'
+            + '<rect x="44" y="34" width="10" height="14" rx="1.5" fill="#2459b0"/><rect x="34" y="24" width="7" height="6" rx="1" fill="#9fdbe6"/><rect x="57" y="24" width="7" height="6" rx="1" fill="#9fdbe6"/><circle cx="49" cy="12" r="3" fill="#f4b400"/>'
+            + '<line x1="49" y1="2" x2="49" y2="-12" stroke="#8a6a3c" stroke-width="1.6"/><g transform="translate(49.6 -12)"><g class="at-bandera"><rect width="12" height="4" fill="#fff" stroke="#e6ecf5" stroke-width=".4"/><rect y="4" width="12" height="4" fill="#d62f3a"/><rect width="4" height="4" fill="#1a3fa8"/></g></g></g>')
+    };
+
+    var INICIOS = [[12, 21, 'verano', 'primavera'], [3, 20, 'otono', 'verano'], [6, 21, 'invierno', 'otono'], [9, 22, 'primavera', 'invierno']];
+    var NOM = { verano: 'verano', otono: 'otoño', invierno: 'invierno', primavera: 'primavera' };
+    var ART = { verano: 'Bienvenido el', otono: 'Bienvenido el', invierno: 'Bienvenido el', primavera: 'Bienvenida la' };
+    var ICO = { verano: '☀️', otono: '🍂', invierno: '❄️', primavera: '🌸' };
+    var DIA = 86400000;
+    function soloFecha(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+    // Qué toca según la fecha: lista de dibujos que se turnan y el mensaje a mostrar
+    function calcular(f, esCol) {
+        var m = f.getMonth() + 1, md = m * 100 + f.getDate(), capas = [], msj = null, nieveSi = false;
+        var anioNuevo = m === 12 ? f.getFullYear() + 1 : f.getFullYear();
+        if (md >= 1201 && md <= 1229) { capas.push('navidad'); nieveSi = true; msj = ['navidad-' + f.getFullYear(), '🎄 Felices fiestas te desea AUKA']; }
+        else if (md >= 1230 || md <= 101) { capas.push('anionuevo'); msj = ['anionuevo-' + anioNuevo, '🎆 ¡Feliz Año Nuevo ' + anioNuevo + '!']; }
+        else if (m === 1) msj = ['anio-' + anioNuevo, '✨ ¡Feliz ' + anioNuevo + '!'];
+        // Aniversarios (AUKA y el colegio): duran los días elegidos desde la fecha
+        var hoyA = soloFecha(f), txtAniv = [], capaAniv = 'aniversario';
+        ANIVS.forEach(function (a) {
+            for (var y = f.getFullYear() - 1; y <= f.getFullYear(); y++) {
+                var k = Math.round((hoyA - new Date(y, a.m - 1, a.d)) / DIA), anos = y - a.y;
+                if (k < 0 || k >= (a.dias || 1) || anos < 1) continue;
+                var A = anos + (anos === 1 ? ' año' : ' años'), semana = (a.dias || 1) >= 7;
+                // Primer día: globos. Los días siguientes del colegio: el colegio de fiesta con serpentinas.
+                if (!a.auka && k > 0) capaAniv = 'semanaaniv';
+                txtAniv.push(a.auka
+                    ? (k === 0 ? '🎂 ¡Hoy AUKA cumple ' + A + '! Gracias por acompañar sin dejar a nadie atrás.'
+                        : '🎂 ¡' + (semana ? 'Semana de aniversario de AUKA' : 'AUKA está de aniversario') + '! ' + A + ' acompañando sin dejar a nadie atrás.')
+                    : (k === 0 ? '🎉 ¡Feliz aniversario, ' + a.n + '! Hoy cumple ' + A + '.'
+                        : '🎈 ¡' + (semana ? 'Semana de aniversario de ' + a.n : a.n + ' está de aniversario') + '! ' + A + '.'));
+            }
+        });
+        if (txtAniv.length) { capas.unshift(capaAniv); msj = ['aniv-' + f.getFullYear() + '-' + txtAniv.length, txtAniv.join(' · ')]; }
+        if (md >= 913 && md <= 919) { capas.push('patrias'); if (!msj) msj = ['patrias-' + f.getFullYear(), '🇨🇱 ¡Felices Fiestas Patrias!']; }
+        if (m === 3 && esCol) { capas.push('clases'); msj = msj || ['clases-' + f.getFullYear(), '🎒 ¡Bienvenidos y bienvenidas al año escolar ' + f.getFullYear() + '!']; }
+        // Cambio de estación: 2 días antes y 2 días desde que empieza, se turnan la que se va y la que llega
+        var hoy0 = soloFecha(f);
+        for (var y = f.getFullYear() - 1; y <= f.getFullYear() + 1; y++) {
+            INICIOS.forEach(function (s) {
+                var d = Math.round((hoy0 - new Date(y, s[0] - 1, s[1])) / DIA);
+                if (d >= -2 && d <= 1) {
+                    capas.push(s[3], s[2]);
+                    var txt = ICO[s[2]] + ' ¡Hasta luego, ' + NOM[s[3]] + '! ¡' + ART[s[2]] + ' ' + NOM[s[2]] + '!';
+                    if (!msj) msj = ['est-' + s[2] + '-' + y, txt];
+                    else msj = [msj[0] + '-' + s[2], msj[1] + ' · ' + txt];
+                }
+            });
+        }
+        return { capas: capas, msj: msj, nieve: nieveSi };
+    }
+
+    var hoy = new Date();
+    var pedido = null;
+    try { pedido = new URLSearchParams(location.search).get('temporada'); } catch (e) { }
+    // Vista previa: una fecha de ejemplo para cada caso
+    if (pedido === 'aniversario') ANIVS = [{ m: hoy.getMonth() + 1, d: hoy.getDate(), y: hoy.getFullYear() - 25, dias: 7, n: 'tu colegio', auka: false }];
+    if (pedido === 'semana-aniversario') ANIVS = [{ m: hoy.getMonth() + 1, d: hoy.getDate() - 2, y: hoy.getFullYear() - 25, dias: 7, n: 'tu colegio', auka: false }];
+    if (pedido === 'aniversario-auka') ANIVS = [{ m: hoy.getMonth() + 1, d: hoy.getDate() - 2, y: hoy.getFullYear() - 1, dias: 7, n: 'AUKA', auka: true }];
+    var EJ = { navidad: '12-10', anionuevo: '12-31', enero: '01-15', clases: '03-10', patrias: '09-17', verano: '12-21', otono: '03-20', invierno: '06-21', primavera: '09-22', 'navidad-verano': '12-20' };
+    var fechaVer = hoy;
+    if (pedido && EJ[pedido]) { var pz = EJ[pedido].split('-'); fechaVer = new Date(hoy.getFullYear(), +pz[0] - 1, +pz[1], 12); }
+    var R = calcular(fechaVer, pedido ? true : esColegio);
+    var quieto = false;
+    try { quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { }
+
+    function decorarLogos() {
+        var logos = document.querySelectorAll('img[src*="auka-icono"]');
+        Array.prototype.forEach.call(logos, function (img) {
+            if (!R.capas.length || img.closest('.at-wrap')) return;
+            var w = document.createElement('span'); w.className = 'at-wrap';
+            img.parentNode.insertBefore(w, img); w.appendChild(img);
+            R.capas.forEach(function (c, i) {
+                w.insertAdjacentHTML('beforeend', DIBUJO[c]);
+                var svg = w.lastElementChild; svg.classList.add('at-capa'); if (i > 0) svg.classList.add('fuera');
+            });
+        });
+    }
+
+    function nieve() {
+        var n = document.createElement('div'); n.className = 'at-nieve'; n.setAttribute('aria-hidden', 'true');
+        for (var i = 0; i < 18; i++) {
+            var f = document.createElement('i'), s = 4 + Math.random() * 6;
+            f.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;width:' + s.toFixed(1) + 'px;height:' + s.toFixed(1) + 'px;animation-duration:' + (9 + Math.random() * 9).toFixed(1) + 's;animation-delay:-' + (Math.random() * 15).toFixed(1) + 's;--dx:' + (Math.random() * 60 - 30).toFixed(0) + 'px';
+            n.appendChild(f);
+        }
+        document.body.appendChild(n);
+    }
+
+    function mensaje(clave, texto) {
+        var k = 'auka-temp-' + clave;
+        if (!pedido) { try { if (localStorage.getItem(k)) return; } catch (e) { } }
+        var p = document.createElement('div'); p.className = 'at-pill'; p.setAttribute('role', 'status');
+        p.innerHTML = '<span>' + texto + '</span><button type="button" aria-label="Cerrar">×</button>';
+        p.querySelector('button').addEventListener('click', function () {
+            p.remove(); try { localStorage.setItem(k, '1'); } catch (e) { }
+        });
+        document.body.appendChild(p);
+    }
+
+    // Si hay más de un dibujo (por ejemplo Navidad y la llegada del verano), se turnan: 1 minuto cada uno
+    function turnar() {
+        if (R.capas.length < 2 || quieto) return;
+        var i = 0;
+        setInterval(function () {
+            i = (i + 1) % R.capas.length;
+            Array.prototype.forEach.call(document.querySelectorAll('.at-wrap'), function (w) {
+                Array.prototype.forEach.call(w.querySelectorAll('.at-capa'), function (c, k) { c.classList.toggle('fuera', k !== i); });
+            });
+        }, 60000);
+    }
+
+    function iniciar() {
+        decorarLogos();
+        turnar();
+        if (R.nieve) nieve();
+        if (R.msj) mensaje(R.msj[0], R.msj[1]);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+</script>
