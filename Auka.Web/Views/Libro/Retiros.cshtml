@@ -1,0 +1,42 @@
+@* Auka.Web/Views/Libro/Retiros.cshtml — retiros durante la jornada de los alumnos/as del curso (los registra inspectoría) *@
+@model List<Auka.Application.Entities.RetiroEstudiante>
+@{
+    var c = (Auka.Application.Entities.Curso)ViewBag.Curso;
+    var nombreCurso = (c.Nombre + " " + c.Letra).Trim();
+    ViewData["Title"] = "Retiros " + nombreCurso;
+    var nombres = ViewBag.Nombres as Dictionary<int, string> ?? new();
+    var frecuentes = Model.Where(r => r.FechaUtc >= DateTime.UtcNow.AddDays(-30)).GroupBy(r => r.EstudianteId).Where(g => g.Count() >= 3).ToList();
+}
+<div class="au-head" style="background:linear-gradient(120deg,#16325c,#2459b0 60%,#4a7fd6)">
+    <div class="ico">🚪</div>
+    <div class="txt"><h2>Retiros · @nombreCurso</h2><p>Alumnos/as retirados durante la jornada este año. Los registra inspectoría al entregar al alumno/a.</p></div>
+    <div class="acc"><a href="/Notas">📂 Todos los cursos</a></div>
+</div>
+
+@await Html.PartialAsync("_LibroTabs", (c.Id, "retiros"))
+
+@if (frecuentes.Count > 0)
+{
+    <div class="alert alert-warning">
+        <b>🔁 Retiros frecuentes (3 o más en los últimos 30 días):</b>
+        @string.Join(" · ", frecuentes.Select(g => nombres.GetValueOrDefault(g.Key, "—") + " (" + g.Count() + ")"))
+        <div class="small mt-1">Puede ser bueno conversar con la familia: cada retiro es tiempo de clase que se pierde.</div>
+    </div>
+}
+<div class="au-card p-0" style="overflow-x:auto">
+    <table class="table mb-0 align-middle">
+        <thead><tr><th>Fecha y hora</th><th>Alumno/a</th><th>Retiró</th><th>Motivo</th></tr></thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>@r.FechaUtc.ToLocalTime().ToString("dd-MM-yyyy HH:mm")</td>
+                    <td><a href="/Cursos/Ficha/@r.EstudianteId">@nombres.GetValueOrDefault(r.EstudianteId, "—")</a></td>
+                    <td>@r.RetiradoPor <small class="text-muted d-block">@r.Calidad · @r.Rut</small></td>
+                    <td>@r.Motivo@(string.IsNullOrEmpty(r.Detalle) ? "" : ": " + r.Detalle)</td>
+                </tr>
+            }
+            @if (Model.Count == 0) { <tr><td colspan="4" class="text-muted p-4">Sin retiros este año.</td></tr> }
+        </tbody>
+    </table>
+</div>

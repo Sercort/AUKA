@@ -116,6 +116,7 @@ public class PersonalController : Controller
         var listaUsuarios = await query.OrderBy(u => u.Apellido).ToListAsync();
 
         ViewBag.SearchTerm = search;
+        ViewBag.CoordinadorId = await _context.Colegios.AsNoTracking().Where(c => c.Id == colegioId).Select(c => c.CoordinadorConvivenciaId).FirstOrDefaultAsync();
         ViewBag.TabActual = tab;
 
         return View(listaUsuarios);
@@ -490,6 +491,33 @@ public class PersonalController : Controller
             user.EsInspectorGeneral = true;
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = $"⭐ {user.Nombre} {user.Apellido} fue designado/a Inspector/a General.";
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    // 7b. POST: COORDINADOR/A DE CONVIVENCIA EDUCATIVA (Ley 21.809). Uno por colegio: recibe derivaciones de "Pedir ayuda"
+    // y las señales de preocupación. Si quitar = true, el colegio queda sin coordinador/a.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SuperAdmin,Administrador,Director,UTP")]
+    public async Task<IActionResult> AsignarCoordinador(int id, bool quitar = false)
+    {
+        var colegioId = ColegioActual();
+        var col = await _context.Colegios.FirstOrDefaultAsync(c => c.Id == colegioId);
+        if (col == null) return RedirectToAction(nameof(Index));
+        if (quitar)
+        {
+            if (col.CoordinadorConvivenciaId == id) { col.CoordinadorConvivenciaId = null; await _context.SaveChangesAsync(); }
+            TempData["SuccessMessage"] = "El colegio quedó sin Coordinador/a de Convivencia. Recuerda designar a otra persona (Ley 21.809).";
+            return RedirectToAction(nameof(Index));
+        }
+        var user = await _context.Usuarios.FirstOrDefaultAsync(u => u.Id == id && u.ColegioId == colegioId && u.Activo
+            && u.Rol != RolUsuario.Estudiante && u.Rol != RolUsuario.Apoderado && u.Rol != RolUsuario.AdminPlataforma);
+        if (user != null)
+        {
+            col.CoordinadorConvivenciaId = user.Id;
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = $"🤝 {user.Nombre} {user.Apellido} es ahora Coordinador/a de Convivencia Educativa.";
         }
         return RedirectToAction(nameof(Index));
     }

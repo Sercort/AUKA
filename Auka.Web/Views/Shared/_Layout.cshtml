@@ -124,7 +124,12 @@
                     }
                     @if (User.IsInRole("Inspector"))
                     {
-                        <a class="@on("Inspectoria", "")" asp-controller="Inspectoria" asp-action="Atrasos">🚪 Atrasos</a>
+                        <a class="@on("Inspectoria", "Atrasos")" asp-controller="Inspectoria" asp-action="Atrasos">🚪 Atrasos</a>
+                        <a class="@on("Inspectoria", "Retiros")" asp-controller="Inspectoria" asp-action="Retiros">🚸 Retiros</a>
+                    }
+                    @if (esStaff)
+                    {
+                        <a class="@on("Ayuda", "")" asp-controller="Ayuda" asp-action="Index">🫶 Convivencia</a>
                     }
                     <a class="@on("Talleres", "")" asp-controller="Talleres" asp-action="Index">🌟 Clubes</a>
                     <a class="@on("Horarios", "")" asp-controller="Horarios" asp-action="Index">🗓️ Horarios</a>

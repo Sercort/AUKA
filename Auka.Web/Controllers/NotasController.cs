@@ -28,8 +28,8 @@ public class NotasController : Controller
 
     private int UsuarioId() { _ = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id); return id; }
     private int ColegioId() { _ = int.TryParse(User.FindFirst("ColegioId")?.Value, out var id); return id; }
-    // Quién ve todos los cursos (solo lectura salvo la UTP): UTP, director/a, administrador/a y orientador/a.
-    private bool VeTodo => User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin") || User.IsInRole("Administrador") || User.IsInRole("Orientadora");
+    // Quién ve todos los cursos (solo lectura salvo la UTP): UTP, director/a, administrador/a, orientador/a e inspector/a.
+    private bool VeTodo => User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin") || User.IsInRole("Administrador") || User.IsInRole("Orientadora") || User.IsInRole("Inspector");
     // La nota es del profesor/a de la asignatura; la UTP es la única que además puede corregirla (rectificación, con motivo).
     // Director/a y administrador/a supervisan: ven, no editan.
     private bool EsUtp => User.IsInRole("UTP");
@@ -42,11 +42,6 @@ public class NotasController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(int? asignaturaId)
     {
-        if (User.IsInRole("Inspector"))
-        {
-            TempData["Error"] = "🚫 El perfil Inspector no tiene acceso al libro de notas.";
-            return RedirectToAction("Index", "Home");
-        }
         if (User.IsInRole("Estudiante") || User.IsInRole("Apoderado")) return await MisNotas(asignaturaId);
 
         // Personal: carpetas de cursos (el docente ve solo los cursos donde hace clases o es profesor/a jefe)
@@ -118,6 +113,8 @@ public class NotasController : Controller
     public sealed record Columna(int Id, string Titulo, DateTime Fecha, decimal Ponderacion);
     public sealed record FilaAlumno(int EstudianteId, string Nombre, string Rut, Dictionary<int, decimal> Notas, decimal? Promedio);
     public sealed record RamoVm(string Nombre, string? Profesor, decimal? Promedio, int Rojas, bool PuedeEditar);
+    public sealed record CambioVm(DateTime FechaUtc, string Asignatura, string Quien, string Detalle, string Motivo);
+
     public sealed class LibroVm
     {
         public Curso Curso { get; set; } = null!;
@@ -175,7 +172,7 @@ public class NotasController : Controller
     [HttpGet]
     public async Task<IActionResult> Libro(int cursoId, string? ramo, bool editar = false)
     {
-        if (User.IsInRole("Inspector") || User.IsInRole("Estudiante") || User.IsInRole("Apoderado")) return RedirectToAction(nameof(Index));
+        if (User.IsInRole("Estudiante") || User.IsInRole("Apoderado")) return RedirectToAction(nameof(Index));
         var curso = await _context.Cursos.AsNoTracking().Include(c => c.ProfesorJefe).FirstOrDefaultAsync(c => c.Id == cursoId);
         if (curso == null) return NotFound();
         if (!await PuedeVerCursoAsync(curso)) return RedirectToAction("AccesoDenegado", "Account");
@@ -215,6 +212,16 @@ public class NotasController : Controller
         }
 
         var vm = new LibroVm { Curso = curso, Ramos = visibles };
+        // Historial de cambios de notas: UTP, director/a, administrador/a y profesor/a jefe ven todo el curso;
+        // el profesor/a de la asignatura ve los cambios que hizo él/ella. Nunca alumnos/as ni apoderados/as.
+        var veHistorial = EsUtp || User.IsInRole("Director") || User.IsInRole("SuperAdmin") || esJefe;
+        var hq = _context.CambiosNota.AsNoTracking().Where(c => c.CursoId == cursoId);
+        if (!veHistorial) hq = hq.Where(c => c.PorUsuarioId == yo);
+        var cambios = await hq.OrderByDescending(c => c.FechaUtc).Take(200).ToListAsync();
+        if (!string.IsNullOrWhiteSpace(ramo)) cambios = cambios.Where(c => Csv.Clave(c.Asignatura) == Csv.Clave(ramo)).ToList();
+        var autores = cambios.Select(c => c.PorUsuarioId).Distinct().ToList();
+        var nombresAut = await _context.Usuarios.AsNoTracking().Where(u => autores.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nombre + " " + u.Apellido + " (" + u.Rol + ")");
+        ViewBag.Cambios = cambios.Select(c => new CambioVm(c.FechaUtc, c.Asignatura, nombresAut.GetValueOrDefault(c.PorUsuarioId, "—"), c.Detalle, c.Motivo)).ToList();
         var elegido = visibles.FirstOrDefault(r => Csv.Clave(r.Nombre) == Csv.Clave(ramo));
         if (elegido == null)
         {
@@ -377,6 +384,15 @@ public class NotasController : Controller
             }
         }
 
+        if (modificadas.Count > 0)
+        {
+            var det = string.Join("; ", modificadas);
+            _context.CambiosNota.Add(new CambioNota
+            {
+                ColegioId = ColegioId(), CursoId = cursoId, Asignatura = ramo.Trim(), Detalle = det.Length > 4000 ? det[..4000] : det,
+                Motivo = motivo.Length > 500 ? motivo[..500] : motivo, PorUsuarioId = UsuarioId(), FechaUtc = DateTime.UtcNow
+            });
+        }
         await _context.SaveChangesAsync();
         var avisados = modificadas.Count > 0 ? await AvisarCambioAsync(curso, ramo, asig, modificadas, motivo) : 0;
         // Clubes: si alguien baja de 4,0 (o sube después de salir por notas), se avisa a quien corresponde

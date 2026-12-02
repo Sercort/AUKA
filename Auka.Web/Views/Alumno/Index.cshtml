@@ -103,6 +103,27 @@ else
     </div>
 
     <div class="al-kpis">
+        <a class="al-kpi text-decoration-none" href="/Ayuda/Pedir" style="background:#eef4ff;color:inherit">
+            <small class="text-muted">¿Te pasa algo?</small>
+            <div class="v">💙</div>
+            <div style="font-weight:700">Pedir ayuda</div>
+            <small class="text-muted">Elige con quién hablar, con o sin tu nombre</small>
+        </a>
+        <a class="al-kpi text-decoration-none" href="/MiCurso" style="background:#e9f9fa;color:inherit">
+            <small class="text-muted">Mi curso</small>
+            <div class="v">👥</div>
+            <div style="font-weight:700">Profesor/a jefe y compañeros</div>
+            <small class="text-muted">Asistencia del curso este mes</small>
+        </a>
+        @if (premium)
+        {
+            <a class="al-kpi text-decoration-none" href="/SituacionFinal/Mia" style="background:#f3f1ff;color:inherit">
+                <small class="text-muted">Mi año @DateTime.Now.Year</small>
+                <div class="v">🎓</div>
+                <div style="font-weight:700">¿Cómo voy para pasar de curso?</div>
+                <small class="text-muted">Asistencia, promedios y resultado final</small>
+            </a>
+        }
         @if (premium)
         {
             <button type="button" class="al-kpi" data-det="asis" aria-expanded="false" style="background:#e9f9fa">

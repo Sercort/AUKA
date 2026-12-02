@@ -1,0 +1,66 @@
+@* Lo que ve el alumno/a y su familia: cómo va el año, en tono positivo *@
+@using Auka.Application.Entities
+@{
+    var est = (Estudiante)ViewBag.Estudiante; var curso = (Curso)ViewBag.Curso;
+    var e = (Auka.Web.Services.Promocion.Estado?)ViewBag.Estado; var f = (SituacionFinal?)ViewBag.Ficha;
+    var r = (ReglasPromocion)ViewBag.Reglas; var esAlumno = ViewBag.EsAlumno == true;
+    var hijos = ViewBag.Hijos as List<(int Id, string Nombre)>;
+    var nombre = esAlumno ? "Tu" : "Su";
+    ViewData["Title"] = "Situación del año";
+}
+<style>
+    .mi-k { flex: 1; min-width: 200px; } .mi-k b { font-size: 2rem; font-weight: 900; display: block; }
+    .mi-bar { position: relative; height: 12px; background: #eef0f4; border-radius: 6px; margin: 10px 0 4px; }
+    .mi-bar span { display: block; height: 12px; border-radius: 6px; } .mi-bar i { position: absolute; top: -4px; width: 2px; height: 20px; background: #1d2433; }
+    .mi-ok { color: #12744a; } .mi-ap { color: #b42318; } .mi-am { color: #8a5a00; }
+</style>
+<div class="au-head" style="background:linear-gradient(120deg,#4b3fb5,#6c5ce7 60%,#a29bfe)">
+    <div class="ico">🎓</div>
+    <div class="txt"><h2>@(esAlumno ? "Mi año" : "Año de " + est.Usuario?.Nombre)</h2><p>@curso.Nombre @curso.Letra · Profesor/a jefe: @(curso.ProfesorJefe != null ? curso.ProfesorJefe.Nombre + " " + curso.ProfesorJefe.Apellido : "sin asignar")</p></div>
+</div>
+@if (hijos != null && hijos.Count > 1)
+{
+    <div class="mb-3 d-flex gap-2 flex-wrap">@foreach (var h in hijos) { <a class="btn btn-sm @(h.Id == est.Id ? "btn-primary" : "btn-outline-primary")" href="/SituacionFinal/Mia?estudianteId=@h.Id">@h.Nombre</a> }</div>
+}
+@if (f?.Resultado != null)
+{
+    var (txt, cls) = f.Resultado switch { ResultadoFinal.Repite => ("Repite el curso", "mi-ap"), ResultadoFinal.PromovidoConAutorizacion => ("Pasa de curso con autorización de dirección", "mi-ok"), _ => ("Pasa de curso 🎉", "mi-ok") };
+    <div class="au-card p-3 mb-3"><small class="text-muted fw-bold">Resultado final @curso.AnioAcademico</small><div class="@cls" style="font-size:1.6rem;font-weight:900">@txt</div>
+        @if (!string.IsNullOrWhiteSpace(f.PlanAcompanamiento)) { <div class="mt-2"><b>Plan de acompañamiento:</b> <span style="white-space:pre-wrap">@f.PlanAcompanamiento</span></div> }
+    </div>
+}
+@if (e != null)
+{
+    var pct = e.Asistencia;
+    var cls = pct == null ? "" : e.RiesgoAsistencia ? (e.Alcanza ? "mi-am" : "mi-ap") : "mi-ok";
+    var color = pct == null ? "#b4b2a9" : e.RiesgoAsistencia ? (e.Alcanza ? "#e0a500" : "#d64545") : "#2bb673";
+    <div class="d-flex gap-3 flex-wrap mb-3">
+        <div class="au-card p-3 mi-k">
+            <small class="text-muted fw-bold">@nombre asistencia a la fecha</small>
+            <b class="@cls">@(pct?.ToString("0.0") ?? "—")%</b>
+            <div class="mi-bar"><span style="width:@((pct ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:@color"></span><i style="left:@r.AsistenciaMinima.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></i></div>
+            <small class="text-muted">La raya marca el @r.AsistenciaMinima.ToString("0.#")% para pasar de curso.</small>
+            <div class="mt-2">@(esAlumno ? "Has faltado" : "Ha faltado") @e.Faltas día(s).@if (e.DiasRestantes > 0) { <span> Quedan @e.DiasRestantes días de clase: si no @(esAlumno ? "faltas" : "falta") más, @(esAlumno ? "terminas" : "termina") el año con @e.SiNoFalta?.ToString("0.0")%.</span> }</div>
+            @if (e.Reiterada) { <div class="small mi-am mt-1">Está bajo el 90%: cada día cuenta.</div> }
+        </div>
+        <div class="au-card p-3 mi-k">
+            <small class="text-muted fw-bold">Promedio general</small>
+            <b class="@(e.RiesgoNotas ? "mi-ap" : "mi-ok")">@(e.PromedioGeneral?.ToString("0.0") ?? "—")</b>
+            @if (e.Reprobadas.Count > 0) { <div class="mi-ap small">Bajo @r.NotaMinima.ToString("0.0"): @string.Join(", ", e.Reprobadas)</div> }
+            else if (e.PromedioGeneral != null) { <div class="small mi-ok">Todas las asignaturas sobre @r.NotaMinima.ToString("0.0").</div> }
+        </div>
+    </div>
+    @if (f?.Resultado == null)
+    {
+        <div class="au-card p-3 mb-3">
+            @if (!e.EnRiesgo) { <div class="mi-ok fw-bold">✅ Va bien. ¡Sigue así!</div> }
+            else { <div class="mi-ap fw-bold">📚 Necesita apoyo para pasar de curso.</div><div class="small">Todavía hay tiempo. @(esAlumno ? "Habla con tu profesor/a jefe o pide una cita." : "Le sugerimos conversar con su profesor/a jefe.")</div> }
+        </div>
+    }
+    @if (e.Promedios.Count > 0)
+    {
+        <div class="au-card p-2"><table class="table table-sm mb-0"><thead><tr><th>Asignatura</th><th>Promedio</th></tr></thead><tbody>
+        @foreach (var p in e.Promedios.OrderBy(x => x.Key)) { <tr><td>@p.Key</td><td class="@(p.Value < r.NotaMinima ? "mi-ap fw-bold" : "")">@p.Value.ToString("0.0")</td></tr> }
+        </tbody></table></div>
+    }
+}

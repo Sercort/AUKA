@@ -20,6 +20,7 @@
     <div class="txt"><h2>Asistencia de @curso.Nombre @curso.Letra</h2><p>Profesor/a jefe: @(curso.ProfesorJefe != null ? curso.ProfesorJefe.Nombre + " " + curso.ProfesorJefe.Apellido : "sin asignar")</p></div>
     <div class="acc"><a href="/Asistencia">✅ Asistencia</a></div>
 </div>
+@await Html.PartialAsync("_LibroTabs", (curso.Id, "asistencia"))
 
 @if (TempData["SuccessMessage"] != null)
 {

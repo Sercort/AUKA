@@ -84,15 +84,15 @@ else if (yaTomada)
     {
         i++;
         var e = f.Estado ?? EstadoAsistencia.Presente;
-        <div class="ls @(e == EstadoAsistencia.Ausente ? "aus" : e == EstadoAsistencia.Atrasado ? "atr" : "")">
+        <div class="ls @(e == EstadoAsistencia.Ausente || e == EstadoAsistencia.Justificado ? "aus" : e == EstadoAsistencia.Atrasado ? "atr" : "")">
             <span class="text-muted fw-bold" style="width:26px">@i</span>
             <div class="n"><b>@f.Nombre</b>
                 @if (f.LlegadaInspectoria is TimeSpan li) { <span class="insp" title="@f.MotivoInspectoria">🚪 Llegó @li.ToString("hh\\:mm") (inspectoría)</span> }
                 <small>@(f.PorcentajeAnual is decimal p ? (p < 85m ? "🔴 " : "") + p.ToString("0.#") + "% en el año" : "Sin registros aún")@(f.AtrasosMes > 0 ? " · ⏰ " + f.AtrasosMes + " días con atraso este mes" : "")@(e == EstadoAsistencia.Ausente && f.Observacion != null ? " · " + f.Observacion : "")</small>
             </div>
             <div class="op">
-                <input type="radio" name="e_@(f.EstudianteId)" id="p@(f.EstudianteId)" value="0" checked="@(e == EstadoAsistencia.Presente || e == EstadoAsistencia.Justificado)" disabled="@(!puede)" /><label class="p" for="p@(f.EstudianteId)">✅ Presente</label>
-                <input type="radio" name="e_@(f.EstudianteId)" id="a@(f.EstudianteId)" value="1" checked="@(e == EstadoAsistencia.Ausente)" disabled="@(!puede)" /><label class="a" for="a@(f.EstudianteId)">❌ Ausente</label>
+                <input type="radio" name="e_@(f.EstudianteId)" id="p@(f.EstudianteId)" value="0" checked="@(e == EstadoAsistencia.Presente)" disabled="@(!puede)" /><label class="p" for="p@(f.EstudianteId)">✅ Presente</label>
+                <input type="radio" name="e_@(f.EstudianteId)" id="a@(f.EstudianteId)" value="@(e == EstadoAsistencia.Justificado ? "3" : "1")" checked="@(e == EstadoAsistencia.Ausente || e == EstadoAsistencia.Justificado)" disabled="@(!puede)" /><label class="a" for="a@(f.EstudianteId)">❌ Ausente@(e == EstadoAsistencia.Justificado ? " (justificado)" : "")</label>
                 <input type="radio" name="e_@(f.EstudianteId)" id="t@(f.EstudianteId)" value="2" checked="@(e == EstadoAsistencia.Atrasado)" disabled="@(!puede)" /><label class="t" for="t@(f.EstudianteId)">⏰ Atrasado</label>
             </div>
             <div class="atrx">

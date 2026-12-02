@@ -1,0 +1,65 @@
+@* Auka.Web/Views/MiCurso/Index.cshtml — "Mi curso" del alumno/a o del apoderado/a (una pestaña por hijo/a) *@
+@model Auka.Web.Controllers.MiCursoController.MiCursoVm
+@{
+    ViewData["Title"] = "Mi curso";
+    var m = Model;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#0f8a99,#1fb5c5 60%,#3fdada)">
+    <div class="ico">👥</div>
+    <div class="txt"><h2>@(m.EsApoderado ? "Curso de " + m.Hijos.First(h => h.Id == m.EstudianteId).Nombre : "Mi curso") · @m.Curso</h2><p>Profesor/a jefe: @(m.Jefe ?? "sin asignar")</p></div>
+    <div class="acc"><a href="@(m.EsApoderado ? "/Familia" : "/Alumno")">‹ Volver</a></div>
+</div>
+
+@if (m.Hijos.Count > 1)
+{
+    <div class="d-flex gap-2 mb-3 flex-wrap">
+        @foreach (var h in m.Hijos)
+        {
+            <a class="btn btn-sm @(h.Id == m.EstudianteId ? "btn-primary" : "btn-outline-primary")" href="?estudianteId=@h.Id">@h.Nombre</a>
+        }
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="au-card p-3 h-100">
+            <small class="text-muted fw-bold">ASISTENCIA DEL CURSO EN @m.Mes.ToUpper()</small>
+            <div style="font-size:2rem;font-weight:900;color:@(m.AsistenciaMes == null ? "var(--a-mut)" : m.AsistenciaMes < 85 ? "#a12d2a" : "#12744a")">@(m.AsistenciaMes?.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("es-CL")) ?? "—")@(m.AsistenciaMes == null ? "" : "%")</div>
+            <small class="text-muted">@(m.AsistenciaMes == null ? "Aún sin listas este mes" : "Todo el curso, contando por día")</small>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="au-card p-3 h-100">
+            <small class="text-muted fw-bold">PROFESOR/A JEFE</small>
+            <div class="fs-5 fw-bold">@(m.Jefe ?? "Sin asignar")</div>
+            @if (m.JefeCorreo != null) { <a href="mailto:@m.JefeCorreo" class="small">✉️ @m.JefeCorreo</a> }
+            @if (m.EsApoderado && m.Jefe != null)
+            {
+                <form method="post" action="/MiCurso/PedirCita" class="row g-2 mt-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="estudianteId" value="@m.EstudianteId" />
+                    <div class="col-md-6"><input name="motivo" class="form-control form-control-sm" maxlength="400" required placeholder="Motivo de la cita" /></div>
+                    <div class="col-md-4"><input name="cuando" class="form-control form-control-sm" maxlength="200" placeholder="¿Cuándo te acomoda? (opcional)" /></div>
+                    <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">📅 Pedir cita</button></div>
+                </form>
+            }
+            else if (!m.EsApoderado)
+            {
+                <div class="d-flex gap-2 mt-2 flex-wrap">
+                    <a class="btn btn-primary btn-sm" href="/Ayuda/Pedir?a=jefe">📅 Pedir una cita con mi profesor/a jefe</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/Ayuda/Pedir">💙 Pedir ayuda</a>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<details class="au-card p-3 mt-3">
+    <summary class="fw-bold">🧑‍🤝‍🧑 Compañeros/as del curso (@m.Companeros.Count)</summary>
+    <div class="row mt-2">
+        @foreach (var c in m.Companeros) { <div class="col-6 col-md-4 col-lg-3 small py-1">@c</div> }
+    </div>
+</details>

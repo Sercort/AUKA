@@ -46,6 +46,41 @@ public static class CalendarioEscolar
         [new(2027, 12, 25)] = "Navidad",
     };
 
+    public static bool EsFeriado(DateOnly d) => Feriados.ContainsKey(d);
+
+    /// <summary>
+    /// Días de clase entre dos fechas (ambas incluidas) según el calendario: solo lunes a viernes,
+    /// sin feriados, sin vacaciones de invierno de la región y sin los días que el colegio marcó "Sin clases".
+    /// Un día de actividad con alumnos/as (ej: aniversario) sí cuenta como día de clase.
+    /// </summary>
+    public static async Task<int> DiasDeClaseAsync(ApplicationDbContext db, int colegioId, DateOnly desde, DateOnly hasta)
+    {
+        if (hasta < desde) return 0;
+        var region = await db.Colegios.AsNoTracking().Where(c => c.Id == colegioId).Select(c => c.Region).FirstOrDefaultAsync();
+        var cal = region == null ? null : await db.CalendariosRegionales.AsNoTracking().FirstOrDefaultAsync(c => c.Region == region && c.Anio == desde.Year);
+        // Sin sesión (aviso de las 00:00) no hay colegio en el filtro: se filtra a mano por colegioId
+        var sinClases = await db.FechasColegio.IgnoreQueryFilters().AsNoTracking()
+            .Where(f => f.ColegioId == colegioId && f.Tipo == "Sin clases" && f.Fecha <= hasta && (f.FechaFin ?? f.Fecha) >= desde)
+            .Select(f => new { f.Fecha, f.FechaFin }).ToListAsync();
+        var n = 0;
+        for (var d = desde; d <= hasta; d = d.AddDays(1))
+        {
+            if (d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || Feriados.ContainsKey(d)) continue;
+            if (cal?.InicioVacacionesInvierno != null && cal.FinVacacionesInvierno != null && d >= cal.InicioVacacionesInvierno && d <= cal.FinVacacionesInvierno) continue;
+            if (sinClases.Any(f => d >= f.Fecha && d <= (f.FechaFin ?? f.Fecha))) continue;
+            n++;
+        }
+        return n;
+    }
+
+    /// <summary>Último día de clases del año según el calendario de la región del colegio (null si no está cargado).</summary>
+    public static async Task<DateOnly?> FinClasesAsync(ApplicationDbContext db, int colegioId, int anio)
+    {
+        var region = await db.Colegios.AsNoTracking().Where(c => c.Id == colegioId).Select(c => c.Region).FirstOrDefaultAsync();
+        if (region == null) return null;
+        return await db.CalendariosRegionales.AsNoTracking().Where(c => c.Region == region && c.Anio == anio).Select(c => c.FinClases).FirstOrDefaultAsync();
+    }
+
     /// <summary>Un día con algo. Tipo: feriado | regional | colegio | aniversario</summary>
     public sealed record Item(DateOnly Fecha, string Titulo, string Tipo, int? Id = null, bool SoloPersonal = false);
 

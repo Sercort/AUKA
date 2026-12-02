@@ -1,0 +1,193 @@
+@* Situación final de un curso: paso 1 (cálculo), paso 2 (informe UTP + decisión director/a), paso 3 (plan) *@
+@using Auka.Application.Entities
+@model Auka.Web.Controllers.SituacionFinalController.CursoVm
+@{
+    var c = Model.Curso;
+    ViewData["Title"] = "Situación final " + c.Nombre + " " + c.Letra;
+    var r = Model.Reglas;
+    var riesgo = Model.Alumnos.Count(a => a.EnRiesgo);
+    var sinDecision = Model.Alumnos.Count(a => a.EnRiesgo && !(Model.Fichas.TryGetValue(a.EstudianteId, out var f) && f.Resultado != null));
+    var hoy = DateOnly.FromDateTime(DateTime.Now);
+    var avisoPlazo = sinDecision > 0 && hoy.Month >= 11 && hoy.Year == c.AnioAcademico;
+    string Autor(int? id) => id != null && Model.Autores.TryGetValue(id.Value, out var n) ? n : "—";
+    string Fecha(DateTime? d) => d?.ToLocalTime().ToString("dd-MM-yyyy HH:mm") ?? "";
+}
+<style>
+    .sf-t td, .sf-t th { padding: .55rem .6rem; border-bottom: 1px solid #eef2f8; vertical-align: top; }
+    .sf-t th { font-size: .74rem; text-transform: uppercase; color: var(--a-mut); }
+    .sf-chip { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-weight: 800; font-size: .85rem; }
+    .sf-v { background: #e3f7ec; color: #12744a; } .sf-r { background: #fde8e8; color: #b42318; } .sf-a { background: #fff4d6; color: #8a5a00; } .sf-g { background: #eef0f4; color: #555; }
+    .sf-det { background: #f8f9fc; border-radius: 12px; padding: 1rem; margin-top: .5rem; }
+    .sf-det textarea { min-height: 90px; }
+    .sf-paso { font-size: .72rem; font-weight: 800; text-transform: uppercase; color: #6c5ce7; letter-spacing: .04em; }
+</style>
+<div class="au-head" style="background:linear-gradient(120deg,#4b3fb5,#6c5ce7 60%,#a29bfe)">
+    <div class="ico">🎓</div>
+    <div class="txt"><h2>Situación final · @c.Nombre @c.Letra</h2><p>Profesor/a jefe: @(c.ProfesorJefe != null ? c.ProfesorJefe.Nombre + " " + c.ProfesorJefe.Apellido : "sin asignar") · @(Model.EsFinal ? "Resultados del año" : "Cómo va el año")</p></div>
+    <div class="acc"><a href="/SituacionFinal">🎓 Cursos</a></div>
+</div>
+@await Html.PartialAsync("_LibroTabs", (c.Id, "final"))
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+@if (avisoPlazo)
+{
+    <div class="alert alert-warning">⏳ Hay <b>@sinDecision</b> alumno/a(s) en riesgo sin decisión. La situación final debe quedar resuelta antes del término del año escolar (Decreto 67).</div>
+}
+<div class="d-flex gap-3 flex-wrap mb-3">
+    <div class="au-card p-3" style="flex:1;min-width:170px"><div style="font-size:1.8rem;font-weight:900">@Model.Alumnos.Count</div><small class="text-muted fw-bold">alumnos/as</small></div>
+    <div class="au-card p-3" style="flex:1;min-width:170px"><div style="font-size:1.8rem;font-weight:900;color:@(riesgo > 0 ? "#b42318" : "#12744a")">@riesgo</div><small class="text-muted fw-bold">en riesgo de repitencia</small></div>
+    <div class="au-card p-3" style="flex:2;min-width:260px"><small class="text-muted fw-bold">Reglas @(Auka.Web.Services.Promocion.EsDecreto67(r) ? "del Decreto 67" : "propias del colegio ⚠️")</small>
+        <div class="small mt-1">Nota mínima @r.NotaMinima.ToString("0.0") · 1 reprobada: promedio @r.PromedioUnaReprobada.ToString("0.0") · 2 reprobadas: @r.PromedioDosReprobadas.ToString("0.0") · Asistencia @r.AsistenciaMinima.ToString("0.#")% @(r.RedondearAsistencia ? "(con redondeo)" : "(sin redondeo)")</div>
+        @if (Model.FinClases == null) { <div class="small text-muted mt-1">Sin calendario regional cargado: no se calculan los días que quedan.</div> }
+    </div>
+</div>
+
+@{
+    var nPer = r.Regimen == "Trimestral" ? 3 : 2;
+}
+<div class="au-card p-3 mb-3 d-flex flex-wrap align-items-center gap-2">
+    <b class="me-2">📅 @(r.Regimen == "Trimestral" ? "Trimestres" : "Semestres")</b>
+    @for (var i = 1; i <= nPer; i++)
+    {
+        var ci = Model.Cierres.FirstOrDefault(x => x.Periodo == i);
+        var nombre = Auka.Web.Services.Promocion.NombrePeriodo(r, i);
+        if (ci != null)
+        {
+            <span class="sf-chip sf-v" title="Cerrado el @ci.CerradoUtc.ToLocalTime().ToString("dd-MM-yyyy HH:mm")">🔒 @nombre: @ci.EnRiesgo en riesgo de @ci.Alumnos</span>
+        }
+        else if (Model.PuedeCerrar && (i == 1 || Model.Cierres.Any(x => x.Periodo == i - 1)))
+        {
+            <form method="post" action="/SituacionFinal/CerrarPeriodo" class="d-inline" data-msg="¿Cerrar el @nombre.ToLower() de @c.Nombre @c.Letra? Se enviarán los avisos de riesgo." onsubmit="return confirm(this.dataset.msg)">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="cursoId" value="@c.Id" /><input type="hidden" name="periodo" value="@i" />
+                <button class="btn btn-sm btn-outline-primary">🔒 Cerrar @nombre.ToLower()</button>
+            </form>
+        }
+        else
+        {
+            <span class="sf-chip sf-g">@nombre</span>
+        }
+    }
+    <span class="small text-muted ms-auto">Al cerrar, AUKA avisa al profesor/a jefe, a la UTP, al profesor/a de cada asignatura en riesgo@(r.AvisoFamilia == "Manual" ? "" : " y a la familia")</span>
+</div>
+<div class="au-card p-2">
+<table class="w-100 sf-t">
+    <thead><tr><th>Alumno/a</th><th>Asistencia</th><th>Notas</th><th>Situación</th></tr></thead>
+    <tbody>
+    @foreach (var a in Model.Alumnos)
+    {
+        Model.Fichas.TryGetValue(a.EstudianteId, out var f);
+        var asisCls = a.Asistencia == null ? "sf-g" : a.RiesgoAsistencia ? (a.Alcanza ? "sf-a" : "sf-r") : "sf-v";
+        <tr id="a@(a.EstudianteId)">
+            <td class="fw-bold">@a.Nombre</td>
+            <td>
+                <span class="sf-chip @asisCls">@(a.Asistencia is decimal p ? p.ToString("0.0") + "%" : "—")</span>
+                <div class="small text-muted">@a.Faltas falta(s) en @a.DiasConLista día(s) con lista</div>
+                @if (a.Alcanza) { <div class="small" style="color:#8a5a00">Todavía alcanza: si no falta más, termina con @a.SiNoFalta?.ToString("0.0")%</div> }
+                else if (a.RiesgoAsistencia && a.SiNoFalta != null) { <div class="small" style="color:#b42318">Aunque no falte más, termina con @a.SiNoFalta?.ToString("0.0")%</div> }
+                else if (a.Reiterada) { <div class="small" style="color:#8a5a00">Bajo 90%: inasistencia reiterada (Mineduc)</div> }
+            </td>
+            <td>
+                @if (a.PromedioGeneral != null)
+                {
+                    <span class="sf-chip @(a.RiesgoNotas ? "sf-r" : a.Reprobadas.Count > 0 ? "sf-a" : "sf-v")">@a.PromedioGeneral?.ToString("0.0")</span>
+                    @if (a.Reprobadas.Count > 0) { <div class="small" style="color:#b42318">Bajo @r.NotaMinima.ToString("0.0"): @string.Join(", ", a.Reprobadas)</div> }
+                }
+                else { <span class="sf-chip sf-g">Sin notas</span> }
+            </td>
+            <td>
+                @if (f?.Resultado != null)
+                {
+                    var (txt, cls) = f.Resultado switch { ResultadoFinal.Repite => ("Repite", "sf-r"), ResultadoFinal.PromovidoConAutorizacion => ("Pasa con autorización", "sf-a"), _ => ("Pasa de curso", "sf-v") };
+                    <span class="sf-chip @cls">@txt</span>
+                    <div class="small text-muted">Decidió @Autor(f.DecididoPorId), @Fecha(f.DecididoUtc)</div>
+                }
+                else if (a.SinDatos) { <span class="sf-chip sf-g">Sin datos</span> }
+                else if (!a.EnRiesgo) { <span class="sf-chip sf-v">@(Model.EsFinal ? "Pasa de curso" : "Va bien")</span> }
+                else
+                {
+                    <span class="sf-chip sf-r">En riesgo</span>
+                    <div class="small text-muted">@(a.RiesgoAsistencia && a.RiesgoNotas ? "Por asistencia y notas" : a.RiesgoAsistencia ? "Por asistencia" : "Por notas")</div>
+                }
+            </td>
+        </tr>
+        @if (a.EnRiesgo || f != null)
+        {
+            <tr><td colspan="4" style="border-bottom:2px solid #eef2f8">
+            <details @(f != null && f.Resultado == null ? "open" : "")>
+                <summary class="small fw-bold" style="cursor:pointer">📂 Informe, decisión y plan de acompañamiento</summary>
+                <div class="sf-det">
+                    @if (f != null) { <a class="btn btn-sm btn-outline-secondary float-end" href="/SituacionFinal/Informe?estudianteId=@a.EstudianteId" target="_blank">🖨️ Ver e imprimir informe</a> }
+                    <div class="sf-paso">Paso 2 · Informe de la UTP</div>
+                    @if (f?.Informe != null)
+                    {
+                        <div class="small text-muted mb-1">Por @Autor(f.InformePorId), @Fecha(f.InformeUtc)</div>
+                        <div style="white-space:pre-wrap">@f.Informe</div>
+                        @if (!string.IsNullOrWhiteSpace(f.VisionFamilia)) { <div class="mt-2"><b>Visión del alumno/a y su apoderado/a:</b> <span style="white-space:pre-wrap">@f.VisionFamilia</span></div> }
+                    }
+                    @if (Model.PuedeInforme && f?.Resultado == null)
+                    {
+                        <form method="post" action="/SituacionFinal/Informe" class="mt-2">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="estudianteId" value="@a.EstudianteId" />
+                            <label class="small fw-bold">Informe (con el profesor/a jefe y los profesionales que apoyaron al alumno/a)</label>
+                            <textarea name="informe" class="form-control mb-2" maxlength="4000" placeholder="Avance respecto de las metas, brechas con el curso y factores socioemocionales.">@f?.Informe</textarea>
+                            <label class="small fw-bold">Visión del alumno/a y de su apoderado/a</label>
+                            <textarea name="visionFamilia" class="form-control mb-2" maxlength="2000">@f?.VisionFamilia</textarea>
+                            <button class="btn btn-sm btn-primary">💾 Guardar informe</button>
+                        </form>
+                    }
+                    else if (f?.Informe == null) { <div class="small text-muted">Aún sin informe.</div> }
+
+                    <hr />
+                    <div class="sf-paso">Decisión del director/a</div>
+                    @if (f?.Resultado != null)
+                    {
+                        <div><b>Motivo:</b> <span style="white-space:pre-wrap">@f.Motivo</span></div>
+                        @if (f.ConsultaConsejo != null) { <div class="small">Consulta al Consejo de Profesores: @f.ConsultaConsejo?.ToString("dd-MM-yyyy")</div> }
+                        @if (f.OficioProvincial != null) { <div class="small">Oficio del Depto. Provincial: @f.OficioProvincial</div> }
+                    }
+                    else if (Model.PuedeDecidir)
+                    {
+                        @if (f?.Informe == null) { <div class="small text-muted">Podrás decidir cuando la UTP haya escrito el informe.</div> }
+                        else
+                        {
+                            <form method="post" action="/SituacionFinal/Decidir" class="row g-2 mt-1">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="estudianteId" value="@a.EstudianteId" />
+                                <div class="col-md-4"><select name="resultado" class="form-select form-select-sm">
+                                    <option value="0">Pasa de curso</option>
+                                    @if (a.RiesgoAsistencia) { <option value="2">Pasa con autorización (asistencia)</option> }
+                                    <option value="1">Repite</option>
+                                </select></div>
+                                <div class="col-md-4"><input type="date" name="consultaConsejo" class="form-control form-control-sm" title="Fecha de consulta al Consejo de Profesores" /><div class="small text-muted">Fecha de consulta al Consejo de Profesores</div></div>
+                                <div class="col-md-4"><input name="oficio" class="form-control form-control-sm" maxlength="80" placeholder="N° de oficio (solo caso no previsto)" /></div>
+                                <div class="col-12"><textarea name="motivo" class="form-control" maxlength="2000" placeholder="Motivo de la decisión" required></textarea></div>
+                                <div class="col-12"><button class="btn btn-sm btn-success">✅ Registrar decisión</button></div>
+                            </form>
+                        }
+                    }
+                    else { <div class="small text-muted">Pendiente de la decisión de dirección.</div> }
+
+                    <hr />
+                    <div class="sf-paso">Paso 3 · Plan de acompañamiento</div>
+                    @if (Model.PuedePlan && f?.Resultado != null)
+                    {
+                        <form method="post" action="/SituacionFinal/Plan" class="mt-1">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="estudianteId" value="@a.EstudianteId" />
+                            <textarea name="plan" class="form-control mb-2" maxlength="3000" placeholder="Apoyos para el próximo año: tutorías, reforzamiento, seguimiento, derivaciones...">@f.PlanAcompanamiento</textarea>
+                            <button class="btn btn-sm btn-outline-primary">💾 Guardar plan</button>
+                        </form>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(f?.PlanAcompanamiento)) { <div style="white-space:pre-wrap">@f.PlanAcompanamiento</div> }
+                    else { <div class="small text-muted">Se completa después de la decisión.</div> }
+                </div>
+            </details>
+            </td></tr>
+        }
+    }
+    </tbody>
+</table>
+</div>
+<p class="small text-muted mt-2">La asistencia se cuenta por día: un día cuenta como presente si estuvo en alguna clase. Toda ausencia resta, justificada o no; solo la autorización del director/a cambia el resultado. El porcentaje no se redondea hacia arriba (84,9% no es 85%).</p>

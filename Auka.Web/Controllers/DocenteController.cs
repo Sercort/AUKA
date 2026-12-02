@@ -93,7 +93,7 @@ public class DocenteController : Controller
         // Sus cursos: asistencia del año y promedio de SUS asignaturas
         var ini = AsistenciaController.DiaUtc(new DateOnly(anio, 1, 1));
         var asis = await _context.Asistencias.AsNoTracking().Where(a => a.CursoId != null && cursoIds.Contains(a.CursoId.Value) && a.Fecha >= ini)
-            .GroupBy(a => a.CursoId!.Value).Select(g => new { g.Key, P = g.Count(x => x.Estado != EstadoAsistencia.Ausente), T = g.Count() }).ToDictionaryAsync(x => x.Key, x => (x.P, x.T));
+            .GroupBy(a => a.CursoId!.Value).Select(g => new { g.Key, P = g.Count(x => (x.Estado == EstadoAsistencia.Presente || x.Estado == EstadoAsistencia.Atrasado)), T = g.Count() }).ToDictionaryAsync(x => x.Key, x => (x.P, x.T));
         var notas = await _context.Calificaciones.AsNoTracking().Where(c => c.Asignatura != null && cursoIds.Contains(c.Asignatura.CursoId))
             .Select(c => new { c.Asignatura!.CursoId, Ramo = c.Asignatura.Nombre, c.Nota, c.Fecha }).ToListAsync();
         var mias = notas.Where(n => misRamos.Contains((n.CursoId, Csv.Clave(n.Ramo)))).ToList();

@@ -1,0 +1,34 @@
+@* Situación final: resumen de cursos (Decreto 67) *@
+@{
+    ViewData["Title"] = "Situación final";
+    var resumen = (List<(Auka.Application.Entities.Curso C, int Alumnos, int Riesgo, int Pendientes)>)ViewBag.Resumen;
+    var reglas = (Auka.Application.Entities.ReglasPromocion)ViewBag.Reglas;
+}
+<div class="au-head" style="background:linear-gradient(120deg,#4b3fb5,#6c5ce7 60%,#a29bfe)">
+    <div class="ico">🎓</div>
+    <div class="txt"><h2>Situación final del año</h2><p>Quién pasa, quién está en riesgo y qué falta decidir. Decreto 67/2018.</p></div>
+    <div class="acc"><a href="/SituacionFinal/Reglas">📏 Reglas de promoción</a></div>
+</div>
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+@if (!Auka.Web.Services.Promocion.EsDecreto67(reglas))
+{
+    <div class="alert alert-warning">⚠️ Este colegio usa reglas propias de promoción (bajo su responsabilidad). <a href="/SituacionFinal/Reglas">Ver reglas</a></div>
+}
+<div class="au-card p-2">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Curso</th><th class="text-center">Alumnos/as</th><th class="text-center">En riesgo</th><th class="text-center">Sin decisión</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var r in resumen)
+        {
+            <tr>
+                <td class="fw-bold">@r.C.Nombre @r.C.Letra</td>
+                <td class="text-center">@r.Alumnos</td>
+                <td class="text-center">@if (r.Riesgo > 0) { <span class="badge bg-danger">@r.Riesgo</span> } else { <span class="text-success">0</span> }</td>
+                <td class="text-center">@if (r.Pendientes > 0) { <span class="badge bg-warning text-dark">@r.Pendientes</span> } else { <span>—</span> }</td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="/SituacionFinal?cursoId=@r.C.Id">Ver curso</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

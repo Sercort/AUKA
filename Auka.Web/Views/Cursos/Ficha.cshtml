@@ -1,4 +1,4 @@
-@* Auka.Web/Views/Cursos/Ficha.cshtml — ficha del alumno/a: todo en una página, cada bloque lleva a su detalle *@
+﻿@* Auka.Web/Views/Cursos/Ficha.cshtml — ficha del alumno/a: todo en una página, cada bloque lleva a su detalle *@
 @using Auka.Application.Entities
 @using Auka.Web.Controllers
 @model Estudiante
@@ -14,7 +14,11 @@
     var autorizados = ViewBag.Autorizados as List<AutorizadoRetiro> ?? new();
     var pos = anot.Count(a => a.Tipo == TipoAnotacion.Positiva);
     var neg = anot.Count(a => a.Tipo == TipoAnotacion.Negativa);
-    var pctAsis = asisT == 0 ? (int?)null : (int)Math.Round(asisP * 100.0 / asisT);
+    decimal? pctAsis = ViewBag.PctAsis;
+    var hermanos = ViewBag.Hermanos as List<OpcionVm> ?? new();
+    var retiros = ViewBag.Retiros as List<RetiroEstudiante> ?? new();
+    var avisos = ViewBag.AvisosRetiro as List<AvisoRetiro> ?? new();
+    var accesos = ViewBag.AccesosFicha as List<(DateTime FechaUtc, string Quien)>;
     var docs = (Model.DocumentosPendientes ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries);
     var curso = Model.Curso != null ? $"{Model.Curso.Nombre} {Model.Curso.Letra}".Trim() : "Sin curso";
     var ini = (u.Nombre.Length > 0 ? u.Nombre[..1] : "") + (u.Apellido.Length > 0 ? u.Apellido[..1] : "");
@@ -63,7 +67,7 @@
     <div class="acc">
         @if (Model.Curso != null)
         {
-            <a href="/Cursos/Alumnos/@Model.CursoId">Volver al curso</a>
+            <a href="/Libro/Nomina?cursoId=@Model.CursoId">📘 Libro del curso</a>
             <a href="/Horarios/Curso/@Model.CursoId">🗓️ Horario</a>
         }
         <a href="/Anotaciones?estudianteId=@Model.Id" class="blanco">📒 Hoja de vida</a>
@@ -73,8 +77,8 @@
 <div class="fi-kpis">
     <a class="au-card fi-kpi" href="/Cursos/Alumnos/@Model.CursoId">
         <small>Asistencia @(Model.Curso?.AnioAcademico)</small>
-        <b style="color:@(pctAsis == null ? "var(--a-mut)" : pctAsis < 85 ? "#a12d2a" : "#12744a")">@(pctAsis == null ? "—" : pctAsis + "%")</b>
-        <span>@(asisT == 0 ? "Aún sin registros" : $"{asisP} de {asisT} clases")</span>
+        <b style="color:@(pctAsis == null ? "var(--a-mut)" : pctAsis < 85 ? "#a12d2a" : "#12744a")">@(pctAsis == null ? "—" : pctAsis.Value.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("es-CL")) + "%")</b>
+        <span>@(asisT == 0 ? "Aún sin registros" : $"Vino {asisP} de {asisT} días con lista")</span>
     </a>
     <a class="au-card fi-kpi" href="/Anotaciones?estudianteId=@Model.Id"><small>Positivas del año</small><b style="color:#12744a">👍 @pos</b><span>Ver hoja de vida</span></a>
     <a class="au-card fi-kpi" href="/Anotaciones?estudianteId=@Model.Id"><small>Negativas del año</small><b style="color:#a12d2a">⚠️ @neg</b><span>Ver hoja de vida</span></a>
@@ -146,7 +150,7 @@
             var au = a.Apoderado!.Usuario!;
             <div class="fi-apo">
                 <div class="d">
-                    <b>@au.Nombre @au.Apellido</b>
+                    <a href="/Cursos/Apoderado/@a.ApoderadoId" class="fw-bold text-decoration-none" title="Ver ficha del apoderado/a">@au.Nombre @au.Apellido ›</a>
                     @if (a.EsSostenedorPrincipal) { <span class="au-chip ms-1">Titular</span> }
                     @if (a.EsSuplente) { <span class="au-chip teal ms-1">Suplente</span> }
                     <br /><small>@a.Parentesco · @au.Rut</small>
@@ -186,6 +190,20 @@
         }
     </div>
 
+    <!-- Hermanos/as en el colegio (comparten apoderado/a) -->
+    @if (hermanos.Count > 0)
+    {
+        <div class="au-card fi-sec">
+            <h3>👧👦 Hermanos/as en el colegio</h3>
+            <div class="d-flex gap-2 flex-wrap">
+                @foreach (var h in hermanos)
+                {
+                    <a href="/Cursos/Ficha/@h.Id" class="au-chip teal text-decoration-none">@h.Nombre ›</a>
+                }
+            </div>
+        </div>
+    }
+
     <!-- Pueden retirar al alumno/a -->
     <div class="au-card fi-sec">
         <h3>🚸 Pueden retirar a @u.Nombre</h3>
@@ -219,6 +237,27 @@
                 <div class="col-md-2"><input name="telefono" class="form-control form-control-sm" placeholder="Teléfono" maxlength="20" /></div>
                 <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">➕ Autorizar</button></div>
             </form>
+        }
+    </div>
+
+    <!-- Retiros durante la jornada -->
+    <div class="au-card fi-sec">
+        <h3>🚪 Retiros del año <a href="/Inspectoria/Retiros">Inspectoría</a></h3>
+        @foreach (var v in avisos)
+        {
+            <div class="fi-an"><span>📣</span><span class="flex-grow-1">Aviso del titular: el @v.Fecha.ToString("dd-MM") retira <b>@v.Nombre</b> (@v.Rut@(string.IsNullOrEmpty(v.Parentesco) ? "" : ", " + v.Parentesco))</span></div>
+        }
+        @if (retiros.Count == 0)
+        {
+            <p class="text-muted mb-0">Sin retiros este año.</p>
+        }
+        @foreach (var r in retiros)
+        {
+            <div class="fi-an">
+                <span>🚪</span>
+                <span class="flex-grow-1">@r.RetiradoPor <small class="text-muted">(@r.Calidad)</small> · @r.Motivo@(string.IsNullOrEmpty(r.Detalle) ? "" : ": " + r.Detalle)</span>
+                <small>@r.FechaUtc.ToLocalTime().ToString("dd-MM HH:mm")</small>
+            </div>
         }
     </div>
 
@@ -272,3 +311,15 @@
         }
     </div>
 </div>
+
+@if (accesos != null)
+{
+    <details class="au-card p-3 mt-3">
+        <summary class="fw-bold">👁️ Quién abrió esta ficha (últimos @accesos.Count registros) · solo dirección</summary>
+        @if (accesos.Count == 0) { <p class="text-muted small mt-2 mb-0">Sin registros todavía.</p> }
+        @foreach (var x in accesos)
+        {
+            <div class="small py-1">@x.FechaUtc.ToLocalTime().ToString("dd-MM-yyyy HH:mm") · @x.Quien</div>
+        }
+    </details>
+}

@@ -97,11 +97,16 @@ public class FamiliaController : Controller
         var cursoIds = ests.Select(e => e.CursoId).Distinct().ToList();
 
         // 2) Números del año y del mes, en pocas consultas
-        var asis = await _context.Asistencias.AsNoTracking()
-            .Where(a => ids.Contains(a.EstudianteId) && a.Fecha >= iniAnio)
+        // Asistencia por día (igual que el Decreto 67 y "Cómo va el año"): un día cuenta presente si estuvo en alguna clase
+        var asis = (await _context.Asistencias.AsNoTracking()
+                .Where(a => ids.Contains(a.EstudianteId) && a.Fecha >= iniAnio)
+                .Select(a => new { a.EstudianteId, a.Fecha, a.Estado }).ToListAsync())
             .GroupBy(a => a.EstudianteId)
-            .Select(g => new { g.Key, P = g.Count(x => x.Estado != EstadoAsistencia.Ausente), T = g.Count() })
-            .ToDictionaryAsync(x => x.Key, x => (x.P, x.T));
+            .ToDictionary(g => g.Key, g =>
+            {
+                var dias = g.GroupBy(x => x.Fecha.Date).ToList();
+                return (P: dias.Count(d => d.Any(x => x.Estado == EstadoAsistencia.Presente || x.Estado == EstadoAsistencia.Atrasado)), T: dias.Count);
+            });
 
         var notas = await _context.Calificaciones.AsNoTracking().Include(c => c.Asignatura)
             .Where(c => ids.Contains(c.EstudianteId) && c.Fecha >= iniAnio)
@@ -138,7 +143,7 @@ public class FamiliaController : Controller
                 Curso = e.Curso == null ? "" : $"{e.Curso.Nombre} {e.Curso.Letra}".Trim(),
                 CursoId = e.CursoId,
                 ProfesorJefe = e.Curso?.ProfesorJefe == null ? "" : $"{e.Curso.ProfesorJefe.Nombre} {e.Curso.ProfesorJefe.Apellido}".Trim(),
-                Asistencia = AsistenciaController.Porcentaje(p, t),
+                Asistencia = t == 0 ? null : Promocion.Pct(p, t),
                 Promedio = porRamo.Count == 0 ? null : Math.Round(porRamo.Average(), 1, MidpointRounding.AwayFromZero),
                 AsignaturasRojas = porRamo.Count(x => x < 4.0m),
                 Positivas = anot.Count(a => a.EstudianteId == e.Id && a.Fecha >= iniMes && a.Tipo == TipoAnotacion.Positiva),
@@ -156,7 +161,7 @@ public class FamiliaController : Controller
         // 4) Ojo con esto: asistencia bajo 85% y anotaciones negativas de la última semana
         foreach (var h in vm.Hijos.Where(h => vm.EsPremium && h.Asistencia.HasValue && h.Asistencia < MinimoAsistencia))
             vm.Alertas.Add(new FamiliaFilaVm(h.Id, $"Asistencia en {h.Asistencia:0.#}%",
-                "Para pasar de curso necesita 85% o más. Con menos de 85%, repite.", false));
+                "Está bajo 85%: necesita apoyo para ponerse al día. Conversa con su profesor/a jefe.", false));
         foreach (var a in anot.Where(a => a.Tipo == TipoAnotacion.Negativa && a.Fecha >= hace7).OrderByDescending(a => a.Fecha))
             vm.Alertas.Add(new FamiliaFilaVm(a.EstudianteId, "Nueva anotación negativa", a.Detalle, false));
 
@@ -200,11 +205,89 @@ public class FamiliaController : Controller
                     Math.Round(g.Average(x => x.Nota), 1, MidpointRounding.AwayFromZero)))
                 .ToList();
 
+            // Retiros: quién puede retirar, avisos del titular y retiros del año
+            var vinculos = await _context.EstudiantesApoderados.AsNoTracking().Include(v => v.Apoderado).ThenInclude(a => a!.Usuario)
+                .Where(v => v.EstudianteId == sel.Id).ToListAsync();
+            var colRet = await _context.Colegios.AsNoTracking().Where(c => c.Id == ests[0].ColegioId).Select(c => c.PermiteAvisoRetiroTercero).FirstOrDefaultAsync();
+            ViewBag.RetEsTitular = vinculos.Any(v => v.EsSostenedorPrincipal && v.Apoderado?.UsuarioId == uid);
+            ViewBag.RetPermite = colRet;
+            ViewBag.RetPueden = vinculos.Where(v => (v.EsSostenedorPrincipal || v.EsSuplente) && v.Apoderado?.Usuario != null)
+                .OrderByDescending(v => v.EsSostenedorPrincipal)
+                .Select(v => $"{v.Apoderado!.Usuario!.Nombre} {v.Apoderado.Usuario.Apellido} ({(v.EsSostenedorPrincipal ? "titular" : "suplente")})").ToList()
+                .Concat(await _context.AutorizadosRetiro.AsNoTracking().Where(a => a.EstudianteId == sel.Id && a.Activo)
+                    .Select(a => a.Nombre + " (autorizado/a" + (a.Parentesco != null && a.Parentesco != "" ? ", " + a.Parentesco : "") + ")").ToListAsync()).ToList();
+            ViewBag.RetAvisos = await _context.AvisosRetiro.AsNoTracking().Where(a => a.EstudianteId == sel.Id && !a.Anulado && a.Fecha >= hoy)
+                .OrderBy(a => a.Fecha).ToListAsync();
+            ViewBag.RetRetiros = await _context.RetirosEstudiante.AsNoTracking().Where(r => r.EstudianteId == sel.Id && r.FechaUtc >= iniAnio)
+                .OrderByDescending(r => r.FechaUtc).Take(10).ToListAsync();
+
             vm.Pendientes = vm.Pendientes.Where(p => p.HijoId == sel.Id).ToList();
             vm.Alertas = vm.Alertas.Where(p => p.HijoId == sel.Id).ToList();
             vm.Proximos = vm.Proximos.Where(p => p.HijoId == sel.Id).ToList();
         }
 
         return View(vm);
+    }
+
+    // ================================================================ Retiros: aviso del titular
+    /// <summary>
+    /// Solo el apoderado/a titular avisa que hoy (o un día de las próximas 2 semanas) retira otra persona que no es titular,
+    /// suplente ni autorizada, con su RUT. Si el colegio no lo permite, no se puede. Llega a inspectoría y a la UTP,
+    /// y los otros apoderados/as del alumno/a reciben copia. Sin aviso, inspectoría no entrega al alumno/a.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AvisarRetiro(int estudianteId, DateOnly fecha, string? nombre, string? rut, string? parentesco, string? motivo)
+    {
+        var uid = UsuarioActualId();
+        var est = await _context.Estudiantes.AsNoTracking().Include(e => e.Usuario).Include(e => e.Curso).FirstOrDefaultAsync(e => e.Id == estudianteId);
+        var esTitular = est != null && await _context.EstudiantesApoderados.AnyAsync(v => v.EstudianteId == estudianteId && v.EsSostenedorPrincipal && v.Apoderado != null && v.Apoderado.UsuarioId == uid);
+        if (est?.Usuario == null || !esTitular) { TempData["Error"] = "Solo el apoderado/a titular puede avisar un retiro."; return RedirectToAction(nameof(Index), new { hijo = estudianteId }); }
+        var permite = await _context.Colegios.AsNoTracking().Where(c => c.Id == est.ColegioId).Select(c => c.PermiteAvisoRetiroTercero).FirstOrDefaultAsync();
+        if (!permite) { TempData["Error"] = "El colegio no permite que retire otra persona con aviso. Solo retiran el titular, el suplente y los autorizados."; return RedirectToAction(nameof(Index), new { hijo = estudianteId }); }
+        var hoy = AsistenciaController.Hoy;
+        if (fecha < hoy || fecha > hoy.AddDays(14)) { TempData["Error"] = "Elige una fecha desde hoy y hasta 2 semanas más."; return RedirectToAction(nameof(Index), new { hijo = estudianteId }); }
+        nombre = (nombre ?? "").Trim();
+        if (nombre.Length < 3) { TempData["Error"] = "Escribe el nombre completo de quien retira."; return RedirectToAction(nameof(Index), new { hijo = estudianteId }); }
+        if (!Rut.TryValidar(rut, out _, out var rutFmt)) { TempData["Error"] = "El RUT de quien retira no es válido."; return RedirectToAction(nameof(Index), new { hijo = estudianteId }); }
+        var aviso = new AvisoRetiro
+        {
+            ColegioId = est.ColegioId, EstudianteId = est.Id, Fecha = fecha, Nombre = nombre.Length > 120 ? nombre[..120] : nombre, Rut = rutFmt,
+            Parentesco = string.IsNullOrWhiteSpace(parentesco) ? null : parentesco.Trim()[..Math.Min(parentesco.Trim().Length, 60)],
+            Motivo = string.IsNullOrWhiteSpace(motivo) ? null : motivo.Trim()[..Math.Min(motivo.Trim().Length, 300)],
+            CreadoPorId = uid, CreadoUtc = DateTime.UtcNow
+        };
+        _context.AvisosRetiro.Add(aviso);
+        var alumno = $"{est.Usuario.Nombre} {est.Usuario.Apellido}";
+        var curso = est.Curso == null ? "" : $" ({est.Curso.Nombre} {est.Curso.Letra})".Replace("  ", " ");
+        var texto = $"El {fecha:dd-MM} retira a {alumno}{curso}: {aviso.Nombre}, RUT {aviso.Rut}" + (aviso.Parentesco != null ? $" ({aviso.Parentesco})" : "") + (aviso.Motivo != null ? $". Motivo: {aviso.Motivo}" : "") + ".";
+        var personal = await _context.Usuarios.AsNoTracking().Where(u => u.ColegioId == est.ColegioId && u.Activo && (u.Rol == RolUsuario.Inspector || u.Rol == RolUsuario.UTP)).Select(u => u.Id).ToListAsync();
+        var otros = await _context.EstudiantesApoderados.AsNoTracking().Where(v => v.EstudianteId == est.Id && v.Apoderado != null && v.Apoderado.UsuarioId != uid)
+            .Select(v => v.Apoderado!.UsuarioId).Distinct().ToListAsync();
+        foreach (var id in personal)
+            _context.Notificaciones.Add(new Notificacion { ColegioId = est.ColegioId, UsuarioId = id, Titulo = "🚸 Aviso de retiro del apoderado/a titular", Mensaje = texto, Enlace = "/Inspectoria/Retiros", CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo });
+        foreach (var id in otros)
+            _context.Notificaciones.Add(new Notificacion { ColegioId = est.ColegioId, UsuarioId = id, Titulo = "🚸 Copia: aviso de retiro", Mensaje = "El apoderado/a titular avisó al colegio: " + texto, Enlace = "/Familia?hijo=" + est.Id, CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo });
+        await _context.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"🚸 Aviso enviado a inspectoría. El {fecha:dd-MM} podrá retirar a {est.Usuario.Nombre}: {aviso.Nombre} (debe mostrar su carnet).";
+        return RedirectToAction(nameof(Index), new { hijo = estudianteId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AnularAvisoRetiro(int id)
+    {
+        var uid = UsuarioActualId();
+        var a = await _context.AvisosRetiro.FirstOrDefaultAsync(x => x.Id == id && x.CreadoPorId == uid);
+        if (a != null && !a.Anulado)
+        {
+            a.Anulado = true;
+            var personal = await _context.Usuarios.AsNoTracking().Where(u => u.ColegioId == a.ColegioId && u.Activo && (u.Rol == RolUsuario.Inspector || u.Rol == RolUsuario.UTP)).Select(u => u.Id).ToListAsync();
+            foreach (var p in personal)
+                _context.Notificaciones.Add(new Notificacion { ColegioId = a.ColegioId, UsuarioId = p, Titulo = "🚸 Aviso de retiro anulado", Mensaje = $"Se anuló el aviso: el {a.Fecha:dd-MM} ya no retira {a.Nombre} ({a.Rut}).", Enlace = "/Inspectoria/Retiros", CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo });
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Aviso anulado. Inspectoría ya lo sabe.";
+        }
+        return RedirectToAction(nameof(Index), new { hijo = a?.EstudianteId });
     }
 }

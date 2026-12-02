@@ -85,6 +85,8 @@
     </div>
 </div>
 
+@await Html.PartialAsync("_LibroTabs", (c.Id, "notas"))
+
 <!-- Pestañas: resumen + cada asignatura del curso -->
 <nav class="nt-tabs" aria-label="Asignaturas">
     <a href="@urlResumen" class="@(Model.Ramo == null ? "on" : "")">📋 Resumen del curso</a>
@@ -351,4 +353,23 @@ else
             })();
         </script>
     }
+}
+
+@{
+    var cambiosNota = ViewBag.Cambios as List<Auka.Web.Controllers.NotasController.CambioVm> ?? new();
+}
+@if (cambiosNota.Count > 0)
+{
+    <details class="au-card p-3 mt-3">
+        <summary class="fw-bold">🕓 Historial de cambios de notas@(Model.Ramo != null ? " · " + Model.Ramo : "") (@cambiosNota.Count)</summary>
+        <p class="small text-muted mt-2 mb-2">Cada vez que se cambia o borra una nota ya puesta queda aquí, con el motivo. Lo ven la UTP, dirección, el profesor/a jefe y quien hizo el cambio.</p>
+        @foreach (var x in cambiosNota)
+        {
+            <div class="py-2 border-top small">
+                <b>@x.FechaUtc.ToLocalTime().ToString("dd-MM-yyyy HH:mm")</b> · @x.Asignatura · @x.Quien
+                <div>@x.Detalle</div>
+                <div class="text-muted">Motivo: @x.Motivo</div>
+            </div>
+        }
+    </details>
 }

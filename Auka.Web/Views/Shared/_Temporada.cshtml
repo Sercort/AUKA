@@ -96,16 +96,32 @@
     /* Fiestas Patrias: la bandera flamea */
     .at-bandera{transform-origin:0% 50%;animation:at-flamea 1.6s ease-in-out infinite}
     @@keyframes at-flamea{0%,100%{transform:skewY(0deg) scaleX(1)}25%{transform:skewY(4deg) scaleX(.96)}75%{transform:skewY(-4deg) scaleX(1.02)}}
-    /* Nieve de Navidad en la página */
-    .at-nieve{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
-    .at-nieve i{position:absolute;top:-12px;border-radius:50%;background:radial-gradient(circle,rgba(120,170,255,.75),rgba(63,150,230,.25));animation:at-cae linear infinite}
+    /* Fondo de la página: la nieve (u hojas, pétalos, papel picado) cae POR DETRÁS de todo, como un fondo de pantalla */
+    .at-fondo{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+    .at-fondo .at-p{animation-name:at-cae}
+    /* Barra de arriba (menú): ahí va la decoración de la temporada, no en toda la página */
+    .at-barra{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+    .at-p{position:absolute;top:-12px;animation:at-barra-cae linear infinite}
+    @@keyframes at-barra-cae{to{transform:translate(var(--dx,10px),var(--h,120px)) rotate(var(--r,0deg))}}
+    .at-p.nieve{border-radius:50%;background:radial-gradient(circle,rgba(120,170,255,.8),rgba(63,150,230,.25))}
+    .at-p.hoja{border-radius:0 70% 0 70%;background:linear-gradient(135deg,#eda23a,#c4542a)}
+    .at-p.petalo{border-radius:60% 0 60% 0;background:#f29cc1}
+    .at-p.confeti{border-radius:1px}
+    /* La guirnalda cuelga justo del borde de abajo de la barra (debajo de los arbolitos), por fuera de la barra */
+    .at-guirnalda{position:absolute;left:0;right:0;top:calc(100% - 1px);height:16px;width:100%;overflow:visible;pointer-events:none;z-index:1}
+    .at-foco{animation:at-brilla 1.6s ease-in-out infinite}
+    @@keyframes at-brilla{0%,100%{opacity:.35}50%{opacity:1}}
+    .at-arbol{position:absolute;bottom:2px;width:40px;height:52px;display:none}
+    .at-arbol.izq{left:18px}.at-arbol.der{right:18px}
+    .at-arbol .at-mece{transform-origin:50% 100%;animation:at-mece 4s ease-in-out infinite}
+    @@media (min-width:1380px){.at-arbol{display:block}}
     @@keyframes at-cae{to{transform:translate3d(var(--dx,20px),105vh,0)}}
     /* Mensaje de la temporada */
     .at-pill{position:fixed;left:16px;bottom:16px;z-index:1050;display:flex;align-items:center;gap:.6rem;max-width:min(92vw,420px);padding:.6rem .8rem .6rem 1rem;border-radius:16px;background:linear-gradient(120deg,#1a319b,#2459b0 60%,#1fb5c5);color:#fff;font-weight:700;font-size:.9rem;box-shadow:0 10px 30px rgba(26,49,155,.28);animation:at-entra .5s ease-out}
     .at-pill button{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:999px;width:26px;height:26px;line-height:26px;padding:0;font-weight:800;cursor:pointer;flex:none}
     @@keyframes at-entra{from{opacity:0;transform:translateY(12px)}}
-    @@media (prefers-reduced-motion: reduce){.at-magia *,.at-pill{animation:none!important;opacity:1}.at-hoja,.at-copo,.at-petalo,.at-cohete{display:none}.at-nieve{display:none}}
-    @@media print{.at-magia,.at-nieve,.at-pill{display:none!important}}
+    @@media (prefers-reduced-motion: reduce){.at-magia *,.at-pill{animation:none!important;opacity:1}.at-hoja,.at-copo,.at-petalo,.at-cohete{display:none}.at-p{display:none}}
+    @@media print{.at-magia,.at-barra,.at-pill{display:none!important}}
 </style>
 <script>
 (function () {
@@ -247,14 +263,78 @@
         });
     }
 
-    function nieve() {
-        var n = document.createElement('div'); n.className = 'at-nieve'; n.setAttribute('aria-hidden', 'true');
-        for (var i = 0; i < 18; i++) {
-            var f = document.createElement('i'), s = 4 + Math.random() * 6;
-            f.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;width:' + s.toFixed(1) + 'px;height:' + s.toFixed(1) + 'px;animation-duration:' + (9 + Math.random() * 9).toFixed(1) + 's;animation-delay:-' + (Math.random() * 15).toFixed(1) + 's;--dx:' + (Math.random() * 60 - 30).toFixed(0) + 'px';
-            n.appendChild(f);
+    // Decoración de la barra de arriba (donde está el menú): partículas que caen, guirnalda y, en Navidad, arbolitos a los lados
+    var PARTICULA = { navidad: 'nieve', invierno: 'nieve', otono: 'hoja', primavera: 'petalo', anionuevo: 'confeti', aniversario: 'confeti', semanaaniv: 'confeti' };
+    var GUIRNALDA = { navidad: 'luces', patrias: 'banderas-cl', aniversario: 'banderines', semanaaniv: 'banderines', clases: 'banderines' };
+    var COLORES = ['#d62f3a', '#f4b400', '#1fb5c5', '#7b5cd6', '#2459b0'];
+    var ARBOL = '<svg viewBox="0 0 40 52" aria-hidden="true"><g class="at-mece"><rect x="17" y="42" width="6" height="9" rx="1" fill="#8a5a2b"/>'
+        + '<path d="M20 4 L35 26 H27 L37 42 H3 L13 26 H5 Z" fill="#1e8a4c"/><path d="M20 4 L35 26 H27 L37 42 H20 Z" fill="#17703d"/>'
+        + '<circle class="at-foco" cx="14" cy="34" r="2.2" fill="#d62f3a"/><circle class="at-foco" cx="26" cy="31" r="2.2" fill="#f4b400" style="animation-delay:.5s"/>'
+        + '<circle class="at-foco" cx="20" cy="22" r="2" fill="#1fb5c5" style="animation-delay:1s"/><circle class="at-foco" cx="27" cy="38" r="2" fill="#7b5cd6" style="animation-delay:.3s"/>'
+        + '<path d="M20 0 l1.6 3.4 3.6.4 -2.7 2.4 .8 3.6 -3.3-1.9 -3.3 1.9 .8-3.6 -2.7-2.4 3.6-.4z" fill="#f4b400"/></g></svg>';
+
+    function barra() {
+        var h = document.querySelector('.au-top, .ad-nav, header.nav, .lg-top');
+        if (!h || !R.capas.length) return;
+        if (getComputedStyle(h).position === 'static') h.style.position = 'relative';
+        var c = document.createElement('div'); c.className = 'at-barra'; c.setAttribute('aria-hidden', 'true');
+        c.style.setProperty('--h', (h.offsetHeight + 24) + 'px');
+        // Partículas: las de cada dibujo activo (máximo dos tipos)
+        var tipos = [];
+        R.capas.forEach(function (k) { var t = PARTICULA[k]; if (t && tipos.indexOf(t) < 0 && tipos.length < 2) tipos.push(t); });
+        tipos.forEach(function (t) {
+            for (var i = 0; i < 14; i++) {
+                var p = document.createElement('i'), s = t === 'nieve' ? 4 + Math.random() * 5 : 6 + Math.random() * 4;
+                p.className = 'at-p ' + t;
+                p.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;width:' + s.toFixed(1) + 'px;height:' + (t === 'confeti' ? s * 1.5 : s).toFixed(1) + 'px;'
+                    + 'animation-duration:' + (5 + Math.random() * 6).toFixed(1) + 's;animation-delay:-' + (Math.random() * 10).toFixed(1) + 's;'
+                    + '--dx:' + (Math.random() * 50 - 25).toFixed(0) + 'px;--r:' + (Math.random() * 360).toFixed(0) + 'deg;'
+                    + (t === 'confeti' ? 'background:' + COLORES[i % COLORES.length] + ';' : '');
+                c.appendChild(p);
+            }
+        });
+        // Guirnalda en el borde de abajo de la barra
+        var g = null;
+        R.capas.forEach(function (k) { if (!g && GUIRNALDA[k]) g = GUIRNALDA[k]; });
+        if (g) {
+            var w = Math.max(h.offsetWidth, 320), paso = g === 'luces' ? 34 : 26, svg = '';
+            svg += '<path d="M0 1 ' + (function () { var d = ''; for (var x = 0; x < w; x += paso) d += 'Q' + (x + paso / 2) + ' 7 ' + (x + paso) + ' 1 '; return d; })() + '" stroke="#5d6f86" stroke-width="1" fill="none" opacity=".55"/>';
+            var j = 0;
+            for (var x = paso / 2; x < w; x += paso, j++) {
+                if (g === 'luces') svg += '<circle class="at-foco" cx="' + x + '" cy="8" r="3.4" fill="' + COLORES[j % 4] + '" style="animation-delay:' + ((j % 5) * .3).toFixed(1) + 's"/>';
+                else {
+                    var col = g === 'banderas-cl' ? ['#d62f3a', '#ffffff', '#1a3fa8'][j % 3] : COLORES[j % COLORES.length];
+                    svg += '<path d="M' + (x - 6) + ' 4 L' + (x + 6) + ' 4 L' + x + ' 14 Z" fill="' + col + '" stroke="#e3eaf4" stroke-width=".6"/>';
+                }
+            }
+            // Va fuera de la capa recortada para que pueda colgar del borde
+            h.insertAdjacentHTML('beforeend', '<svg class="at-guirnalda" aria-hidden="true" viewBox="0 0 ' + w + ' 16" preserveAspectRatio="none">' + svg + '</svg>');
         }
-        document.body.appendChild(n);
+        // Navidad: un arbolito a cada lado (solo en pantallas anchas, donde sobra espacio)
+        if (R.capas.indexOf('navidad') > -1) {
+            c.insertAdjacentHTML('beforeend', '<div class="at-arbol izq">' + ARBOL + '</div><div class="at-arbol der">' + ARBOL + '</div>');
+        }
+        h.appendChild(c);
+    }
+
+    // Fondo de toda la página: las mismas partículas, más lentas, por detrás de las tarjetas y del menú
+    function fondo() {
+        var tipos = [];
+        R.capas.forEach(function (k) { var t = PARTICULA[k]; if (t && tipos.indexOf(t) < 0 && tipos.length < 2) tipos.push(t); });
+        if (!tipos.length) return;
+        var f = document.createElement('div'); f.className = 'at-fondo'; f.setAttribute('aria-hidden', 'true');
+        tipos.forEach(function (t) {
+            for (var i = 0; i < 22; i++) {
+                var p = document.createElement('i'), s = t === 'nieve' ? 5 + Math.random() * 7 : 7 + Math.random() * 5;
+                p.className = 'at-p ' + t;
+                p.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;width:' + s.toFixed(1) + 'px;height:' + (t === 'confeti' ? s * 1.5 : s).toFixed(1) + 'px;'
+                    + 'animation-duration:' + (12 + Math.random() * 12).toFixed(1) + 's;animation-delay:-' + (Math.random() * 20).toFixed(1) + 's;'
+                    + '--dx:' + (Math.random() * 80 - 40).toFixed(0) + 'px;opacity:.75;'
+                    + (t === 'confeti' ? 'background:' + COLORES[i % COLORES.length] + ';' : '');
+                f.appendChild(p);
+            }
+        });
+        document.body.appendChild(f);
     }
 
     function mensaje(clave, texto) {
@@ -283,7 +363,8 @@
     function iniciar() {
         decorarLogos();
         turnar();
-        if (R.nieve) nieve();
+        barra();
+        fondo();
         if (R.msj) mensaje(R.msj[0], R.msj[1]);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();

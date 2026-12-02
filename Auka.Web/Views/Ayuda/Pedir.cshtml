@@ -1,0 +1,83 @@
+@* Auka.Web/Views/Ayuda/Pedir.cshtml — el alumno/a pide ayuda: elige con quién hablar, con o sin su nombre *@
+@using Auka.Web.Controllers
+@using Auka.Application.Entities
+@{
+    ViewData["Title"] = "Pedir ayuda";
+    var opciones = ViewBag.Opciones as List<AyudaController.Opcion> ?? new();
+    var mios = ViewBag.Mios as List<SolicitudAyuda> ?? new();
+    string? pref = ViewBag.Preferido;
+    var preferido = pref == "jefe" ? opciones.FirstOrDefault(o => o.Grupo == "Mi profesor/a jefe")?.Id : null;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#2459b0,#6c5ce7 60%,#a29bfe)">
+    <div class="ico">💙</div>
+    <div class="txt"><h2>Pedir ayuda</h2><p>Si algo te pasa, no estás solo/a. Elige con quién quieres hablar. Puedes enviarlo con tu nombre o sin él.</p></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <form method="post" class="au-card p-4">
+            @Html.AntiForgeryToken()
+            <label class="form-label fw-bold" for="ayDest">¿Con quién quieres hablar?</label>
+            <select name="destinatarioId" id="ayDest" class="form-select mb-3" required>
+                <option value="">Elige a una persona…</option>
+                @foreach (var g in opciones.GroupBy(o => o.Grupo))
+                {
+                    <optgroup label="@g.Key">
+                        @foreach (var o in g) { <option value="@o.Id" selected="@(o.Id == preferido)">@o.Nombre</option> }
+                    </optgroup>
+                }
+            </select>
+            <label class="form-label fw-bold" for="ayMot">¿Qué te pasa?</label>
+            <select name="motivo" id="ayMot" class="form-select mb-3">
+                @foreach (var m in AyudaController.MotivosAlumno) { <option>@m</option> }
+            </select>
+            <label class="form-label fw-bold" for="ayMsg">Si quieres, cuéntalo aquí (opcional)</label>
+            <textarea name="mensaje" id="ayMsg" class="form-control mb-3" rows="4" maxlength="2000" placeholder="Escribe lo que quieras contar"></textarea>
+            <div class="form-check mb-1">
+                <input class="form-check-input" type="radio" name="conNombre" id="ayCon" value="true" checked />
+                <label class="form-check-label" for="ayCon"><b>Con mi nombre</b>: te pueden citar para conversar.</label>
+            </div>
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="radio" name="conNombre" id="aySin" value="false" />
+                <label class="form-check-label" for="aySin"><b>Sin mi nombre</b>: llega solo con tu curso. No te pueden citar, pero sí ayudar.</label>
+            </div>
+            <button class="btn btn-primary px-4 fw-bold">💙 Enviar</button>
+        </form>
+
+        @if (mios.Count > 0)
+        {
+            <div class="au-card p-3 mt-3">
+                <b class="d-block mb-2">Mis pedidos con nombre</b>
+                @foreach (var s in mios)
+                {
+                    <div class="py-2 border-top small">
+                        <b>@s.CreadaUtc.ToLocalTime().ToString("dd-MM")</b> · @s.Motivo ·
+                        @(s.Estado switch
+                        {
+                            EstadoAyuda.Citada when s.CitaUtc is DateTime c => "📅 Te citaron el " + c.ToLocalTime().ToString("dd-MM 'a las' HH:mm") + (s.LugarCita != null ? " en " + s.LugarCita : ""),
+                            EstadoAyuda.Derivada => "➡️ Lo está viendo el equipo de convivencia o psicosocial",
+                            EstadoAyuda.Cerrada => "✔️ Conversado",
+                            _ => "⏳ Recibido, pronto te citan"
+                        })
+                    </div>
+                }
+            </div>
+        }
+    </div>
+    <div class="col-lg-5">
+        <div class="au-card p-4" style="border-left:5px solid #e0565b">
+            <b class="d-block mb-1">📞 Si es urgente o estás en peligro, llama ahora</b>
+            <p class="small text-muted">Son gratuitos. Puedes llamar aunque no estés seguro/a de si es grave.</p>
+            @foreach (var t in AyudaController.Telefonos)
+            {
+                <a href="tel:@t.Numero.Replace(" ", "")" class="d-flex align-items-center gap-3 p-2 mb-2 rounded-3 text-decoration-none" style="background:#fff5f5;color:var(--a-ink)">
+                    <b style="font-size:1.25rem;min-width:110px">@t.Numero</b>
+                    <span><b>@t.Nombre</b><small class="d-block text-muted">@t.Detalle</small></span>
+                </a>
+            }
+        </div>
+    </div>
+</div>

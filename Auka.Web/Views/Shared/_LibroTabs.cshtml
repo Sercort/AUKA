@@ -1,0 +1,32 @@
+﻿@* Auka.Web/Views/Shared/_LibroTabs.cshtml — pestañas del libro de clases de un curso.
+   Uso: @await Html.PartialAsync("_LibroTabs", (cursoId, "nomina"))  ·  activa: nomina, asistencia, notas, hoja, retiros, final *@
+@model (int CursoId, string Activa)
+@{
+    var id = Model.CursoId;
+    var veAsistencia = !User.IsInRole("Inspector");
+    var veNotas = true;
+    var tabs = new List<(string Clave, string Texto, string Url, bool Ver)>
+    {
+        ("nomina", "👥 Nómina", $"/Libro/Nomina?cursoId={id}", true),
+        ("asistencia", "✅ Asistencia", $"/Asistencia/Curso/{id}", veAsistencia),
+        ("notas", "📊 Notas", $"/Notas/Libro?cursoId={id}", veNotas),
+        ("hoja", "📒 Hoja de vida", $"/Libro/HojaVida?cursoId={id}", true),
+        ("retiros", "🚪 Retiros", $"/Libro/Retiros?cursoId={id}", true),
+        ("final", "🎓 Situación final", $"/SituacionFinal?cursoId={id}", true),
+    };
+}
+<style>
+    .lb-tabs { display: flex; gap: .35rem; flex-wrap: wrap; margin: -4px 0 16px; padding: 6px; background: #fff; border: 1px solid var(--a-line); border-radius: 18px; box-shadow: var(--a-sombra); }
+    .lb-tabs a { text-decoration: none; padding: .5rem .95rem; border-radius: 13px; font-weight: 800; font-size: .88rem; color: var(--a-ink); transition: background .15s; }
+    .lb-tabs a:hover { background: #f0f5fc; }
+    .lb-tabs a.on { background: var(--a-navy, #16325c); color: #fff; }
+    .lb-tabs .lb-t { margin-left: auto; align-self: center; font-size: .72rem; font-weight: 800; color: var(--a-mut); padding-right: .5rem; }
+    @@media (max-width: 640px) { .lb-tabs { overflow-x: auto; flex-wrap: nowrap; } .lb-tabs a { white-space: nowrap; } .lb-tabs .lb-t { display: none; } }
+</style>
+<nav class="lb-tabs" aria-label="Libro de clases">
+    @foreach (var t in tabs.Where(t => t.Ver))
+    {
+        <a href="@t.Url" class="@(t.Clave == Model.Activa ? "on" : "")" aria-current="@(t.Clave == Model.Activa ? "page" : null)">@t.Texto</a>
+    }
+    <span class="lb-t">📘 Libro de clases</span>
+</nav>

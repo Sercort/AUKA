@@ -146,7 +146,7 @@
     @if (sel != null && premium)
     {
         <div class="fa-kpis" style="margin-top:20px">
-            <div class="au-card fa-card"><small class="text-muted">Asistencia del año</small><div style="font-size:1.8rem;font-weight:900;color:@ColorAsis(sel.Asistencia)">@Pct(sel.Asistencia)</div><small class="text-muted">@(sel.Asistencia == null ? "Aún sin registros" : sel.Asistencia >= Auka.Web.Controllers.FamiliaController.MinimoAsistencia ? "Va bien: con 85% o más pasa de curso" : "Con menos de 85%, repite de curso")</small></div>
+            <div class="au-card fa-card"><small class="text-muted">Asistencia del año</small><div style="font-size:1.8rem;font-weight:900;color:@ColorAsis(sel.Asistencia)">@Pct(sel.Asistencia)</div><small class="text-muted">@(sel.Asistencia == null ? "Aún sin registros" : sel.Asistencia >= Auka.Web.Controllers.FamiliaController.MinimoAsistencia ? "Va bien: con 85% o más pasa de curso" : "Bajo 85%: necesita apoyo. Conversa con su profesor/a jefe")</small><a class="small d-block mt-1" href="/SituacionFinal/Mia?estudianteId=@sel.Id">🎓 Ver cómo va el año</a><a class="small d-block" href="/MiCurso?estudianteId=@sel.Id">👥 Su curso y pedir cita</a></div>
             <div class="au-card fa-card"><small class="text-muted">Promedio del año</small><div style="font-size:1.8rem;font-weight:900;color:#1a319b">@Nota(sel.Promedio)</div><small class="text-muted">@(sel.AsignaturasRojas == 0 ? "Sin asignaturas bajo 4,0" : sel.AsignaturasRojas + " asignatura(s) bajo 4,0")</small></div>
             <div class="au-card fa-card"><small class="text-muted">Anotaciones del mes</small><div style="font-size:1.8rem;font-weight:900"><span style="color:#13865a">+@sel.Positivas</span> <span style="color:#c2412d">−@sel.Negativas</span></div><small class="text-muted">Positivas y negativas</small></div>
             <div class="au-card fa-card"><small class="text-muted">Citaciones por confirmar</small><div style="font-size:1.8rem;font-weight:900">@sel.CitacionesPendientes</div><small class="text-muted">Profesor/a jefe: @(sel.ProfesorJefe == "" ? "por asignar" : sel.ProfesorJefe)</small></div>
@@ -183,6 +183,60 @@
                     </div>
                 }
             </div>
+        </div>
+    }
+
+    @if (sel != null)
+    {
+        var retPueden = ViewBag.RetPueden as List<string> ?? new();
+        var retAvisos = ViewBag.RetAvisos as List<Auka.Application.Entities.AvisoRetiro> ?? new();
+        var retRetiros = ViewBag.RetRetiros as List<Auka.Application.Entities.RetiroEstudiante> ?? new();
+        bool retTitular = ViewBag.RetEsTitular == true, retPermite = ViewBag.RetPermite == true;
+        <div class="au-card fa-card mt-3">
+            <h3>🚸 Retiros · @sel.Corto</h3>
+            <p class="small text-muted mb-2">Pueden retirar a @sel.Corto sin aviso: <b>@(retPueden.Count == 0 ? "nadie registrado aún" : string.Join(", ", retPueden))</b>. Cualquier otra persona necesita un aviso del apoderado/a titular desde AUKA; sin aviso, el colegio no entrega al alumno/a.</p>
+            @foreach (var a in retAvisos)
+            {
+                <div class="fa-fila">
+                    <div style="flex:1">📣 El <b>@a.Fecha.ToString("dd-MM")</b> retira <b>@a.Nombre</b> (@a.Rut@(a.Parentesco != null ? ", " + a.Parentesco : ""))</div>
+                    @if (retTitular)
+                    {
+                        <form method="post" action="/Familia/AnularAvisoRetiro" class="m-0" onsubmit="return confirm('¿Anular este aviso?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@a.Id" />
+                            <button class="btn btn-outline-danger btn-sm">Anular</button>
+                        </form>
+                    }
+                </div>
+            }
+            @if (retTitular && retPermite)
+            {
+                <details class="mt-2">
+                    <summary class="fw-bold small">➕ Avisar que retira otra persona</summary>
+                    <form method="post" action="/Familia/AvisarRetiro" class="row g-2 mt-1">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="estudianteId" value="@sel.Id" />
+                        <div class="col-md-2"><input type="date" name="fecha" class="form-control form-control-sm" value="@DateTime.Today.ToString("yyyy-MM-dd")" min="@DateTime.Today.ToString("yyyy-MM-dd")" max="@DateTime.Today.AddDays(14).ToString("yyyy-MM-dd")" required aria-label="Fecha" /></div>
+                        <div class="col-md-3"><input name="nombre" class="form-control form-control-sm" maxlength="120" required placeholder="Nombre completo" /></div>
+                        <div class="col-md-2"><input name="rut" class="form-control form-control-sm" maxlength="12" required placeholder="RUT" /></div>
+                        <div class="col-md-2"><input name="parentesco" class="form-control form-control-sm" maxlength="60" placeholder="Parentesco" /></div>
+                        <div class="col-md-3"><input name="motivo" class="form-control form-control-sm" maxlength="300" placeholder="Motivo (opcional)" /></div>
+                        <div class="col-12"><button class="btn btn-primary btn-sm">📣 Enviar aviso a inspectoría</button> <small class="text-muted ms-2">La persona debe mostrar su carnet al retirar.</small></div>
+                    </form>
+                </details>
+            }
+            else if (retTitular && !retPermite)
+            {
+                <p class="small text-muted mb-0">El colegio no permite avisos para otras personas: solo retiran el titular, el suplente y los autorizados.</p>
+            }
+            @if (retRetiros.Count > 0)
+            {
+                <div class="small mt-2"><b>Retiros del año</b></div>
+                @foreach (var r in retRetiros)
+                {
+                    <div class="small text-muted">🚪 @r.FechaUtc.ToLocalTime().ToString("dd-MM HH:mm") · @r.RetiradoPor (@r.Calidad) · @r.Motivo</div>
+                }
+            }
         </div>
     }
 

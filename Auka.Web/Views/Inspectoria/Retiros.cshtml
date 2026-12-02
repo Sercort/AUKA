@@ -1,0 +1,116 @@
+@* Auka.Web/Views/Inspectoria/Retiros.cshtml — inspectoría registra quién retira a un alumno/a durante la jornada *@
+@model List<Auka.Web.Controllers.InspectoriaController.FilaRetiro>
+@using Auka.Web.Controllers
+@using Auka.Application.Entities
+@{
+    ViewData["Title"] = "Retiros";
+    var alumnos = ViewBag.Alumnos as List<OpcionVm> ?? new();
+    var elegido = ViewBag.Elegido as Estudiante;
+    var personas = ViewBag.Personas as List<InspectoriaController.Persona> ?? new();
+    var frecuentes = ViewBag.Frecuentes as List<(int Id, string Nombre, string Curso, int Veces)> ?? new();
+    var avisos = ViewBag.Avisos as List<(AvisoRetiro Aviso, string Alumno, string Curso)> ?? new();
+    bool permite = ViewBag.Permite == true, puedeConfig = ViewBag.PuedeConfigurar == true;
+}
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#8a5a00,#fb8500 60%,#ffb703)">
+    <div class="ico">🚸</div>
+    <div class="txt">
+        <h2>Retiros durante la jornada</h2>
+        <p>Busca al alumno/a, revisa quién puede retirarlo hoy, verifica el carnet y registra. Sin estar en la lista ni tener aviso del titular, no se entrega.</p>
+    </div>
+    <div class="acc"><a href="/Inspectoria/Atrasos">🚪 Atrasos</a></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-7">
+        <form method="get" class="au-card p-3 mb-3 d-flex gap-2 align-items-end flex-wrap">
+            <div class="flex-grow-1">
+                <label class="form-label fw-bold" for="reAl">Alumno/a que retiran</label>
+                <input class="form-control" name="alumno" id="reAl" list="reLista" required autocomplete="off" placeholder="Escribe apellido, curso o RUT" value="@(elegido != null ? elegido.Usuario!.Apellido + ", " + elegido.Usuario.Nombre + " · " + elegido.Curso?.Nombre + " " + elegido.Curso?.Letra + " · " + elegido.Usuario.Rut : "")" />
+                <datalist id="reLista">@foreach (var a in alumnos) { <option value="@a.Nombre"></option> }</datalist>
+            </div>
+            <button class="btn btn-warning fw-bold">🔎 Ver quién puede retirar</button>
+        </form>
+
+        @if (elegido != null)
+        {
+            <form method="post" action="/Inspectoria/RegistrarRetiro" class="au-card p-3 mb-3">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="estudianteId" value="@elegido.Id" />
+                <h5 class="fw-bold">@elegido.Usuario!.Nombre @elegido.Usuario.Apellido <small class="text-muted">· @elegido.Curso?.Nombre @elegido.Curso?.Letra</small></h5>
+                @if (personas.Count == 0)
+                {
+                    <div class="alert alert-danger mb-0">⛔ No hay titular, suplente, autorizados ni avisos para hoy. <b>No se entrega.</b> Llama al apoderado/a.</div>
+                }
+                else
+                {
+                    <p class="small text-muted mb-2">¿Quién viene a retirar? Compara el RUT con su carnet.</p>
+                    @foreach (var p in personas)
+                    {
+                        <label class="d-flex gap-2 align-items-center p-2 mb-1 rounded-3" style="background:@(p.Calidad == "Aviso del titular" ? "#fff8e6" : "#f6f9fd");cursor:pointer">
+                            <input type="radio" name="persona" value="@p.Clave" class="form-check-input" required />
+                            <span class="flex-grow-1"><b>@p.Nombre</b> · RUT @p.Rut <small class="text-muted d-block">@p.Calidad@(string.IsNullOrEmpty(p.Detalle) ? "" : " · " + p.Detalle)</small></span>
+                        </label>
+                    }
+                    <div class="alert alert-secondary small mt-2 mb-2">Si quien viene <b>no está en esta lista</b>, el alumno/a <b>no se entrega</b>. Puede llamar al apoderado/a titular para que agregue un aviso en AUKA@(permite ? "" : " (este colegio no permite avisos: solo titular, suplente y autorizados)").</div>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-3"><label class="small fw-bold">Hora</label><input type="time" name="hora" class="form-control form-control-sm" value="@DateTime.Now.ToString("HH:mm")" required /></div>
+                        <div class="col-md-4"><label class="small fw-bold">Motivo</label><select name="motivo" class="form-select form-select-sm">@foreach (var m in InspectoriaController.MotivosRetiro) { <option>@m</option> }</select></div>
+                        <div class="col-md-5"><label class="small fw-bold">Detalle (opcional)</label><input name="detalle" class="form-control form-control-sm" maxlength="300" /></div>
+                    </div>
+                    <button class="btn btn-warning fw-bold mt-3">🚸 Registrar retiro</button>
+                }
+            </form>
+        }
+
+        <div class="au-card p-0" style="overflow-x:auto">
+            <div class="p-3 border-bottom fw-bold">Retiros de hoy (@Model.Count)</div>
+            <table class="table mb-0 align-middle">
+                <tbody>
+                    @foreach (var r in Model)
+                    {
+                        <tr>
+                            <td style="width:70px"><b>@r.Hora.ToString("HH:mm")</b></td>
+                            <td><a href="/Cursos/Ficha/@r.EstudianteId">@r.Alumno</a><small class="d-block text-muted">@r.Curso</small></td>
+                            <td>@r.RetiradoPor<small class="d-block text-muted">@r.Calidad</small></td>
+                            <td>@r.Motivo@(string.IsNullOrEmpty(r.Detalle) ? "" : ": " + r.Detalle)</td>
+                        </tr>
+                    }
+                    @if (Model.Count == 0) { <tr><td class="text-muted p-3">Aún no hay retiros hoy.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        <div class="au-card p-3 mb-3">
+            <b class="d-block mb-2">📣 Avisos del titular para hoy (@avisos.Count)</b>
+            @if (avisos.Count == 0) { <p class="small text-muted mb-0">No hay avisos para hoy.</p> }
+            @foreach (var a in avisos)
+            {
+                <div class="small py-1 border-top">@a.Alumno <span class="text-muted">(@a.Curso)</span> → <b>@a.Aviso.Nombre</b> · RUT @a.Aviso.Rut@(a.Aviso.Parentesco != null ? " · " + a.Aviso.Parentesco : "")</div>
+            }
+        </div>
+        <div class="au-card p-3 mb-3">
+            <b class="d-block mb-2">🔁 Retiros frecuentes (3 o más en 30 días)</b>
+            @if (frecuentes.Count == 0) { <p class="small text-muted mb-0">Nadie por ahora.</p> }
+            @foreach (var f in frecuentes)
+            {
+                <div class="small py-1 border-top"><a href="/Cursos/Ficha/@f.Id">@f.Nombre</a> <span class="text-muted">(@f.Curso)</span> · <b>@f.Veces retiros</b></div>
+            }
+            @if (frecuentes.Count > 0) { <p class="small text-muted mt-2 mb-0">Cada retiro es tiempo de clase que se pierde: conviene que el profesor/a jefe converse con la familia.</p> }
+        </div>
+        @if (puedeConfig)
+        {
+            <form method="post" action="/Inspectoria/ConfigRetiro" class="au-card p-3">
+                @Html.AntiForgeryToken()
+                <b class="d-block mb-2">⚙️ Regla del colegio</b>
+                <label class="small"><input type="radio" name="permite" value="true" class="form-check-input me-1" checked="@permite" />El titular puede avisar en AUKA que retira otra persona (con RUT)</label><br />
+                <label class="small"><input type="radio" name="permite" value="false" class="form-check-input me-1" checked="@(!permite)" />Solo retiran el titular, el suplente y los autorizados</label><br />
+                <button class="btn btn-outline-primary btn-sm mt-2">Guardar</button>
+            </form>
+        }
+    </div>
+</div>

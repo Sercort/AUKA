@@ -68,6 +68,10 @@ public class Colegio
     public DateOnly? FechaAniversario { get; set; }
     // Cuántos días dura la celebración del aniversario, desde esa fecha (1, 2, 3, 5, 7 o 14)
     public int DiasAniversario { get; set; } = 7;
+    // Coordinador/a de Convivencia Educativa (Ley 21.809): recibe las derivaciones de acoso y las señales de preocupación
+    public int? CoordinadorConvivenciaId { get; set; }
+    // Retiros: ¿el titular puede avisar que retira otra persona (no titular, suplente ni autorizada)?
+    public bool PermiteAvisoRetiroTercero { get; set; } = true;
 
     // ---- Horarios ----
     // Los viernes se sale a esta hora (null = 13:00). Los bloques posteriores quedan bloqueados...

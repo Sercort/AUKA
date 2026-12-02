@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -536,8 +536,11 @@ public class CursosController : Controller
         var ini = new DateTime(anio, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var asis = await _context.Asistencias.AsNoTracking().Where(a => a.EstudianteId == id && a.Fecha >= ini).ToListAsync();
         var anot = await _context.Anotaciones.AsNoTracking().Where(a => a.EstudianteId == id && a.Fecha >= ini).OrderByDescending(a => a.Fecha).ToListAsync();
-        ViewBag.AsisP = asis.Count(a => a.Presente);
-        ViewBag.AsisT = asis.Count;
+        // Asistencia por día (Decreto 67): un día cuenta presente si estuvo en alguna clase; justificado cuenta como ausencia
+        var porDia = asis.GroupBy(a => a.Fecha.Date).ToList();
+        ViewBag.AsisP = porDia.Count(g => g.Any(a => a.Estado == EstadoAsistencia.Presente || a.Estado == EstadoAsistencia.Atrasado));
+        ViewBag.AsisT = porDia.Count;
+        ViewBag.PctAsis = porDia.Count == 0 ? (decimal?)null : Promocion.Pct((int)ViewBag.AsisP, porDia.Count);
         // Inasistencias y atrasos con su detalle (ej. "Ausente por atraso (llegó 9:10, inspectoría)")
         ViewBag.Incidencias = asis.Where(a => a.Estado != EstadoAsistencia.Presente).OrderByDescending(a => a.Fecha).Take(12)
             .Select(a => (Fecha: a.Fecha, Estado: a.Estado, Hora: a.HoraLlegada, Obs: a.Observacion)).ToList();
@@ -552,7 +555,57 @@ public class CursosController : Controller
         // Personas autorizadas a retirar (sin cuenta) y quién puede editar titular, suplente y autorizados
         ViewBag.Autorizados = await _context.AutorizadosRetiro.AsNoTracking().Where(a => a.EstudianteId == id && a.Activo).OrderBy(a => a.CreadoUtc).ToListAsync();
         ViewBag.PuedeResponsables = await Permisos.PuedeAsync(_context, User, Permisos.Retiro);
+
+        // Hermanos/as: alumnos/as que comparten apoderado/a con este alumno/a
+        var apoIds = e.Apoderados.Select(a => a.ApoderadoId).ToList();
+        ViewBag.Hermanos = await _context.EstudiantesApoderados.AsNoTracking()
+            .Where(x => apoIds.Contains(x.ApoderadoId) && x.EstudianteId != id && x.Estudiante != null && x.Estudiante.Usuario != null && x.Estudiante.Usuario.Activo)
+            .Select(x => new OpcionVm(x.EstudianteId, x.Estudiante!.Usuario!.Nombre + " " + x.Estudiante.Usuario.Apellido
+                + (x.Estudiante.Curso != null ? " · " + x.Estudiante.Curso.Nombre + " " + x.Estudiante.Curso.Letra : "")))
+            .Distinct().ToListAsync();
+        // Retiros durante la jornada (inspectoría) y avisos del titular de los próximos días
+        ViewBag.Retiros = await _context.RetirosEstudiante.AsNoTracking().Where(r => r.EstudianteId == id && r.FechaUtc >= ini)
+            .OrderByDescending(r => r.FechaUtc).Take(10).ToListAsync();
+        var hoy = AsistenciaController.Hoy;
+        ViewBag.AvisosRetiro = await _context.AvisosRetiro.AsNoTracking().Where(a => a.EstudianteId == id && !a.Anulado && a.Fecha >= hoy)
+            .OrderBy(a => a.Fecha).ToListAsync();
+
+        // Quién abrió la ficha: lo ve solo dirección (director/a y administrador/a), al final de la ficha
+        if (User.IsInRole("Director") || User.IsInRole("SuperAdmin"))
+        {
+            var acc = await _context.AccesosFicha.AsNoTracking().Where(x => x.EstudianteId == id).OrderByDescending(x => x.FechaUtc).Take(30).ToListAsync();
+            var quienes = acc.Select(x => x.UsuarioId).Distinct().ToList();
+            var nombres = await _context.Usuarios.AsNoTracking().Where(x => quienes.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Nombre + " " + x.Apellido + " (" + x.Rol + ")");
+            ViewBag.AccesosFicha = acc.Select(x => (x.FechaUtc, nombres.GetValueOrDefault(x.UsuarioId, "—"))).ToList();
+        }
+        // Registro de quién abrió la ficha
+        try
+        {
+            _ = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var yoFicha);
+            var hace10 = DateTime.UtcNow.AddMinutes(-10);
+            // Una vez cada 10 minutos por persona (recargar la página no llena el registro)
+            if (!await _context.AccesosFicha.AnyAsync(x => x.EstudianteId == id && x.UsuarioId == yoFicha && x.FechaUtc >= hace10))
+            {
+                _context.AccesosFicha.Add(new AccesoFicha { ColegioId = colegioId, EstudianteId = id, UsuarioId = yoFicha, FechaUtc = DateTime.UtcNow });
+                await _context.SaveChangesAsync();
+            }
+        }
+        catch { /* el registro nunca impide ver la ficha */ }
         return View(e);
+    }
+
+    // Ficha del apoderado/a: sus datos y los alumnos/as a su cargo, con su rol (titular o suplente) en cada uno
+    [Authorize(Roles = "SuperAdmin,Director,UTP,Docente,Inspector,Orientadora")]
+    [HttpGet]
+    public async Task<IActionResult> Apoderado(int id)
+    {
+        var a = await _context.Apoderados.AsNoTracking().Include(x => x.Usuario)
+            .Include(x => x.Estudiantes).ThenInclude(v => v.Estudiante).ThenInclude(s => s!.Usuario)
+            .Include(x => x.Estudiantes).ThenInclude(v => v.Estudiante).ThenInclude(s => s!.Curso)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (a?.Usuario == null || a.Usuario.ColegioId != ColegioActual()) return NotFound();
+        return View(a);
     }
 
     // Clave provisoria: cuando el alumno/a o su apoderado/a pierde la contraseña y lo pide en el colegio.
@@ -660,7 +713,8 @@ public class CursosController : Controller
         return View(curso);
     }
 
-    // 3. Ver Lista de Alumnos de un Curso Específico
+    // 3. Ver Lista de Alumnos de un Curso Específico (solo personal del colegio: nunca alumnos/as ni apoderados/as)
+    [Authorize(Roles = "SuperAdmin,Director,UTP,Docente,Inspector,Orientadora,Psicologo,Psicopedagogo,TrabajadorSocial")]
     [HttpGet]
     public async Task<IActionResult> Alumnos(int id)
     {
@@ -697,7 +751,7 @@ public class CursosController : Controller
         ViewBag.Asistencia = (await _context.Asistencias.AsNoTracking()
                 .Where(a => idsAl.Contains(a.EstudianteId) && a.Fecha >= ini && a.Fecha < fin)
                 .GroupBy(a => a.EstudianteId)
-                .Select(g => new { g.Key, P = g.Count(x => x.Presente), T = g.Count() }).ToListAsync())
+                .Select(g => new { g.Key, P = g.Count(x => x.Estado == EstadoAsistencia.Presente || x.Estado == EstadoAsistencia.Atrasado), T = g.Count() }).ToListAsync())
             .ToDictionary(x => x.Key, x => (x.P, x.T));
         ViewBag.Clubes = (await _context.InscripcionesTaller.AsNoTracking()
                 .Where(i => idsAl.Contains(i.EstudianteId) && i.Taller != null && i.Taller.Activo)

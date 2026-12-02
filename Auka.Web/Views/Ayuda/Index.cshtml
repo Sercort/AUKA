@@ -1,0 +1,151 @@
+@* Auka.Web/Views/Ayuda/Index.cshtml — bandeja de convivencia del personal: pedidos de ayuda recibidos,
+   señal de preocupación y (psicosocial / coordinador) señales recibidas *@
+@model List<Auka.Application.Entities.SolicitudAyuda>
+@using Auka.Web.Controllers
+@using Auka.Application.Entities
+@{
+    ViewData["Title"] = "Convivencia";
+    // El equipo psicosocial trabaja con su propio panel
+    if (User.IsInRole("Psicologo") || User.IsInRole("TrabajadorSocial") || User.IsInRole("Psicopedagogo")) { Layout = "_LayoutPsicosocial"; }
+    var nombresAl = ViewBag.NombresAl as Dictionary<int, string> ?? new();
+    var cursos = ViewBag.Cursos as Dictionary<int, string> ?? new();
+    var derivadores = ViewBag.Derivadores as Dictionary<int, string> ?? new();
+    var destinos = ViewBag.Destinos as List<AyudaController.Opcion> ?? new();
+    var alumnos = ViewBag.Alumnos as List<OpcionVm> ?? new();
+    bool veSenales = ViewBag.VeSenales == true;
+    var senales = ViewBag.Senales as List<SenalPreocupacion> ?? new();
+    var nombresUs = ViewBag.NombresUs as Dictionary<int, string> ?? new();
+    var nombresSen = ViewBag.NombresSen as Dictionary<int, string> ?? new();
+    var abiertos = Model.Count(p => p.Estado != EstadoAyuda.Cerrada);
+    var hoy = DateTime.Now.ToString("yyyy-MM-dd");
+    // El equipo psicosocial abre el expediente; el resto del personal, la ficha del alumno/a
+    var psico = User.IsInRole("Psicologo") || User.IsInRole("TrabajadorSocial") || User.IsInRole("Psicopedagogo");
+    string Ficha(int id) => psico ? $"/Psychosocial/Expediente/{id}" : $"/Cursos/Ficha/{id}";
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#2459b0,#6c5ce7 60%,#a29bfe)">
+    <div class="ico">🫶</div>
+    <div class="txt"><h2>Convivencia y ayuda</h2><p>Pedidos de ayuda que te llegaron de alumnos/as, y la señal de preocupación para avisar al equipo cuando algo no está bien.</p></div>
+</div>
+
+@if (ViewBag.SinCoordinador == true)
+{
+    <div class="alert alert-warning">⚠️ El colegio aún no tiene <b>Coordinador/a de Convivencia</b> (Ley 21.809). Dirección lo designa en <a href="/Personal">👥 Personal</a>.</div>
+}
+
+<div class="row g-3">
+    <div class="col-xl-7">
+        <h5 class="fw-bold">🆘 Pedidos de ayuda que me llegaron <span class="au-chip ms-1">@abiertos abiertos</span></h5>
+        @if (Model.Count == 0) { <div class="au-card p-4 text-muted">No tienes pedidos de ayuda.</div> }
+        @foreach (var p in Model)
+        {
+            var quien = p.EstudianteId is int e ? nombresAl.GetValueOrDefault(e, "Alumno/a") : "Sin nombre";
+            var curso = p.CursoId is int c ? cursos.GetValueOrDefault(c, "") : "";
+            <div class="au-card p-3 mb-2" style="@(p.Urgente && p.Estado != EstadoAyuda.Cerrada ? "border-left:5px solid #e0565b" : p.Estado == EstadoAyuda.Cerrada ? "opacity:.65" : "")">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <b>@(p.EstudianteId is int eid ? Html.Raw($"<a href=\"{Ficha(eid)}\">{System.Net.WebUtility.HtmlEncode(quien)}</a>") : Html.Raw("🙈 " + quien))</b>
+                    <span class="text-muted small">@curso · @p.CreadaUtc.ToLocalTime().ToString("dd-MM HH:mm")</span>
+                    @if (p.Urgente) { <span class="au-chip" style="background:#fde5e4;color:#a12d2a">🔴 Urgente</span> }
+                    <span class="au-chip teal ms-auto">@(p.Estado switch { EstadoAyuda.Citada => "📅 Citado/a", EstadoAyuda.Derivada => "➡️ Derivado a ti", EstadoAyuda.Cerrada => "✔️ Cerrado", _ => "🆕 Nuevo" })</span>
+                </div>
+                <div class="mt-1"><b>@p.Motivo</b>@(string.IsNullOrEmpty(p.Mensaje) ? "" : ": " + p.Mensaje)</div>
+                @if (p.DerivadoPorId is int d)
+                {
+                    <div class="small text-muted mt-1">Derivado por @derivadores.GetValueOrDefault(d, "—") · @p.MotivoDerivacion</div>
+                }
+                @if (p.CitaUtc is DateTime ct)
+                {
+                    <div class="small mt-1">📅 Cita: @ct.ToLocalTime().ToString("dd-MM-yyyy HH:mm")@(p.LugarCita != null ? " · " + p.LugarCita : "")</div>
+                }
+                @if (p.Estado != EstadoAyuda.Cerrada)
+                {
+                    <details class="mt-2">
+                        <summary class="small fw-bold">Responder: citar, derivar o cerrar</summary>
+                        @if (p.EstudianteId != null)
+                        {
+                            <form method="post" action="/Ayuda/Citar" class="row g-2 mt-1 align-items-end">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@p.Id" />
+                                <div class="col-6 col-md-3"><label class="small">Fecha</label><input type="date" name="fecha" class="form-control form-control-sm" value="@hoy" min="@hoy" required /></div>
+                                <div class="col-6 col-md-2"><label class="small">Hora</label><input type="time" name="hora" class="form-control form-control-sm" required /></div>
+                                <div class="col-md-3"><label class="small">Lugar</label><input name="lugar" class="form-control form-control-sm" maxlength="120" placeholder="Ej.: oficina de orientación" /></div>
+                                <div class="col-md-2"><label class="small"><input type="checkbox" name="urgente" value="true" class="form-check-input" checked="@p.Urgente" /> Urgente</label></div>
+                                <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">📅 Citar</button></div>
+                            </form>
+                        }
+                        <form method="post" action="/Ayuda/Derivar" class="row g-2 mt-2 align-items-end">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@p.Id" />
+                            <div class="col-md-4"><label class="small">Derivar a</label>
+                                <select name="destinoId" class="form-select form-select-sm" required>
+                                    <option value="">Elige…</option>
+                                    @foreach (var o in destinos) { <option value="@o.Id">@o.Nombre</option> }
+                                </select></div>
+                            <div class="col-md-4"><label class="small">Motivo</label>
+                                <select name="motivo" class="form-select form-select-sm">@foreach (var m in AyudaController.MotivosDerivacion) { <option>@m</option> }</select></div>
+                            <div class="col-md-2"><label class="small">Nota (opcional)</label><input name="detalle" class="form-control form-control-sm" maxlength="300" /></div>
+                            <div class="col-md-2"><button class="btn btn-outline-primary btn-sm w-100" onclick="return confirm('Al derivar, el caso pasa al otro profesional y dejas de verlo aquí. ¿Derivar?');">➡️ Derivar</button></div>
+                        </form>
+                        <form method="post" action="/Ayuda/Cerrar" class="mt-2">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@p.Id" />
+                            <button class="btn btn-outline-secondary btn-sm">✔️ Ya conversamos, cerrar</button>
+                        </form>
+                        <div class="small text-muted mt-2">Si hay riesgo para su vida, no esperes: avisa de inmediato a dirección y al equipo psicosocial. Teléfonos: *4141 · 1515 · 800 200 818 · 133.</div>
+                    </details>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="col-xl-5">
+        <form method="post" action="/Ayuda/Senal" class="au-card p-3 mb-3" style="border-left:5px solid #ffb703">
+            @Html.AntiForgeryToken()
+            <h5 class="fw-bold">🚩 Señal de preocupación</h5>
+            <p class="small text-muted">¿Viste o escuchaste algo que te preocupa? Llega a psicología, trabajo social, orientación y convivencia. No necesitas estar seguro/a.</p>
+            <div class="d-flex gap-3 flex-wrap mb-2 small">
+                <label><input type="radio" name="tipo" value="alumno" class="form-check-input me-1" checked onchange="snTipo(this.value)" />Un alumno/a</label>
+                <label><input type="radio" name="tipo" value="nombre" class="form-check-input me-1" onchange="snTipo(this.value)" />Un nombre que escuché</label>
+                <label><input type="radio" name="tipo" value="general" class="form-check-input me-1" onchange="snTipo(this.value)" />Algo general</label>
+            </div>
+            <div data-sn="alumno"><input name="alumno" list="snAl" class="form-control form-control-sm mb-2" placeholder="Escribe apellido, curso o RUT" autocomplete="off" /></div>
+            <div data-sn="nombre" style="display:none"><input name="nombre" class="form-control form-control-sm mb-2" maxlength="160" placeholder="Ej.: me dijeron que se llama Gustavo, de 3° medio" /></div>
+            <div data-sn="general" style="display:none"><input name="lugar" class="form-control form-control-sm mb-2" maxlength="160" placeholder="¿Dónde? Ej.: baños del segundo piso" /></div>
+            <textarea name="detalle" class="form-control form-control-sm mb-2" rows="3" maxlength="2000" required placeholder="¿Qué viste o escuchaste?"></textarea>
+            <button class="btn btn-warning btn-sm fw-bold">🚩 Enviar señal</button>
+            <datalist id="snAl">@foreach (var a in alumnos) { <option value="@a.Nombre"></option> }</datalist>
+        </form>
+
+        @if (veSenales)
+        {
+            <h5 class="fw-bold">📥 Señales recibidas</h5>
+            @if (senales.Count == 0) { <div class="au-card p-3 text-muted">Sin señales.</div> }
+            @foreach (var s in senales)
+            {
+                <div class="au-card p-3 mb-2" style="@(s.Atendida ? "opacity:.65" : "")">
+                    <div class="small text-muted">@s.CreadaUtc.ToLocalTime().ToString("dd-MM HH:mm") · de @nombresUs.GetValueOrDefault(s.PorUsuarioId, "—")</div>
+                    <b>@(s.EstudianteId is int se ? nombresSen.GetValueOrDefault(se, "Alumno/a") : s.NombreMencionado != null ? "Nombre mencionado: " + s.NombreMencionado : "General" + (s.Lugar != null ? " · " + s.Lugar : ""))</b>
+                    <div>@s.Detalle</div>
+                    @if (s.Atendida)
+                    {
+                        <div class="small text-success mt-1">✔️ Atendida por @nombresUs.GetValueOrDefault(s.AtendidaPorId ?? 0, "—")</div>
+                    }
+                    else
+                    {
+                        <form method="post" action="/Ayuda/AtenderSenal" class="mt-2">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@s.Id" />
+                            <button class="btn btn-outline-success btn-sm">✔️ Marcar atendida</button>
+                            @if (s.EstudianteId is int fe) { <a class="btn btn-outline-primary btn-sm" href="@Ficha(fe)">Ver ficha</a> }
+                        </form>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+<script>
+    function snTipo(v) { document.querySelectorAll('[data-sn]').forEach(function (d) { d.style.display = d.dataset.sn === v ? '' : 'none'; }); }
+</script>

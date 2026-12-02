@@ -128,7 +128,7 @@ public class AlumnoController : Controller
 
         // ---- Asistencia: año, por mes y años anteriores en el colegio
         var asis = await _context.Asistencias.AsNoTracking().Where(a => a.EstudianteId == est.Id)
-            .Select(a => new { a.Fecha, Ok = a.Estado != EstadoAsistencia.Ausente }).ToListAsync();
+            .Select(a => new { a.Fecha, Ok = a.Estado == EstadoAsistencia.Presente || a.Estado == EstadoAsistencia.Atrasado }).ToListAsync();
         var delAnio = asis.Where(a => a.Fecha >= iniAnio).ToList();
         vm.Asistencia = AsistenciaController.Porcentaje(delAnio.Count(a => a.Ok), delAnio.Count);
         vm.Meses = delAnio.GroupBy(a => a.Fecha.Month).OrderBy(g => g.Key)

@@ -1,0 +1,144 @@
+@* Auka.Web/Views/Libro/Nomina.cshtml — nómina del curso con semáforo (asistencia · notas · conducta).
+   Cada punto se toca: muestra por qué está de ese color y permite "Registrar apoyo". *@
+@model List<Auka.Web.Controllers.LibroController.FilaNomina>
+@using Auka.Web.Controllers
+@{
+    var c = (Auka.Application.Entities.Curso)ViewBag.Curso;
+    var nombreCurso = (c.Nombre + " " + c.Letra).Trim();
+    ViewData["Title"] = "Libro " + nombreCurso;
+    int Cuenta(Func<LibroController.FilaNomina, LibroController.Luz> f, string col) => Model.Count(x => f(x).Color == col);
+    string Emoji(string col) => col switch { "verde" => "🟢", "amarillo" => "🟡", "rojo" => "🔴", _ => "⚪" };
+}
+<style>
+    .nm-t { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; }
+    .nm-t th { background: #f4f7fc; color: var(--a-mut); font-size: .72rem; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; padding: .55rem .6rem; text-align: left; }
+    .nm-t td { padding: .55rem .6rem; border-bottom: 1px solid #eef2f8; vertical-align: middle; }
+    .nm-t tr.fila:hover td { background: #f8fbff; }
+    .nm-t .n { color: var(--a-mut); font-weight: 800; width: 36px; }
+    .nm-t .al a { font-weight: 800; color: var(--a-ink); text-decoration: none; }
+    .nm-t .al small { display: block; color: var(--a-mut); font-weight: 600; }
+    .sem { display: inline-flex; gap: .35rem; }
+    .sem button { width: 30px; height: 30px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 -2px 0 rgba(0,0,0,.12); transition: transform .12s; font-size: .62rem; font-weight: 900; color: rgba(0,0,0,.55); }
+    .sem button:hover, .sem button.on { transform: scale(1.15); outline: 3px solid rgba(22,50,92,.18); }
+    .sem .verde { background: #2bb673; } .sem .amarillo { background: #ffc94a; } .sem .rojo { background: #e0565b; color: #fff; } .sem .gris { background: #d6dde8; }
+    .nm-det td { background: #fbfcff; padding: 14px 18px; }
+    .nm-det { display: none; }
+    .nm-det.on { display: table-row; }
+    .nm-luz { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem; border-radius: 12px; margin-bottom: 6px; }
+    .nm-luz.sel { background: #eef4ff; }
+    .nm-ley { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: .8rem; color: var(--a-mut); font-weight: 700; }
+    .nm-kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+    .nm-kpi .au-card { padding: 12px 16px; }
+    .nm-kpi b { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--a-mut); display: block; margin-bottom: 4px; }
+    @@media (max-width: 720px) { .nm-kpi { grid-template-columns: 1fr; } .nm-t .ap { display: none; } }
+</style>
+
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#16325c,#2459b0 60%,#4a7fd6)">
+    <div class="ico">📘</div>
+    <div class="txt">
+        <h2>Libro de clases · @nombreCurso</h2>
+        <p>@Model.Count alumnos/as · Profesor/a jefe: @(c.ProfesorJefe != null ? c.ProfesorJefe.Nombre + " " + c.ProfesorJefe.Apellido : "sin asignar")</p>
+    </div>
+    <div class="acc"><a href="/Notas">📂 Todos los cursos</a></div>
+</div>
+
+@await Html.PartialAsync("_LibroTabs", (c.Id, "nomina"))
+
+<div class="nm-kpi">
+    @foreach (var (tit, f) in new (string, Func<LibroController.FilaNomina, LibroController.Luz>)[] { ("✅ Asistencia", x => x.Asistencia), ("📊 Notas", x => x.Notas), ("📒 Conducta (último mes)", x => x.Conducta) })
+    {
+        <div class="au-card">
+            <b>@tit</b>
+            🟢 @Cuenta(f, "verde") &nbsp; 🟡 @Cuenta(f, "amarillo") &nbsp; 🔴 @Cuenta(f, "rojo")
+        </div>
+    }
+</div>
+
+<div class="au-card mb-3" style="overflow:hidden">
+    <div class="p-3 border-bottom nm-ley">
+        <span>Toca un punto para ver el detalle y registrar un apoyo.</span>
+        <span>Puntos: <b>A</b> asistencia · <b>N</b> notas · <b>C</b> conducta</span>
+        <span>🟢 bien · 🟡 atención · 🔴 necesita apoyo · ⚪ sin datos</span>
+    </div>
+    <div style="overflow-x:auto">
+        <table class="nm-t">
+            <thead><tr><th>N°</th><th>Alumno/a</th><th class="ap">Apoderado/a titular</th><th>Semáforo</th><th>Apoyos</th></tr></thead>
+            <tbody>
+                @foreach (var f in Model)
+                {
+                    <tr class="fila" id="a@(f.Id)">
+                        <td class="n">@f.Numero</td>
+                        <td class="al"><a href="/Cursos/Ficha/@f.Id">@f.Nombre</a><small>@f.Rut</small></td>
+                        <td class="ap">@(f.Titular ?? "—")@if (!string.IsNullOrEmpty(f.Telefono)) { <small><a href="tel:@f.Telefono">📞 @f.Telefono</a></small> }</td>
+                        <td>
+                            <span class="sem">
+                                <button type="button" class="@f.Asistencia.Color" data-id="@f.Id" data-s="Asistencia" title="Asistencia: @f.Asistencia.Texto" aria-label="Asistencia: @f.Asistencia.Texto">A</button>
+                                <button type="button" class="@f.Notas.Color" data-id="@f.Id" data-s="Notas" title="Notas: @f.Notas.Texto" aria-label="Notas: @f.Notas.Texto">N</button>
+                                <button type="button" class="@f.Conducta.Color" data-id="@f.Id" data-s="Conducta" title="Conducta: @f.Conducta.Texto" aria-label="Conducta: @f.Conducta.Texto">C</button>
+                            </span>
+                        </td>
+                        <td>@(f.Apoyos.Count == 0 ? "—" : "🤝 " + f.Apoyos.Count)</td>
+                    </tr>
+                    <tr class="nm-det" id="d@(f.Id)">
+                        <td colspan="5">
+                            <div class="row g-3">
+                                <div class="col-lg-6">
+                                    <div class="nm-luz" data-s="Asistencia"><span>@Emoji(f.Asistencia.Color)</span><span><b>Asistencia.</b> @f.Asistencia.Texto</span></div>
+                                    <div class="nm-luz" data-s="Notas"><span>@Emoji(f.Notas.Color)</span><span><b>Notas.</b> @f.Notas.Texto</span></div>
+                                    <div class="nm-luz" data-s="Conducta"><span>@Emoji(f.Conducta.Color)</span><span><b>Conducta.</b> @f.Conducta.Texto <a href="/Anotaciones?estudianteId=@f.Id">Ver hoja de vida</a></span></div>
+                                    @if (f.Apoyos.Count > 0)
+                                    {
+                                        <div class="small mt-2"><b>Apoyos registrados</b></div>
+                                        @foreach (var a in f.Apoyos.Take(5))
+                                        {
+                                            <div class="small text-muted">🤝 @a.FechaUtc.ToLocalTime().ToString("dd-MM") · @a.Senal · @a.Detalle</div>
+                                        }
+                                    }
+                                </div>
+                                <div class="col-lg-6">
+                                    <form method="post" action="/Libro/RegistrarApoyo" class="au-card p-3">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="cursoId" value="@c.Id" />
+                                        <input type="hidden" name="estudianteId" value="@f.Id" />
+                                        <b class="d-block mb-2">🤝 Registrar apoyo</b>
+                                        <select name="senal" class="form-select form-select-sm mb-2" aria-label="Señal">
+                                            @foreach (var s in LibroController.Senales) { <option value="@s">@s</option> }
+                                        </select>
+                                        <input name="detalle" class="form-control form-control-sm mb-2" list="nmAcc" maxlength="500" required placeholder="¿Qué se hizo? Ej.: Llamé al apoderado/a" />
+                                        <button class="btn btn-primary btn-sm">Guardar</button>
+                                        @if (!string.IsNullOrEmpty(f.Telefono)) { <a class="btn btn-outline-secondary btn-sm" href="tel:@f.Telefono">📞 Llamar al titular</a> }
+                                    </form>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Count == 0) { <tr><td colspan="5" class="text-muted p-4">Este curso aún no tiene alumnos/as.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+<datalist id="nmAcc">@foreach (var a in LibroController.AccionesSugeridas) { <option value="@a"></option> }</datalist>
+
+<script>
+    (function () {
+        document.querySelectorAll('.sem button').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var det = document.getElementById('d' + b.dataset.id);
+                var abierta = det.classList.contains('on') && det.dataset.s === b.dataset.s;
+                document.querySelectorAll('.nm-det.on').forEach(function (x) { x.classList.remove('on'); });
+                document.querySelectorAll('.sem button.on').forEach(function (x) { x.classList.remove('on'); });
+                if (abierta) return;
+                det.classList.add('on'); det.dataset.s = b.dataset.s; b.classList.add('on');
+                det.querySelectorAll('.nm-luz').forEach(function (l) { l.classList.toggle('sel', l.dataset.s === b.dataset.s); });
+                var sel = det.querySelector('select[name=senal]'); if (sel) sel.value = b.dataset.s;
+            });
+        });
+        // Al volver de "Registrar apoyo", se abre la fila del alumno/a
+        var h = location.hash.replace('#a', '');
+        if (h) { var d = document.getElementById('d' + h); if (d) d.classList.add('on'); }
+    })();
+</script>

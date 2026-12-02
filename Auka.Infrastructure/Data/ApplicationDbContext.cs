@@ -70,6 +70,16 @@ public class ApplicationDbContext : DbContext
     public DbSet<FechaColegio> FechasColegio { get; set; } = null!;
     public DbSet<RegistroHorario> RegistrosHorario { get; set; } = null!;
     public DbSet<ConfigPlataforma> ConfigPlataforma { get; set; } = null!;
+    public DbSet<ReglasPromocion> ReglasPromocion { get; set; } = null!;
+    public DbSet<SituacionFinal> SituacionesFinales { get; set; } = null!;
+    public DbSet<CierrePeriodo> CierresPeriodo { get; set; } = null!;
+    public DbSet<CambioNota> CambiosNota { get; set; } = null!;
+    public DbSet<AccesoFicha> AccesosFicha { get; set; } = null!;
+    public DbSet<ApoyoRegistrado> ApoyosRegistrados { get; set; } = null!;
+    public DbSet<SolicitudAyuda> SolicitudesAyuda { get; set; } = null!;
+    public DbSet<SenalPreocupacion> SenalesPreocupacion { get; set; } = null!;
+    public DbSet<AvisoRetiro> AvisosRetiro { get; set; } = null!;
+    public DbSet<RetiroEstudiante> RetirosEstudiante { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -161,6 +171,42 @@ public class ApplicationDbContext : DbContext
             e.Property(x => x.PdfArchivo).HasMaxLength(200);
         });
         modelBuilder.Entity<ConfigPlataforma>().ToTable("ConfigPlataforma");
+        modelBuilder.Entity<ReglasPromocion>(e =>
+        {
+            e.ToTable("ReglasPromocion");
+            e.HasIndex(x => x.ColegioId).IsUnique();
+            e.Property(x => x.NotaMinima).HasPrecision(3, 1);
+            e.Property(x => x.PromedioUnaReprobada).HasPrecision(3, 1);
+            e.Property(x => x.PromedioDosReprobadas).HasPrecision(3, 1);
+            e.Property(x => x.AsistenciaMinima).HasPrecision(5, 1);
+            e.Property(x => x.NoInciden).HasMaxLength(300);
+            e.Property(x => x.Regimen).HasMaxLength(20).HasDefaultValue("Semestral");
+            e.Property(x => x.AvisoFamilia).HasMaxLength(20).HasDefaultValue("Cierre");
+        });
+        modelBuilder.Entity<AccesoFicha>(e => { e.ToTable("AccesosFicha"); e.HasIndex(x => new { x.EstudianteId, x.FechaUtc }); });
+        modelBuilder.Entity<CambioNota>(e => { e.ToTable("CambiosNota"); e.HasIndex(x => new { x.CursoId, x.FechaUtc }); e.Property(x => x.Asignatura).HasMaxLength(120); e.Property(x => x.Motivo).HasMaxLength(500); });
+        modelBuilder.Entity<ApoyoRegistrado>(e => { e.ToTable("ApoyosRegistrados"); e.HasIndex(x => x.EstudianteId); e.Property(x => x.Senal).HasMaxLength(20); e.Property(x => x.Detalle).HasMaxLength(500); });
+        modelBuilder.Entity<SolicitudAyuda>(e => { e.ToTable("SolicitudesAyuda"); e.HasIndex(x => new { x.DestinatarioId, x.Estado }); e.Property(x => x.Motivo).HasMaxLength(40); e.Property(x => x.Mensaje).HasMaxLength(2000); e.Property(x => x.LugarCita).HasMaxLength(120); e.Property(x => x.MotivoDerivacion).HasMaxLength(500); });
+        modelBuilder.Entity<SenalPreocupacion>(e => { e.ToTable("SenalesPreocupacion"); e.HasIndex(x => new { x.ColegioId, x.Atendida }); e.Property(x => x.NombreMencionado).HasMaxLength(160); e.Property(x => x.Lugar).HasMaxLength(160); e.Property(x => x.Detalle).HasMaxLength(2000); });
+        modelBuilder.Entity<AvisoRetiro>(e => { e.ToTable("AvisosRetiro"); e.HasIndex(x => new { x.EstudianteId, x.Fecha }); e.Property(x => x.Nombre).HasMaxLength(120); e.Property(x => x.Rut).HasMaxLength(15); e.Property(x => x.Parentesco).HasMaxLength(60); e.Property(x => x.Motivo).HasMaxLength(300); });
+        modelBuilder.Entity<RetiroEstudiante>(e => { e.ToTable("RetirosEstudiante"); e.HasIndex(x => new { x.ColegioId, x.FechaUtc }); e.HasIndex(x => x.EstudianteId); e.Property(x => x.RetiradoPor).HasMaxLength(120); e.Property(x => x.Rut).HasMaxLength(15); e.Property(x => x.Calidad).HasMaxLength(30); e.Property(x => x.Motivo).HasMaxLength(30); e.Property(x => x.Detalle).HasMaxLength(300); });
+        modelBuilder.Entity<Colegio>().Property(c => c.PermiteAvisoRetiroTercero).HasDefaultValue(true);
+        modelBuilder.Entity<CierrePeriodo>(e =>
+        {
+            e.ToTable("CierresPeriodo");
+            e.HasIndex(x => new { x.CursoId, x.Anio, x.Periodo }).IsUnique();
+        });
+        modelBuilder.Entity<SituacionFinal>(e =>
+        {
+            e.ToTable("SituacionesFinales");
+            e.HasIndex(x => new { x.EstudianteId, x.Anio }).IsUnique();
+            e.HasIndex(x => new { x.CursoId, x.Anio });
+            e.HasOne(x => x.Estudiante).WithMany().HasForeignKey(x => x.EstudianteId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Asistencia).HasPrecision(5, 1);
+            e.Property(x => x.PromedioGeneral).HasPrecision(3, 1);
+            e.Property(x => x.Reprobadas).HasMaxLength(300);
+            e.Property(x => x.OficioProvincial).HasMaxLength(80);
+        });
         modelBuilder.Entity<Colegio>().Property(c => c.DiasAniversario).HasDefaultValue(7);
         modelBuilder.Entity<FechaColegio>(e =>
         {

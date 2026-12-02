@@ -13,7 +13,7 @@ namespace Auka.Web.Controllers;
 /// solo para mirar. Lo registrado llega solo a la lista de cada clase (atrasado si llegó durante la clase,
 /// ausente por atraso si llegó después) y a la ficha del alumno/a. Inspectoría no ve ni corrige la asistencia de las clases.
 /// </summary>
-[Authorize(Roles = "Inspector,UTP")]
+[Authorize(Roles = "Inspector,UTP,SuperAdmin,Director")]
 public class InspectoriaController : Controller
 {
     private readonly ApplicationDbContext _context;
@@ -78,6 +78,130 @@ public class InspectoriaController : Controller
         await _context.SaveChangesAsync();
         TempData["SuccessMessage"] = $"🚪 Atraso de {est.Usuario!.Nombre} {est.Usuario.Apellido} ({est.Curso!.Nombre} {est.Curso.Letra}) registrado a las {h:hh\\:mm}. Ya aparece en la lista de su clase.";
         return RedirectToAction(nameof(Atrasos));
+    }
+
+    // ================================================================ Retiros durante la jornada
+    // Retiran sin aviso: titular, suplente y personas autorizadas (máx. 3). Otra persona solo con aviso del titular en AUKA
+    // (con RUT), si el colegio lo permite. Sin aviso, el alumno/a no se entrega. Inspectoría verifica el carnet y registra.
+    public static readonly string[] MotivosRetiro = { "Hora médica o dental", "Se sintió mal", "Trámite o asunto familiar", "Otro" };
+
+    public sealed record Persona(string Clave, string Nombre, string Rut, string Calidad, string? Detalle);
+    public sealed record FilaRetiro(int Id, int EstudianteId, string Alumno, string Curso, DateTime Hora, string RetiradoPor, string Calidad, string Motivo, string? Detalle);
+
+    [HttpGet]
+    public async Task<IActionResult> Retiros(string? alumno)
+    {
+        var hoy = AsistenciaController.Hoy;
+        var desde = AsistenciaController.DiaUtc(hoy).AddHours(-16);   // 00:00 hora de Chile, aprox. (se filtra abajo por día local)
+        var deHoy = (await _context.RetirosEstudiante.AsNoTracking().Where(r => r.FechaUtc >= desde).OrderByDescending(r => r.FechaUtc).ToListAsync())
+            .Where(r => DateOnly.FromDateTime(r.FechaUtc.ToLocalTime()) == hoy).ToList();
+        var hace30 = DateTime.UtcNow.AddDays(-30);
+        var frecuentes = (await _context.RetirosEstudiante.AsNoTracking().Where(r => r.FechaUtc >= hace30).Select(r => r.EstudianteId).ToListAsync())
+            .GroupBy(x => x).Where(g => g.Count() >= 3).ToDictionary(g => g.Key, g => g.Count());
+        var avisos = await _context.AvisosRetiro.AsNoTracking().Where(a => a.Fecha == hoy && !a.Anulado).ToListAsync();
+        var ids = deHoy.Select(r => r.EstudianteId).Concat(frecuentes.Keys).Concat(avisos.Select(a => a.EstudianteId)).Distinct().ToList();
+        var info = await _context.Estudiantes.AsNoTracking().Where(e => ids.Contains(e.Id) && e.Usuario != null)
+            .Select(e => new { e.Id, N = e.Usuario!.Apellido + ", " + e.Usuario.Nombre, C = e.Curso != null ? e.Curso.Nombre + " " + e.Curso.Letra : "" })
+            .ToDictionaryAsync(e => e.Id, e => (e.N, e.C));
+        ViewBag.Frecuentes = frecuentes.OrderByDescending(f => f.Value).Select(f => (Id: f.Key, Nombre: info.GetValueOrDefault(f.Key).N ?? "—", Curso: info.GetValueOrDefault(f.Key).C ?? "", Veces: f.Value)).ToList();
+        ViewBag.Avisos = avisos.Select(a => (Aviso: a, Alumno: info.GetValueOrDefault(a.EstudianteId).N ?? "—", Curso: info.GetValueOrDefault(a.EstudianteId).C ?? "")).ToList();
+        ViewBag.Alumnos = await _context.Estudiantes.AsNoTracking()
+            .Where(e => e.Usuario != null && e.Usuario.Activo && e.Curso != null && e.Curso.AnioAcademico == hoy.Year)
+            .OrderBy(e => e.Usuario!.Apellido).Select(e => new OpcionVm(e.Id, e.Usuario!.Apellido + ", " + e.Usuario.Nombre + " · " + e.Curso!.Nombre + " " + e.Curso.Letra + " · " + e.Usuario.Rut))
+            .ToListAsync();
+        ViewBag.Permite = await _context.Colegios.AsNoTracking().Where(c => c.Id == ColegioId()).Select(c => c.PermiteAvisoRetiroTercero).FirstOrDefaultAsync();
+        ViewBag.PuedeConfigurar = User.IsInRole("SuperAdmin") || User.IsInRole("Director");
+
+        // Alumno/a elegido: quién puede retirarlo hoy
+        if (!string.IsNullOrWhiteSpace(alumno))
+        {
+            var est = await BuscarAlumnoAsync(alumno);
+            if (est == null) TempData["Error"] = "Elige al alumno/a de la lista (o escribe su RUT).";
+            else
+            {
+                ViewBag.Elegido = est;
+                ViewBag.Personas = await PersonasAsync(est.Id, hoy);
+            }
+        }
+        return View(deHoy.Select(r => new FilaRetiro(r.Id, r.EstudianteId, info.GetValueOrDefault(r.EstudianteId).N ?? "—", info.GetValueOrDefault(r.EstudianteId).C ?? "",
+            r.FechaUtc.ToLocalTime(), r.RetiradoPor, r.Calidad, r.Motivo, r.Detalle)).ToList());
+    }
+
+    private async Task<Estudiante?> BuscarAlumnoAsync(string alumno)
+    {
+        var rutTxt = alumno.Split('·').Last().Trim();
+        if (!Rut.TryValidar(rutTxt, out var rut, out _)) return null;
+        return (await _context.Estudiantes.AsNoTracking().Include(e => e.Usuario).Include(e => e.Curso)
+                .Where(e => e.Usuario != null && e.Usuario.Activo && e.Curso != null && e.Curso.AnioAcademico == DateTime.Now.Year).ToListAsync())
+            .FirstOrDefault(e => Rut.Normalizar(e.Usuario!.Rut) == rut);
+    }
+
+    /// <summary>Personas que pueden retirar hoy: titular, suplente, autorizados y quien tenga aviso del titular para hoy.</summary>
+    private async Task<List<Persona>> PersonasAsync(int estudianteId, DateOnly dia)
+    {
+        var lista = new List<Persona>();
+        var vinculos = await _context.EstudiantesApoderados.AsNoTracking().Include(v => v.Apoderado).ThenInclude(a => a!.Usuario)
+            .Where(v => v.EstudianteId == estudianteId && (v.EsSostenedorPrincipal || v.EsSuplente)).ToListAsync();
+        foreach (var v in vinculos.Where(v => v.Apoderado?.Usuario != null).OrderByDescending(v => v.EsSostenedorPrincipal))
+            lista.Add(new($"V:{v.Id}", $"{v.Apoderado!.Usuario!.Nombre} {v.Apoderado.Usuario.Apellido}", v.Apoderado.Usuario.Rut, v.EsSostenedorPrincipal ? "Titular" : "Suplente", v.Parentesco));
+        foreach (var a in await _context.AutorizadosRetiro.AsNoTracking().Where(a => a.EstudianteId == estudianteId && a.Activo).OrderBy(a => a.CreadoUtc).ToListAsync())
+            lista.Add(new($"A:{a.Id}", a.Nombre, a.Rut, "Autorizado/a", a.Parentesco));
+        foreach (var a in await _context.AvisosRetiro.AsNoTracking().Where(a => a.EstudianteId == estudianteId && a.Fecha == dia && !a.Anulado).ToListAsync())
+            lista.Add(new($"R:{a.Id}", a.Nombre, a.Rut, "Aviso del titular", a.Parentesco + (a.Motivo != null ? " · " + a.Motivo : "")));
+        return lista;
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegistrarRetiro(int estudianteId, string? persona, TimeSpan? hora, string? motivo, string? detalle)
+    {
+        var hoy = AsistenciaController.Hoy;
+        var est = await _context.Estudiantes.AsNoTracking().Include(e => e.Usuario).Include(e => e.Curso).FirstOrDefaultAsync(e => e.Id == estudianteId);
+        if (est?.Usuario == null) return NotFound();
+        var volver = $"{est.Usuario.Apellido}, {est.Usuario.Nombre} · {est.Curso?.Nombre} {est.Curso?.Letra} · {est.Usuario.Rut}";
+        var p = (await PersonasAsync(estudianteId, hoy)).FirstOrDefault(x => x.Clave == persona);
+        if (p == null)
+        {
+            TempData["Error"] = "✋ Elige a una persona de la lista. Si quien viene no está en la lista ni tiene aviso del titular para hoy, el alumno/a no se entrega.";
+            return RedirectToAction(nameof(Retiros), new { alumno = volver });
+        }
+        var h = hora ?? new TimeSpan(DateTime.Now.Hour, DateTime.Now.Minute, 0);
+        var local = hoy.ToDateTime(TimeOnly.FromTimeSpan(h));
+        var r = new RetiroEstudiante
+        {
+            ColegioId = est.ColegioId, EstudianteId = est.Id, FechaUtc = DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime(),
+            RetiradoPor = p.Nombre, Rut = p.Rut, Calidad = p.Calidad, Motivo = MotivosRetiro.Contains(motivo) ? motivo! : "Otro",
+            Detalle = string.IsNullOrWhiteSpace(detalle) ? null : detalle.Trim()[..Math.Min(detalle.Trim().Length, 300)],
+            AvisoRetiroId = p.Clave.StartsWith("R:") ? int.Parse(p.Clave[2..]) : null, RegistradoPorId = UsuarioId()
+        };
+        _context.RetirosEstudiante.Add(r);
+
+        // Avisos: apoderados/as del alumno/a y profesor/a jefe (para que sepa por qué no está en las clases que siguen)
+        var texto = $"{est.Usuario.Nombre} {est.Usuario.Apellido} fue retirado/a del colegio hoy a las {h:hh\\:mm} por {p.Nombre} ({p.Calidad.ToLower()}). Motivo: {r.Motivo}.";
+        var destinos = await _context.EstudiantesApoderados.AsNoTracking().Where(v => v.EstudianteId == est.Id && v.Apoderado != null).Select(v => v.Apoderado!.UsuarioId).ToListAsync();
+        foreach (var id in destinos.Distinct())
+            _context.Notificaciones.Add(new Notificacion { ColegioId = est.ColegioId, UsuarioId = id, Titulo = "🚸 Retiro registrado", Mensaje = texto, Enlace = "/Familia?hijo=" + est.Id, CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo });
+        if (est.Curso?.ProfesorJefeId is int jefe)
+            _context.Notificaciones.Add(new Notificacion { ColegioId = est.ColegioId, UsuarioId = jefe, Titulo = "🚸 Retiro de un alumno/a de tu jefatura", Mensaje = texto, Enlace = "/Libro/Retiros?cursoId=" + est.CursoId, CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo });
+        await _context.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"🚸 Retiro de {est.Usuario.Nombre} {est.Usuario.Apellido} registrado a las {h:hh\\:mm}. Se avisó a su familia y a su profesor/a jefe.";
+        return RedirectToAction(nameof(Retiros));
+    }
+
+    /// <summary>Dirección decide si el titular puede avisar que retira otra persona.</summary>
+    [Authorize(Roles = "SuperAdmin,Director")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfigRetiro(bool permite)
+    {
+        var col = await _context.Colegios.FirstOrDefaultAsync(c => c.Id == ColegioId());
+        if (col != null)
+        {
+            col.PermiteAvisoRetiroTercero = permite;
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = permite ? "Listo: el titular puede avisar desde AUKA que retira otra persona." : "Listo: solo retiran el titular, el suplente y los autorizados.";
+        }
+        return RedirectToAction(nameof(Retiros));
     }
 
     [HttpPost]

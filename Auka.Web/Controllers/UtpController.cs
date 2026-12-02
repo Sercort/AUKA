@@ -195,16 +195,16 @@ public class UtpController : Controller
             // % de asistencia del año (todas las listas pasadas)
             var ini = AsistenciaController.DiaUtc(new DateOnly(anio, 1, 1));
             var reg = await _context.Asistencias.AsNoTracking().Where(a => a.CursoId != null && cursoIds.Contains(a.CursoId.Value) && a.Fecha >= ini)
-                .GroupBy(a => 1).Select(g => new { P = g.Count(x => x.Estado != EstadoAsistencia.Ausente), T = g.Count() }).FirstOrDefaultAsync();
+                .GroupBy(a => 1).Select(g => new { P = g.Count(x => (x.Estado == EstadoAsistencia.Presente || x.Estado == EstadoAsistencia.Atrasado)), T = g.Count() }).FirstOrDefaultAsync();
             vm.PorcentajeAsistencia = reg == null ? null : AsistenciaController.Porcentaje(reg.P, reg.T);
 
             // Últimos 15 días con listas y % por curso
             var hace = AsistenciaController.DiaUtc(AsistenciaController.Hoy.AddDays(-45));
             vm.AsistenciaDias = (await _context.Asistencias.AsNoTracking().Where(a => a.CursoId != null && cursoIds.Contains(a.CursoId.Value) && a.Fecha >= hace)
-                    .GroupBy(a => a.Fecha).Select(g => new { g.Key, P = g.Count(x => x.Estado != EstadoAsistencia.Ausente), T = g.Count() }).ToListAsync())
+                    .GroupBy(a => a.Fecha).Select(g => new { g.Key, P = g.Count(x => (x.Estado == EstadoAsistencia.Presente || x.Estado == EstadoAsistencia.Atrasado)), T = g.Count() }).ToListAsync())
                 .OrderBy(x => x.Key).TakeLast(15).Select(x => (DateOnly.FromDateTime(x.Key), AsistenciaController.Porcentaje(x.P, x.T))).ToList();
             var porCurso = await _context.Asistencias.AsNoTracking().Where(a => a.CursoId != null && cursoIds.Contains(a.CursoId.Value) && a.Fecha >= ini)
-                .GroupBy(a => a.CursoId!.Value).Select(g => new { g.Key, P = g.Count(x => x.Estado != EstadoAsistencia.Ausente), T = g.Count() }).ToListAsync();
+                .GroupBy(a => a.CursoId!.Value).Select(g => new { g.Key, P = g.Count(x => (x.Estado == EstadoAsistencia.Presente || x.Estado == EstadoAsistencia.Atrasado)), T = g.Count() }).ToListAsync();
             vm.AsistenciaCursos = porCurso.Select(x => (x.Key, nomCurso.GetValueOrDefault(x.Key, ""), AsistenciaController.Porcentaje(x.P, x.T)))
                 .OrderBy(x => x.Item3).ToList();
         }

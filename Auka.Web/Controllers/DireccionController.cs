@@ -127,7 +127,7 @@ public class DireccionController : Controller
         // ---------- Asistencia (año, por mes, por alumno, por curso)
         var ini = AsistenciaController.DiaUtc(new DateOnly(anio, 1, 1));
         var asis = await _context.Asistencias.AsNoTracking().Where(a => a.CursoId != null && cursoIds.Contains(a.CursoId.Value) && a.Fecha >= ini)
-            .Select(a => new { a.EstudianteId, C = a.CursoId!.Value, a.Fecha, a.BloqueJornadaId, Pres = a.Estado != EstadoAsistencia.Ausente }).ToListAsync();
+            .Select(a => new { a.EstudianteId, C = a.CursoId!.Value, a.Fecha, a.BloqueJornadaId, Pres = a.Estado == EstadoAsistencia.Presente || a.Estado == EstadoAsistencia.Atrasado }).ToListAsync();
         if (asis.Count > 0)
         {
             vm.AsistenciaAnio = R1(100m * asis.Count(a => a.Pres) / asis.Count);
@@ -263,7 +263,7 @@ public class DireccionController : Controller
         {
             // Un día cuenta como presente si estuvo en alguna clase de ese día
             var dias = reg.Where(r => r.EstudianteId == e.Id).GroupBy(r => r.Fecha.Date).ToList();
-            var pres = dias.Count(g => g.Any(r => r.Estado != EstadoAsistencia.Ausente));
+            var pres = dias.Count(g => g.Any(r => r.Estado == EstadoAsistencia.Presente || r.Estado == EstadoAsistencia.Atrasado));
             var atr = reg.Count(r => r.EstudianteId == e.Id && r.Estado == EstadoAsistencia.Atrasado);
             filas.Add(new[] { cursos.GetValueOrDefault(e.CursoId), e.Rut, e.N, dias.Count.ToString(), pres.ToString(), (dias.Count - pres).ToString(), atr.ToString(),
                 dias.Count > 0 ? Math.Round(100m * pres / dias.Count, 1).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("es-CL")) : "" });

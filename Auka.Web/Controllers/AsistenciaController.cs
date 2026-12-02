@@ -142,7 +142,7 @@ public class AsistenciaController : Controller
                 _context.Asistencias.Add(new Asistencia
                 {
                     EstudianteId = id, AsignaturaId = asigId, Fecha = fechaUtc, CursoId = cursoId, BloqueJornadaId = clase?.BloqueJornadaId,
-                    Estado = est, Presente = est != EstadoAsistencia.Ausente, HoraLlegada = hora, Observacion = mot,
+                    Estado = est, Presente = est == EstadoAsistencia.Presente || est == EstadoAsistencia.Atrasado, HoraLlegada = hora, Observacion = mot,
                     RegistradoPorId = clase?.ProfesorId ?? yo, CerradaUtc = cierre
                 });
                 registros++; porGuardar++;
@@ -169,7 +169,8 @@ public class AsistenciaController : Controller
     public static bool Vencida(DateOnly dia, TimeSpan fin) => DateTime.Now > dia.ToDateTime(TimeOnly.MinValue).Add(fin).AddHours(HorasCierre);
 
     /// <summary>% de asistencia (presentes + atrasados + justificados sobre el total de registros).</summary>
-    public static decimal? Porcentaje(int presentes, int total) => total == 0 ? null : Math.Round(presentes * 100m / total, 1, MidpointRounding.AwayFromZero);
+    // Un decimal, cortado hacia abajo (84,96% queda 84,9%): nunca se "sube" a 85% (sin redondeo, como se acordó)
+    public static decimal? Porcentaje(int presentes, int total) => total == 0 ? null : Math.Floor(presentes * 1000m / total) / 10m;
 
     public sealed record ClaseHoy(int CursoId, string Curso, int BloqueId, TimeSpan Inicio, TimeSpan Fin, string Asignatura, int Registros, int Alumnos, bool EsMia,
         string? Sesion = null, string? Reemplazo = null);
@@ -217,7 +218,7 @@ public class AsistenciaController : Controller
         var ids = cursos.Select(c => c.Id).ToList();
         var ini = DiaUtc(new DateOnly(anio, 1, 1));
         var stats = await _context.Asistencias.AsNoTracking().Where(a => a.CursoId != null && ids.Contains(a.CursoId.Value) && a.Fecha >= ini)
-            .GroupBy(a => a.CursoId!.Value).Select(g => new { g.Key, P = g.Count(x => x.Estado != EstadoAsistencia.Ausente), T = g.Count() })
+            .GroupBy(a => a.CursoId!.Value).Select(g => new { g.Key, P = g.Count(x => (x.Estado == EstadoAsistencia.Presente || x.Estado == EstadoAsistencia.Atrasado)), T = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => (x.P, x.T));
         var nAl = await _context.Estudiantes.Where(e => ids.Contains(e.CursoId)).GroupBy(e => e.CursoId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         ViewBag.Carpetas = new CarpetasVm
@@ -437,7 +438,7 @@ public class AsistenciaController : Controller
                 r = new Asistencia { EstudianteId = id, AsignaturaId = asig.Id, Fecha = fechaUtc, CursoId = cursoId, BloqueJornadaId = bloqueId };
                 _context.Asistencias.Add(r);
             }
-            r.Estado = est; r.Presente = est != EstadoAsistencia.Ausente; r.HoraLlegada = llegada; r.RegistradoPorId = UsuarioId();
+            r.Estado = est; r.Presente = est == EstadoAsistencia.Presente || est == EstadoAsistencia.Atrasado; r.HoraLlegada = llegada; r.RegistradoPorId = UsuarioId();
             var m = form[$"m_{id}"].ToString().Trim();
             r.Observacion = est == EstadoAsistencia.Presente ? null : (m.Length > 0 ? m[..Math.Min(m.Length, 300)] : r.Observacion);
             if (finalizar && r.CerradaUtc == null) r.CerradaUtc = DateTime.UtcNow;
@@ -468,7 +469,7 @@ public class AsistenciaController : Controller
         var fin = DiaUtc(new DateOnly(anio + 1, 1, 1));
         return (await _context.Asistencias.AsNoTracking().Where(a => ids.Contains(a.EstudianteId) && a.Fecha >= ini && a.Fecha < fin)
                 .GroupBy(a => a.EstudianteId)
-                .Select(g => new { g.Key, P = g.Count(x => x.Estado != EstadoAsistencia.Ausente), A = g.Count(x => x.Estado == EstadoAsistencia.Ausente), At = g.Count(x => x.Estado == EstadoAsistencia.Atrasado), T = g.Count() })
+                .Select(g => new { g.Key, P = g.Count(x => (x.Estado == EstadoAsistencia.Presente || x.Estado == EstadoAsistencia.Atrasado)), A = g.Count(x => x.Estado == EstadoAsistencia.Ausente), At = g.Count(x => x.Estado == EstadoAsistencia.Atrasado), T = g.Count() })
                 .ToListAsync())
             .ToDictionary(x => x.Key, x => new ResumenAlumno(Porcentaje(x.P, x.T), x.P, x.A, x.At, x.T));
     }
@@ -494,7 +495,7 @@ public class AsistenciaController : Controller
         // Últimos días con lista (para ver cómo va el curso)
         var desde = DiaUtc(Hoy.AddDays(-30));
         ViewBag.Dias = (await _context.Asistencias.AsNoTracking().Where(a => a.CursoId == id && a.Fecha >= desde)
-                .GroupBy(a => a.Fecha).Select(g => new { g.Key, P = g.Count(x => x.Estado != EstadoAsistencia.Ausente), T = g.Count() }).ToListAsync())
+                .GroupBy(a => a.Fecha).Select(g => new { g.Key, P = g.Count(x => (x.Estado == EstadoAsistencia.Presente || x.Estado == EstadoAsistencia.Atrasado)), T = g.Count() }).ToListAsync())
             .OrderBy(x => x.Key).Select(x => (Dia: DateOnly.FromDateTime(x.Key), Porcentaje: Porcentaje(x.P, x.T) ?? 0)).ToList();
         return View();
     }

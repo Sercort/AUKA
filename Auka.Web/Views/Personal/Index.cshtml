@@ -135,6 +135,10 @@
                                             {
                                                 <span class="badge bg-primary ms-1">⭐ Inspector General</span>
                                             }
+                                            @if (ViewBag.CoordinadorId is int coordId && coordId == item.Id)
+                                            {
+                                                <span class="badge bg-success ms-1">🤝 Coordinador/a de Convivencia</span>
+                                            }
                                         </div>
                                     </td>
                                     <td>
@@ -192,6 +196,17 @@
                                                         <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill px-2">
                                                             ⭐ Hacer General
                                                         </button>
+                                                    </form>
+                                                }
+                                                @if (User.IsInRole("SuperAdmin") || User.IsInRole("Administrador") || User.IsInRole("Director") || User.IsInRole("UTP"))
+                                                {
+                                                    var esCoord = ViewBag.CoordinadorId is int cId && cId == item.Id;
+                                                    <form asp-action="AsignarCoordinador" method="post" class="d-inline" onsubmit="return confirm(this.dataset.c);"
+                                                          data-c="@(esCoord ? "¿Quitar a " + item.Nombre + " como Coordinador/a de Convivencia?" : "¿Designar a " + item.Nombre + " como Coordinador/a de Convivencia? Reemplaza al actual (hay uno por colegio).")">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="id" value="@item.Id" />
+                                                        <input type="hidden" name="quitar" value="@(esCoord ? "true" : "false")" />
+                                                        <button type="submit" class="btn btn-outline-success btn-sm rounded-pill px-2" title="Ley 21.809">🤝 @(esCoord ? "Quitar convivencia" : "Convivencia")</button>
                                                     </form>
                                                 }
                                                 <form asp-action="Desactivar" asp-route-id="@item.Id" method="post" onsubmit="return confirm('¿Está seguro de pasar a Inactivos a este funcionario?');" class="d-inline">

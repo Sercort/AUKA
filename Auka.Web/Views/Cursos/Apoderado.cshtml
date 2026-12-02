@@ -1,0 +1,50 @@
+﻿@* Auka.Web/Views/Cursos/Apoderado.cshtml — ficha del apoderado/a: datos de contacto y alumnos/as a su cargo *@
+@using Auka.Application.Entities
+@model Apoderado
+@{
+    var u = Model.Usuario!;
+    ViewData["Title"] = $"{u.Nombre} {u.Apellido}";
+    bool Interno(string? c) => string.IsNullOrEmpty(c) || c.EndsWith("auka.cl", StringComparison.OrdinalIgnoreCase);
+    var hijos = Model.Estudiantes.Where(v => v.Estudiante?.Usuario != null)
+        .OrderByDescending(v => v.EsSostenedorPrincipal).ThenBy(v => v.Estudiante!.Usuario!.Nombre).ToList();
+}
+<div class="au-head" style="background:linear-gradient(120deg,#2459b0,#4a7fd6 60%,#8fb3ef)">
+    <div class="ico">👨‍👩‍👧</div>
+    <div class="txt">
+        <h2>@u.Nombre @u.Apellido</h2>
+        <p>Apoderado/a · RUT @u.Rut</p>
+    </div>
+    <div class="acc"><a href="javascript:history.back()">‹ Volver</a></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="au-card p-3 h-100">
+            <h5 class="fw-bold mb-3">📇 Contacto</h5>
+            <div class="mb-2">📞 @(string.IsNullOrEmpty(Model.TelefonoContacto) ? "Sin teléfono registrado" : Model.TelefonoContacto)
+                @if (!string.IsNullOrEmpty(Model.TelefonoContacto)) { <a class="btn btn-outline-primary btn-sm ms-2" href="tel:@Model.TelefonoContacto">Llamar</a> }
+            </div>
+            <div>✉️ @(Interno(u.Email) ? "Sin correo registrado" : u.Email)
+                @if (!Interno(u.Email)) { <a class="btn btn-outline-primary btn-sm ms-2" href="mailto:@u.Email">Escribir</a> }
+            </div>
+            <div class="mt-2 small text-muted">Cuenta en AUKA: @(u.Activo ? "activa" : "inactiva")</div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="au-card p-3 h-100">
+            <h5 class="fw-bold mb-3">🎒 Alumnos/as a su cargo (@hijos.Count)</h5>
+            @if (hijos.Count == 0) { <p class="text-muted mb-0">No tiene alumnos/as asociados.</p> }
+            @foreach (var v in hijos)
+            {
+                var e = v.Estudiante!;
+                <a href="/Cursos/Ficha/@e.Id" class="d-flex align-items-center gap-2 p-2 mb-2 rounded-3 text-decoration-none" style="background:#f6f9fd;color:var(--a-ink)">
+                    <b class="flex-grow-1">@e.Usuario!.Nombre @e.Usuario.Apellido <small class="text-muted fw-normal">· @(e.Curso != null ? (e.Curso.Nombre + " " + e.Curso.Letra).Trim() : "sin curso") · @v.Parentesco</small></b>
+                    @if (v.EsSostenedorPrincipal) { <span class="au-chip">Titular</span> }
+                    else if (v.EsSuplente) { <span class="au-chip teal">Suplente</span> }
+                    else { <span class="au-chip sol">Familiar</span> }
+                    <span>›</span>
+                </a>
+            }
+        </div>
+    </div>
+</div>

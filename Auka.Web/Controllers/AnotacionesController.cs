@@ -12,13 +12,16 @@ public class AnotacionesController : Controller
 {
     private readonly ApplicationDbContext _context;
 
+    /// <summary>Todo el personal del colegio puede escribir anotaciones; apoderados/as y alumnos/as no.</summary>
+    public const string RolesEscriben = "SuperAdmin,Director,UTP,Docente,Inspector,Orientadora,Psicologo,Psicopedagogo,TrabajadorSocial";
+
     public AnotacionesController(ApplicationDbContext context)
     {
         _context = context;
     }
 
     // 1. Vista de Anotaciones con Privacidad Garantizada
-    [Authorize(Roles = "SuperAdmin,Director,UTP,Docente,Inspector,Estudiante,Apoderado")]
+    [Authorize(Roles = RolesEscriben + ",Estudiante,Apoderado")]
     public async Task<IActionResult> Index(int? estudianteId, int? cursoId)
     {
         var rol = User.FindFirst(ClaimTypes.Role)?.Value;
@@ -45,9 +48,12 @@ public class AnotacionesController : Controller
         // B) Si es APODERADO: Solo ve las de sus pupilos
         if (User.IsInRole("Apoderado") || rol == "Apoderado")
         {
+            // Solo de sus propios pupilos (nunca de otro alumno/a cambiando el número en la dirección)
+            var esMio = estudianteId.HasValue && await _context.EstudiantesApoderados
+                .AnyAsync(x => x.EstudianteId == estudianteId.Value && x.Apoderado != null && x.Apoderado.UsuarioId == usuarioLogueadoId);
             var anotacionesPupilo = await _context.Anotaciones
                 .AsNoTracking()
-                .Where(a => a.EstudianteId == estudianteId)
+                .Where(a => esMio && a.EstudianteId == estudianteId)
                 .OrderByDescending(a => a.Fecha)
                 .ToListAsync();
 
@@ -103,11 +109,18 @@ public class AnotacionesController : Controller
     }
 
     // 2. Crear Anotación
-    [Authorize(Roles = "Docente,Inspector,SuperAdmin,Director")]
+    [Authorize(Roles = RolesEscriben)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Crear(int estudianteId, TipoAnotacion tipo, string detalle)
+    public async Task<IActionResult> Crear(int estudianteId, TipoAnotacion tipo, string detalle, int? volverCursoId = null)
     {
+        detalle = (detalle ?? "").Trim();
+        if (detalle.Length < 3)
+        {
+            TempData[volverCursoId.HasValue ? "Error" : "ErrorMessage"] = "Escribe el detalle de la anotación.";
+            return volverCursoId.HasValue ? Redirect($"/Libro/HojaVida?cursoId={volverCursoId}") : RedirectToAction(nameof(Index), new { estudianteId });
+        }
+        if (detalle.Length > 1000) detalle = detalle[..1000];
         var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         int.TryParse(userIdStr, out int profesorId);
 
@@ -138,6 +151,7 @@ public class AnotacionesController : Controller
         }
 
         TempData["SuccessMessage"] = "Anotación registrada con éxito.";
+        if (volverCursoId.HasValue) return Redirect($"/Libro/HojaVida?cursoId={volverCursoId}");
         return RedirectToAction(nameof(Index), new { estudianteId });
     }
 

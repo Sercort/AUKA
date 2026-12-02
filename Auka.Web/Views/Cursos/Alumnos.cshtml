@@ -82,6 +82,7 @@
     <div class="acc">
         <a asp-action="Index">Volver a cursos</a>
         <a href="/Horarios/Curso/@Model.Id">🗓️ Horario</a>
+        @if (!User.IsInRole("Psicologo") && !User.IsInRole("Psicopedagogo") && !User.IsInRole("TrabajadorSocial")) { <a href="/Libro/Nomina?cursoId=@Model.Id">📘 Libro de clases</a> }
         @if (esGestion)
         {
             <a asp-action="Matricular" class="blanco">📝 Matricular</a>

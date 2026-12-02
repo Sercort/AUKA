@@ -25,6 +25,8 @@
             <nav class="ad-links">
                 <a class="on" asp-controller="Psychosocial" asp-action="Index">Panel</a>
                 <a href="~/Psychosocial#psx">Planilla</a>
+                @* Pedidos de ayuda derivados y señales de preocupación (el registro del caso queda en psicosocial) *@
+                <a href="~/Ayuda">🫶 Convivencia</a>
                 @if (User.IsInRole("Orientadora") && User.FindFirst("PlanPremium")?.Value != "false")
                 {
                     @* Plan Premium: la orientadora también trabaja con la parte del colegio (cursos, ficha del alumno/a, asistencia) *@
