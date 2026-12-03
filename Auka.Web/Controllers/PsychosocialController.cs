@@ -122,28 +122,28 @@ public class PsychosocialController : Controller
         var lunes = hoy.AddDays(-dow);
         var viernes = lunes.AddDays(4);
         var semana = await _context.Citaciones.AsNoTracking()
-            .Where(c => c.Fecha >= lunes && c.Fecha <= viernes && c.Estado != EstadoCitacion.Cancelada)
+            .Where(c => c.Origen != "Colegio" && c.Fecha >= lunes && c.Fecha <= viernes && c.Estado != EstadoCitacion.Cancelada)
             .Select(c => c.Estado).ToListAsync();
 
         var sinConfirmar = await _context.Citaciones.AsNoTracking()
             .Include(c => c.Estudiante).ThenInclude(e => e!.Usuario)
-            .Where(c => c.Fecha >= hoy && c.Estado == EstadoCitacion.Pendiente)
+            .Where(c => c.Origen != "Colegio" && c.Fecha >= hoy && c.Estado == EstadoCitacion.Pendiente)
             .OrderBy(c => c.Fecha).ThenBy(c => c.Hora).Take(5).ToListAsync();
 
         // Citaciones cuya fecha ya pasó y nadie marcó si asistió
         var porMarcar = await _context.Citaciones.AsNoTracking()
-            .CountAsync(c => c.Fecha < hoy && (c.Estado == EstadoCitacion.Pendiente || c.Estado == EstadoCitacion.Confirmada));
+            .CountAsync(c => c.Origen != "Colegio" && c.Fecha < hoy && (c.Estado == EstadoCitacion.Pendiente || c.Estado == EstadoCitacion.Confirmada));
 
         // Inactivos: su última asistencia fue hace más de DiasInactividad días y no tienen una cita futura
         var limite = hoy.AddDays(-DiasInactividad);
         var ultimas = await _context.Citaciones.AsNoTracking()
-            .Where(c => c.Estado == EstadoCitacion.Realizada)
+            .Where(c => c.Origen != "Colegio" && c.Estado == EstadoCitacion.Realizada)
             .GroupBy(c => c.EstudianteId)
             .Select(g => new { id = g.Key, ultima = g.Max(c => c.Fecha) })
             .Where(x => x.ultima < limite)
             .ToListAsync();
         var conCitaFutura = (await _context.Citaciones.AsNoTracking()
-            .Where(c => c.Fecha >= hoy && c.Estado != EstadoCitacion.Cancelada)
+            .Where(c => c.Origen != "Colegio" && c.Fecha >= hoy && c.Estado != EstadoCitacion.Cancelada)
             .Select(c => c.EstudianteId).Distinct().ToListAsync()).ToHashSet();
         var idsInactivos = ultimas.Where(x => !conCitaFutura.Contains(x.id)).OrderBy(x => x.ultima).Take(8).ToList();
         var idsLista = idsInactivos.Select(x => x.id).ToList();

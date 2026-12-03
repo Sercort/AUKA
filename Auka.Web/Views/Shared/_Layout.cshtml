@@ -131,6 +131,10 @@
                     {
                         <a class="@on("Ayuda", "")" asp-controller="Ayuda" asp-action="Index">🫶 Convivencia</a>
                     }
+                    @if (User.IsInRole("Docente") || User.IsInRole("UTP") || User.IsInRole("Inspector") || User.IsInRole("Director") || User.IsInRole("SuperAdmin"))
+                    {
+                        <a class="@on("CitacionFormal", "")" asp-controller="CitacionFormal" asp-action="Index">📅 Citaciones</a>
+                    }
                     <a class="@on("Talleres", "")" asp-controller="Talleres" asp-action="Index">🌟 Clubes</a>
                     <a class="@on("Horarios", "")" asp-controller="Horarios" asp-action="Index">🗓️ Horarios</a>
                     @if (esGestion)

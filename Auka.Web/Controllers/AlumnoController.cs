@@ -194,6 +194,9 @@ public class AlumnoController : Controller
             .OrderBy(v => v.Fecha).ToListAsync();
         vm.Proximos = evals.Select(v => new AlumnoEventoVm(v.Fecha, v.Asignatura?.Nombre ?? "Evaluación", v.Titulo)).ToList();
 
+        // ---- Lo que se vio hoy en cada asignatura (leccionario)
+        ViewBag.VistoHoy = est.CursoId is int cid ? await LeccionarioController.DelCursoAsync(_context, cid, 0) : new List<LeccionarioController.VistaAlumnoVm>();
+
         return View(vm);
     }
 }

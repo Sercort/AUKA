@@ -75,6 +75,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<CierrePeriodo> CierresPeriodo { get; set; } = null!;
     public DbSet<CambioNota> CambiosNota { get; set; } = null!;
     public DbSet<AccesoFicha> AccesosFicha { get; set; } = null!;
+    public DbSet<SolicitudMejoraNota> SolicitudesMejoraNota { get; set; } = null!;
+    public DbSet<RegistroLeccionario> RegistrosLeccionario { get; set; } = null!;
     public DbSet<ApoyoRegistrado> ApoyosRegistrados { get; set; } = null!;
     public DbSet<SolicitudAyuda> SolicitudesAyuda { get; set; } = null!;
     public DbSet<SenalPreocupacion> SenalesPreocupacion { get; set; } = null!;
@@ -239,6 +241,28 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<ArticuloInventario>().ToTable("ArticulosInventario");
         modelBuilder.Entity<MovimientoInventario>().ToTable("MovimientosInventario");
         modelBuilder.Entity<Citacion>().ToTable("Citaciones");
+        modelBuilder.Entity<Citacion>(e => { e.Property(c => c.Origen).HasMaxLength(20).HasDefaultValue("Psicosocial"); e.Property(c => c.Lugar).HasMaxLength(120); });
+        modelBuilder.Entity<SolicitudMejoraNota>(e =>
+        {
+            e.ToTable("SolicitudesMejoraNota");
+            e.HasIndex(x => new { x.ColegioId, x.Estado });
+            e.HasIndex(x => x.CalificacionId);
+            e.Property(x => x.NotaAnterior).HasPrecision(3, 1);
+            e.Property(x => x.NotaNueva).HasPrecision(3, 1);
+            e.Property(x => x.Asignatura).HasMaxLength(120);
+            e.Property(x => x.Evaluacion).HasMaxLength(120);
+            e.Property(x => x.Trabajo).HasMaxLength(500);
+            e.Property(x => x.MotivoRechazo).HasMaxLength(500);
+        });
+        modelBuilder.Entity<RegistroLeccionario>(e =>
+        {
+            e.ToTable("RegistrosLeccionario");
+            e.HasIndex(x => new { x.CursoId, x.BloqueJornadaId, x.Fecha }).IsUnique();
+            e.HasIndex(x => new { x.CursoId, x.Fecha });
+            e.Property(x => x.Asignatura).HasMaxLength(120);
+            e.Property(x => x.Contenido).HasMaxLength(1000);
+            e.Property(x => x.Actividad).HasMaxLength(1000);
+        });
         modelBuilder.Entity<RegistroPsicosocial>(e =>
         {
             e.ToTable("RegistrosPsicosociales");

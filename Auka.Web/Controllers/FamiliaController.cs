@@ -31,7 +31,7 @@ public class FamiliaHijoVm
     public bool AccesoPropio { get; set; } = true;
 }
 
-public record FamiliaFilaVm(int HijoId, string Titulo, string Detalle, bool PuedeResponder);
+public record FamiliaFilaVm(int HijoId, string Titulo, string Detalle, bool PuedeResponder, string? Enlace = null);
 public record FamiliaEventoVm(int HijoId, DateTime Fecha, string Titulo);
 public record FamiliaClaseVm(string Hora, string Asignatura, string Profesor, string Sala, string Estado);
 public record FamiliaNotaVm(string Asignatura, string Notas, decimal Promedio);
@@ -154,8 +154,9 @@ public class FamiliaController : Controller
 
             // Por responder: citaciones que le tocan al apoderado/a
             foreach (var c in visibles.Where(c => Citaciones.PuedeResponder(c, true, false, e.AccesoPropio)))
-                vm.Pendientes.Add(new FamiliaFilaVm(e.Id, "Citación: " + c.Motivo,
-                    $"{c.Fecha.ToString("dddd d 'de' MMMM", new CultureInfo("es-CL"))}{(c.Hora.HasValue ? " · " + c.Hora.Value.ToString("HH:mm") : "")}", true));
+                vm.Pendientes.Add(new FamiliaFilaVm(e.Id, (c.Origen == "Colegio" ? "Citación del colegio (obligatoria): " : "Citación: ") + c.Motivo,
+                    $"{c.Fecha.ToString("dddd d 'de' MMMM", new CultureInfo("es-CL"))}{(c.Hora.HasValue ? " · " + c.Hora.Value.ToString("HH:mm") : "")}{(string.IsNullOrEmpty(c.Lugar) ? "" : " · " + c.Lugar)}", true,
+                    c.Origen == "Colegio" ? "/CitacionFormal/Familia?estudianteId=" + e.Id : null));
         }
 
         // 4) Ojo con esto: asistencia bajo 85% y anotaciones negativas de la última semana

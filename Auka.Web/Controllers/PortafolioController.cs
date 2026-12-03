@@ -147,7 +147,8 @@ public class PortafolioController : Controller
 
         var hoy = DateOnly.FromDateTime(DateTime.Today);
         var citas = await _context.Citaciones.AsNoTracking()
-            .Where(c => c.EstudianteId == vm.Actual.Id && c.Estado != EstadoCitacion.Cancelada)
+            // Las citaciones formales del colegio se responden en "Citaciones del colegio" (/CitacionFormal/Familia)
+            .Where(c => c.EstudianteId == vm.Actual.Id && c.Estado != EstadoCitacion.Cancelada && c.Origen != "Colegio")
             .OrderByDescending(c => c.Fecha).ThenByDescending(c => c.Hora).Take(60).ToListAsync();
 
         // Alumno/a sin cuenta propia (kínder a 6° básico): su apoderado/a ve y responde todo por él/ella.

@@ -52,6 +52,16 @@ public class Citacion
     // Cuando la cita la pide el alumno/a o el apoderado/a: con quién la pide y quién la pidió
     public string? Destinatario { get; set; }   // "Psicólogo/a", "Trabajador/a social", "Orientadora" o "Profesor/a jefe"
     public int? SolicitadaPorId { get; set; }
+
+    // Citación formal del colegio (profesor/a, profesor/a jefe, UTP, inspectoría o dirección) al apoderado/a.
+    // "Psicosocial" = las del equipo psicosocial (como siempre); "Colegio" = citación formal desde la ficha del alumno/a.
+    public string Origen { get; set; } = "Psicosocial";
+    public bool Obligatoria { get; set; }
+    public string? Lugar { get; set; }
+    public bool RecordatorioEnviado { get; set; }      // aviso del día anterior ("mañana tienes una citación")
+    public int Reprogramaciones { get; set; }
+    public int? ResultadoPorId { get; set; }           // quién marcó si asistió o no
+    public DateTime? ResultadoUtc { get; set; }
 }
 
 public enum EstadoEnvioCorreo

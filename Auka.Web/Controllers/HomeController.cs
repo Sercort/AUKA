@@ -95,8 +95,8 @@ public class HomeController : Controller
         if (colegio?.PlanPsicosocialActivo == true)
         {
             var finSemana = lunes.AddDays(6);
-            citSemana = await _context.Citaciones.AsNoTracking().CountAsync(c => c.ColegioId == colegioId && c.Fecha >= lunes && c.Fecha <= finSemana);
-            citPend = await _context.Citaciones.AsNoTracking().CountAsync(c => c.ColegioId == colegioId && c.Fecha >= hoy && c.Estado == EstadoCitacion.Pendiente);
+            citSemana = await _context.Citaciones.AsNoTracking().CountAsync(c => c.ColegioId == colegioId && c.Origen != "Colegio" && c.Fecha >= lunes && c.Fecha <= finSemana);
+            citPend = await _context.Citaciones.AsNoTracking().CountAsync(c => c.ColegioId == colegioId && c.Origen != "Colegio" && c.Fecha >= hoy && c.Estado == EstadoCitacion.Pendiente);
         }
 
         int Rol(RolUsuario r) => personal.Where(p => p.Rol == r).Sum(p => p.N);

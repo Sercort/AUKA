@@ -67,6 +67,7 @@ public class AvisoAsistenciaService : BackgroundService
             if (ayer.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)) total += await DiarioAsync(db, col, ayer, ct);
             if (hoy.Day == 1) total += await MensualAsync(db, col, hoy, ct);
         }
+        total += await RecordatoriosCitacionAsync(db, hoy, ct);
         reg.UltimaEjecucionUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         if (total > 0) _log.LogInformation("Avisos de asistencia enviados: {Total}", total);
@@ -87,6 +88,55 @@ public class AvisoAsistenciaService : BackgroundService
             db.Notificaciones.Add(new Notificacion { ColegioId = colegioId, UsuarioId = f.UsuarioId, Titulo = titulo, Mensaje = paraAlumno, Enlace = enlaceAlumno, CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo });
         foreach (var a in f.Apoderados)
             db.Notificaciones.Add(new Notificacion { ColegioId = colegioId, UsuarioId = a, Titulo = titulo, Mensaje = paraFamilia, Enlace = enlaceFamilia, CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo });
+    }
+
+    /// <summary>
+    /// Recordatorio de las citaciones formales del colegio que son mañana: al apoderado/a (en AUKA y por correo)
+    /// y a quien citó. El correo queda en la cola de reintentos, que lo envía en los próximos minutos.
+    /// </summary>
+    private static async Task<int> RecordatoriosCitacionAsync(ApplicationDbContext db, DateOnly hoy, CancellationToken ct)
+    {
+        var manana = hoy.AddDays(1);
+        var citas = await db.Citaciones.IgnoreQueryFilters()
+            .Where(c => c.Origen == "Colegio" && c.Fecha == manana && !c.RecordatorioEnviado
+                        && (c.Estado == EstadoCitacion.Pendiente || c.Estado == EstadoCitacion.Confirmada))
+            .ToListAsync(ct);
+        if (citas.Count == 0) return 0;
+        var n = 0;
+        foreach (var c in citas)
+        {
+            var nombre = await db.Estudiantes.IgnoreQueryFilters().AsNoTracking().Where(e => e.Id == c.EstudianteId)
+                .Select(e => e.Usuario!.Nombre + " " + e.Usuario.Apellido).FirstOrDefaultAsync(ct) ?? "su pupilo/a";
+            var apoderados = await db.EstudiantesApoderados.IgnoreQueryFilters().AsNoTracking()
+                .Where(v => v.EstudianteId == c.EstudianteId && v.Apoderado != null).Select(v => v.Apoderado!.UsuarioId).Distinct().ToListAsync(ct);
+            var usuarios = await db.Usuarios.IgnoreQueryFilters().AsNoTracking().Where(u => apoderados.Contains(u.Id) && u.Activo).ToListAsync(ct);
+            var cuando = "mañana " + manana.ToString("dddd d 'de' MMMM", Cl) + (c.Hora.HasValue ? " a las " + c.Hora.Value.ToString("HH:mm") : "")
+                + (string.IsNullOrEmpty(c.Lugar) ? "" : ", en " + c.Lugar);
+            foreach (var u in usuarios)
+            {
+                var destinos = NotificacionService.Destinos(u);
+                db.Notificaciones.Add(new Notificacion
+                {
+                    ColegioId = c.ColegioId, UsuarioId = u.Id, Titulo = "⏰ Recordatorio: citación del colegio",
+                    Mensaje = $"Tienes una citación obligatoria {cuando} (alumno/a: {nombre}). Motivo: {c.Motivo}."
+                        + (c.Estado == EstadoCitacion.Pendiente ? " Aún no confirmas tu asistencia." : ""),
+                    Enlace = "/CitacionFormal/Familia?estudianteId=" + c.EstudianteId, CreadaEnUtc = DateTime.UtcNow,
+                    CorreoDestino = string.Join(";", destinos),
+                    // Sin sesión web el correo no se envía aquí: se deja en la cola de reintentos (cada 5 minutos)
+                    EstadoCorreo = destinos.Count == 0 ? EstadoEnvioCorreo.SinCorreo : EstadoEnvioCorreo.Fallido
+                });
+            }
+            db.Notificaciones.Add(new Notificacion
+            {
+                ColegioId = c.ColegioId, UsuarioId = c.CreadaPorId, Titulo = "⏰ Mañana tienes una citación",
+                Mensaje = $"Citación con el apoderado/a de {nombre}, {cuando}. Motivo: {c.Motivo}." + (c.Estado == EstadoCitacion.Pendiente ? " El apoderado/a aún no confirma." : " Ya confirmó."),
+                Enlace = $"/Cursos/Ficha/{c.EstudianteId}#citaciones", CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo
+            });
+            c.RecordatorioEnviado = true;
+            n++;
+        }
+        await db.SaveChangesAsync(ct);
+        return n;
     }
 
     /// <summary>Aviso del día: solo alumnos/as con lista ese día.</summary>

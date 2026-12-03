@@ -158,6 +158,25 @@ else
 
     @if (premium)
     {
+        var vistoHoy = ViewBag.VistoHoy as List<Auka.Web.Controllers.LeccionarioController.VistaAlumnoVm> ?? new();
+        <div class="au-card p-3 mt-3">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <b>📝 Lo que se vio hoy</b>
+                <a class="ms-auto small" href="/Leccionario/Alumno">Ver los últimos días ›</a>
+            </div>
+            @if (vistoHoy.Count == 0)
+            {
+                <small class="text-muted">Tus profesores/as aún no escriben lo de hoy.</small>
+            }
+            @foreach (var x in vistoHoy)
+            {
+                <div class="py-1 border-top small"><b>@x.Asignatura:</b> @x.Contenido@(string.IsNullOrEmpty(x.Actividad) ? "" : " · Actividad: " + x.Actividad)</div>
+            }
+        </div>
+    }
+
+    @if (premium)
+    {
         <div class="au-card al-det" id="det-asis">
             <div style="display:flex;flex-wrap:wrap;gap:28px">
                 <div style="flex:2 1 420px;min-width:0">

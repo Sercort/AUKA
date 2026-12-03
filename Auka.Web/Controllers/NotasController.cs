@@ -127,6 +127,8 @@ public class NotasController : Controller
         public decimal? PromedioRamo { get; set; }
         /// <summary>Vista "Resumen": promedio de cada alumno/a en cada ramo.</summary>
         public Dictionary<int, Dictionary<string, decimal>> Resumen { get; set; } = new();
+        /// <summary>Notas mejoradas por trabajo de este ramo (pendientes y revisadas). Solo personal.</summary>
+        public List<SolicitudMejoraNota> Mejoras { get; set; } = new();
     }
 
     /// <summary>Nombres de los ramos del curso: los del horario + los que ya tienen notas (sin repetir y sin jefatura).</summary>
@@ -261,7 +263,159 @@ public class NotasController : Controller
                 Promedio(mias.Select(n => (n.Nota, n.Pond))));
         }).ToList();
         vm.PromedioRamo = elegido.Promedio;
+        // Mejoras por trabajo de este ramo: las ve quien ve el historial y el profesor/a del ramo
+        if (veHistorial || elegido.PuedeEditar)
+        {
+            var kr = Csv.Clave(elegido.Nombre);
+            vm.Mejoras = (await _context.SolicitudesMejoraNota.AsNoTracking().Where(m => m.CursoId == cursoId)
+                    .OrderByDescending(m => m.SolicitadaUtc).Take(100).ToListAsync())
+                .Where(m => Csv.Clave(m.Asignatura) == kr).ToList();
+        }
         return View(vm);
+    }
+
+    // ================================================================ Nota mejorada por trabajo
+    /// <summary>
+    /// El profesor/a de la asignatura pide mejorar una nota ya puesta porque el alumno/a hizo un trabajo.
+    /// La UTP la aprueba o la rechaza (con motivo). Mientras está pendiente, la nota no cambia.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PedirMejora(int cursoId, string ramo, int estudianteId, int evaluacionId, string? notaNueva, string? trabajo)
+    {
+        ramo = (ramo ?? "").Trim();
+        if (!EsDocente || !await PuedeEditarRamoAsync(cursoId, ramo)) return RedirectToAction("AccesoDenegado", "Account");
+        var volver = RedirectToAction(nameof(Libro), new { cursoId, ramo });
+        var cal = await _context.Calificaciones.Include(c => c.Evaluacion).Include(c => c.Asignatura)
+            .FirstOrDefaultAsync(c => c.EstudianteId == estudianteId && c.EvaluacionId == evaluacionId && c.Asignatura != null && c.Asignatura.CursoId == cursoId);
+        if (cal?.Asignatura == null || Csv.Clave(cal.Asignatura.Nombre) != Csv.Clave(ramo))
+        {
+            TempData["Error"] = "Elige un alumno/a y una evaluación que ya tenga nota.";
+            return volver;
+        }
+        var nueva = LeerNota(notaNueva);
+        if (nueva == null) { TempData["Error"] = "La nota nueva debe ir de 1,0 a 7,0."; return volver; }
+        if (nueva <= cal.Nota) { TempData["Error"] = $"La nota nueva debe ser mayor que la actual ({Csv.Nota1(cal.Nota)})."; return volver; }
+        trabajo = (trabajo ?? "").Trim();
+        if (trabajo.Length < 3) { TempData["Error"] = "Escribe qué trabajo hizo el alumno/a."; return volver; }
+        if (await _context.SolicitudesMejoraNota.AnyAsync(m => m.CalificacionId == cal.Id && m.Estado == EstadoMejoraNota.Pendiente))
+        {
+            TempData["Error"] = "Esa nota ya tiene una mejora esperando la revisión de la UTP.";
+            return volver;
+        }
+        var alumno = await _context.Estudiantes.AsNoTracking().Where(e => e.Id == estudianteId)
+            .Select(e => e.Usuario!.Nombre + " " + e.Usuario.Apellido).FirstOrDefaultAsync() ?? "Alumno/a";
+        var s = new SolicitudMejoraNota
+        {
+            ColegioId = ColegioId(), CursoId = cursoId, EstudianteId = estudianteId, CalificacionId = cal.Id,
+            Asignatura = cal.Asignatura.Nombre, Evaluacion = cal.Evaluacion?.Titulo ?? "Nota", NotaAnterior = cal.Nota, NotaNueva = nueva.Value,
+            Trabajo = trabajo.Length > 500 ? trabajo[..500] : trabajo, SolicitadaPorId = UsuarioId(), SolicitadaUtc = DateTime.UtcNow
+        };
+        _context.SolicitudesMejoraNota.Add(s);
+        var curso = await _context.Cursos.AsNoTracking().FirstAsync(c => c.Id == cursoId);
+        var utps = await _context.Usuarios.AsNoTracking().Where(u => u.Activo && u.Rol == RolUsuario.UTP).Select(u => u.Id).ToListAsync();
+        foreach (var u in utps)
+            _context.Notificaciones.Add(new Notificacion
+            {
+                ColegioId = ColegioId(), UsuarioId = u, Titulo = "⭐ Nota mejorada por trabajo: revisar",
+                Mensaje = $"{User.Identity?.Name} pide mejorar la nota de {alumno} en {s.Asignatura} ({s.Evaluacion}, {curso.Nombre} {curso.Letra}): {Csv.Nota1(s.NotaAnterior)} → {Csv.Nota1(s.NotaNueva)}. Trabajo: {s.Trabajo}",
+                Enlace = "/Notas/Mejoras", CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo
+            });
+        await _context.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"⭐ Solicitud enviada a la UTP. La nota de {alumno} cambia cuando la aprueben.";
+        return volver;
+    }
+
+    private static decimal? LeerNota(string? v)
+    {
+        v = (v ?? "").Trim().Replace(',', '.');
+        if (!decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n)) return null;
+        if (n >= 10 && n <= 70 && !v.Contains('.')) n /= 10m;   // "55" = 5,5 (igual que en el libro)
+        n = Math.Round(n, 1, MidpointRounding.AwayFromZero);
+        return n >= 1.0m && n <= 7.0m ? n : null;
+    }
+
+    public static readonly string[] MotivosRechazoMejora =
+    {
+        "El trabajo no cumple lo pedido", "No corresponde según el reglamento de evaluación", "Falta información del trabajo", "Otro"
+    };
+
+    public sealed record MejoraVm(SolicitudMejoraNota S, string Alumno, string Curso, string Profesor, string? Revisor);
+
+    /// <summary>Bandeja de la UTP (y lectura para dirección): mejoras pendientes y las últimas revisadas.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Mejoras()
+    {
+        if (!EsUtp && !User.IsInRole("Director") && !User.IsInRole("SuperAdmin")) return RedirectToAction("AccesoDenegado", "Account");
+        var lista = await _context.SolicitudesMejoraNota.AsNoTracking()
+            .OrderBy(m => m.Estado).ThenByDescending(m => m.SolicitadaUtc).Take(150).ToListAsync();
+        var est = lista.Select(m => m.EstudianteId).Distinct().ToList();
+        var cur = lista.Select(m => m.CursoId).Distinct().ToList();
+        var usu = lista.SelectMany(m => new[] { m.SolicitadaPorId, m.RevisadaPorId ?? 0 }).Distinct().ToList();
+        var nEst = await _context.Estudiantes.AsNoTracking().Where(e => est.Contains(e.Id) && e.Usuario != null)
+            .Select(e => new { e.Id, N = e.Usuario!.Apellido + ", " + e.Usuario.Nombre }).ToDictionaryAsync(e => e.Id, e => e.N);
+        var nCur = await _context.Cursos.AsNoTracking().Where(c => cur.Contains(c.Id)).Select(c => new { c.Id, N = c.Nombre + " " + c.Letra }).ToDictionaryAsync(c => c.Id, c => c.N);
+        var nUsu = await _context.Usuarios.AsNoTracking().Where(u => usu.Contains(u.Id)).Select(u => new { u.Id, N = u.Nombre + " " + u.Apellido }).ToDictionaryAsync(u => u.Id, u => u.N);
+        ViewBag.PuedeRevisar = EsUtp;
+        return View(lista.Select(m => new MejoraVm(m, nEst.GetValueOrDefault(m.EstudianteId, "—"), nCur.GetValueOrDefault(m.CursoId, "—").Trim(),
+            nUsu.GetValueOrDefault(m.SolicitadaPorId, "—"), m.RevisadaPorId is int r ? nUsu.GetValueOrDefault(r) : null)).ToList());
+    }
+
+    /// <summary>La UTP aprueba (cambia la nota y queda en el historial) o rechaza (con motivo obligatorio).</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RevisarMejora(int id, bool aprobar, string? motivo, string? comentario)
+    {
+        if (!EsUtp) return RedirectToAction("AccesoDenegado", "Account");
+        var s = await _context.SolicitudesMejoraNota.FirstOrDefaultAsync(m => m.Id == id);
+        if (s == null) return NotFound();
+        if (s.Estado != EstadoMejoraNota.Pendiente) { TempData["Error"] = "Esta solicitud ya fue revisada."; return RedirectToAction(nameof(Mejoras)); }
+        var alumno = await _context.Estudiantes.AsNoTracking().Where(e => e.Id == s.EstudianteId)
+            .Select(e => e.Usuario!.Nombre + " " + e.Usuario.Apellido).FirstOrDefaultAsync() ?? "Alumno/a";
+        string aviso;
+        if (aprobar)
+        {
+            var cal = await _context.Calificaciones.FirstOrDefaultAsync(c => c.Id == s.CalificacionId);
+            if (cal == null) { TempData["Error"] = "Esa nota ya no existe (la borraron del libro). Rechaza la solicitud."; return RedirectToAction(nameof(Mejoras)); }
+            if (cal.Nota != s.NotaAnterior)
+            {
+                TempData["Error"] = $"La nota cambió desde que se pidió la mejora (ahora es {Csv.Nota1(cal.Nota)}). Rechaza la solicitud y que el profesor/a pida una nueva.";
+                return RedirectToAction(nameof(Mejoras));
+            }
+            cal.Nota = s.NotaNueva;
+            s.Estado = EstadoMejoraNota.Aprobada;
+            _context.CambiosNota.Add(new CambioNota
+            {
+                ColegioId = s.ColegioId, CursoId = s.CursoId, Asignatura = s.Asignatura,
+                Detalle = $"{alumno} {s.Evaluacion}: {Csv.Nota1(s.NotaAnterior)} → {Csv.Nota1(s.NotaNueva)} (nota mejorada por trabajo)",
+                Motivo = ("Trabajo: " + s.Trabajo + " · Aprobada por la UTP")[..Math.Min(500, ("Trabajo: " + s.Trabajo + " · Aprobada por la UTP").Length)],
+                PorUsuarioId = UsuarioId(), FechaUtc = DateTime.UtcNow
+            });
+            aviso = $"La UTP aprobó la nota mejorada de {alumno} en {s.Asignatura} ({s.Evaluacion}): {Csv.Nota1(s.NotaAnterior)} → {Csv.Nota1(s.NotaNueva)}.";
+        }
+        else
+        {
+            if (!MotivosRechazoMejora.Contains(motivo)) { TempData["Error"] = "Para rechazar, elige el motivo."; return RedirectToAction(nameof(Mejoras)); }
+            comentario = (comentario ?? "").Trim();
+            if (motivo == "Otro" && comentario.Length < 3) { TempData["Error"] = "Si el motivo es \"Otro\", escribe cuál."; return RedirectToAction(nameof(Mejoras)); }
+            var txt = motivo + (comentario.Length > 0 ? ": " + comentario : "");
+            s.MotivoRechazo = txt.Length > 500 ? txt[..500] : txt;
+            s.Estado = EstadoMejoraNota.Rechazada;
+            aviso = $"La UTP rechazó la nota mejorada de {alumno} en {s.Asignatura} ({s.Evaluacion}). Motivo: {s.MotivoRechazo}.";
+        }
+        s.RevisadaPorId = UsuarioId();
+        s.RevisadaUtc = DateTime.UtcNow;
+        // Solo al profesor/a que la pidió: al alumno/a y al apoderado/a no se les avisa (ven la nota final)
+        _context.Notificaciones.Add(new Notificacion
+        {
+            ColegioId = s.ColegioId, UsuarioId = s.SolicitadaPorId, Titulo = aprobar ? "⭐ Nota mejorada aprobada" : "⭐ Nota mejorada rechazada",
+            Mensaje = aviso, Enlace = $"/Notas/Libro?cursoId={s.CursoId}&ramo={Uri.EscapeDataString(s.Asignatura)}",
+            CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo
+        });
+        await _context.SaveChangesAsync();
+        if (aprobar) { try { await Clubes.RevisarRendimientoAsync(_context, ColegioId(), new List<int> { s.EstudianteId }); } catch { } }
+        TempData["SuccessMessage"] = aprobar ? "✅ Aprobada: la nota cambió y quedó en el historial." : "Solicitud rechazada. Al profesor/a le llegó el motivo.";
+        return RedirectToAction(nameof(Mejoras));
     }
 
     /// <summary>Busca (o crea) el ramo de un curso para guardar notas en él.</summary>

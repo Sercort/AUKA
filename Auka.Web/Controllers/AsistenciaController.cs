@@ -366,6 +366,8 @@ public class AsistenciaController : Controller
         ViewBag.Vencida = Vencida(dia, bloque.HoraFin);
         ViewBag.EsSuya = esSuya;
         ViewBag.EsUtp = Corrige;
+        ViewBag.Leccionario = await _context.RegistrosLeccionario.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.CursoId == cursoId && r.BloqueJornadaId == bloqueId && r.Fecha == fechaUtc);
         // Atrasos de la entrada (inspectoría): si llegó durante la clase → atrasado; si llegó después → ausente por atraso
         var llegadas = (await _context.AtrasosLlegada.AsNoTracking().Where(x => ids.Contains(x.EstudianteId) && x.Fecha == fechaUtc).ToListAsync())
             .GroupBy(x => x.EstudianteId).Select(g => g.OrderBy(x => x.Hora).First()).ToList();
@@ -452,6 +454,12 @@ public class AsistenciaController : Controller
             _context.SesionesClase.Add(ses = new SesionClase { ColegioId = curso.ColegioId, CursoId = cursoId, BloqueJornadaId = bloqueId, Fecha = fSes, ProfesorId = UsuarioId(), InicioUtc = DateTime.UtcNow });
         if (ses != null && finalizar && ses.FinUtc == null) ses.FinUtc = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+        // "¿Qué se vio hoy?": si lo escribió en la misma pantalla, se guarda junto con la lista (no es obligatorio)
+        if (form.ContainsKey("lec_contenido") && (Corrige || await EsSuClaseAsync(cursoId, bloqueId, fecha)))
+        {
+            try { await LeccionarioController.GuardarAsync(_context, curso.ColegioId, cursoId, bloqueId, fecha, UsuarioId(), form["lec_contenido"], form["lec_actividad"]); }
+            catch { /* el leccionario nunca impide guardar la lista */ }
+        }
         try { await RevisarAlertasAsync(curso, ausentes, atrasados, fecha); } catch { /* las alertas nunca impiden guardar la lista */ }
 
         TempData["SuccessMessage"] = $"✅ Lista de {curso.Nombre} {curso.Letra} guardada: {ids.Count - aus} presentes" + (atr > 0 ? $" ({atr} atrasados)" : "") + (aus > 0 ? $", {aus} ausentes" : "") + "."

@@ -355,6 +355,81 @@ else
     }
 }
 
+@if (Model.Ramo != null && !Model.Editando && (Model.Mejoras.Count > 0 || (Model.PuedeEditar && User.IsInRole("Docente")) || User.IsInRole("UTP")))
+{
+    var conNota = Model.Filas.SelectMany(f => f.Notas.Select(n => new { f.EstudianteId, f.Nombre, Eval = n.Key, Nota = n.Value })).ToList();
+    var titulos = Model.Columnas.ToDictionary(x => x.Id, x => x.Titulo);
+    <div class="au-card p-3 mt-3">
+        <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+            <h5 class="fw-bold mb-0">⭐ Notas mejoradas por trabajo</h5>
+            <small class="text-muted">La pide el profesor/a de la asignatura y la aprueba la UTP. El alumno/a y su apoderado/a ven solo la nota final.</small>
+            @if (User.IsInRole("UTP")) { <a href="/Notas/Mejoras" class="btn btn-outline-primary btn-sm ms-auto">Revisar solicitudes</a> }
+        </div>
+        @if (Model.PuedeEditar && User.IsInRole("Docente") && conNota.Count > 0)
+        {
+            <form method="post" action="/Notas/PedirMejora" class="row g-2 align-items-end mb-2" id="mjForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="cursoId" value="@Model.Curso.Id" />
+                <input type="hidden" name="ramo" value="@Model.Ramo" />
+                <div class="col-md-3">
+                    <label class="small fw-bold" for="mjAl">Alumno/a</label>
+                    <select name="estudianteId" id="mjAl" class="form-select form-select-sm" required>
+                        <option value="">Elige…</option>
+                        @foreach (var f in Model.Filas.Where(f => f.Notas.Count > 0)) { <option value="@f.EstudianteId">@f.Nombre</option> }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="small fw-bold" for="mjEv">Evaluación</label>
+                    <select name="evaluacionId" id="mjEv" class="form-select form-select-sm" required><option value="">Elige…</option></select>
+                </div>
+                <div class="col-md-1">
+                    <label class="small fw-bold" for="mjNo">Nueva</label>
+                    <input name="notaNueva" id="mjNo" class="form-control form-control-sm" inputmode="decimal" maxlength="4" required placeholder="6,0" />
+                </div>
+                <div class="col-md-4">
+                    <label class="small fw-bold" for="mjTr">¿Qué trabajo hizo?</label>
+                    <input name="trabajo" id="mjTr" class="form-control form-control-sm" maxlength="500" required placeholder="Ej.: trabajo de investigación sobre la unidad 2" />
+                </div>
+                <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">⭐ Pedir a la UTP</button></div>
+                <small class="text-muted" id="mjActual"></small>
+            </form>
+            <script>
+                (function () {
+                    var notas = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(conNota.Select(x => new { e = x.EstudianteId, v = x.Eval, t = titulos.GetValueOrDefault(x.Eval, "Nota"), n = Csv.Nota1(x.Nota) })));
+                    var al = document.getElementById('mjAl'), ev = document.getElementById('mjEv'), act = document.getElementById('mjActual');
+                    al.addEventListener('change', function () {
+                        ev.innerHTML = '<option value="">Elige…</option>';
+                        notas.filter(function (x) { return String(x.e) === al.value; }).forEach(function (x) {
+                            var o = document.createElement('option'); o.value = x.v; o.textContent = x.t + ' (' + x.n + ')'; ev.appendChild(o);
+                        });
+                        act.textContent = '';
+                    });
+                    ev.addEventListener('change', function () {
+                        var x = notas.find(function (x) { return String(x.e) === al.value && String(x.v) === ev.value; });
+                        act.textContent = x ? 'Nota actual: ' + x.n + '. La nueva debe ser mayor.' : '';
+                    });
+                })();
+            </script>
+        }
+        @if (Model.Mejoras.Count == 0)
+        {
+            <p class="small text-muted mb-0">Aún no hay notas mejoradas en esta asignatura.</p>
+        }
+        @foreach (var m in Model.Mejoras)
+        {
+            var nombre = Model.Filas.FirstOrDefault(f => f.EstudianteId == m.EstudianteId)?.Nombre ?? "Alumno/a";
+            <div class="d-flex gap-2 align-items-center py-2 border-top small flex-wrap">
+                <b>@nombre</b> · @m.Evaluacion · @Csv.Nota1(m.NotaAnterior) → <b>@Csv.Nota1(m.NotaNueva)</b>
+                <span class="text-muted">· @m.Trabajo</span>
+                <span class="ms-auto au-chip @(m.Estado == Auka.Application.Entities.EstadoMejoraNota.Aprobada ? "teal" : m.Estado == Auka.Application.Entities.EstadoMejoraNota.Rechazada ? "" : "sol")">
+                    @(m.Estado switch { Auka.Application.Entities.EstadoMejoraNota.Aprobada => "✅ Aprobada", Auka.Application.Entities.EstadoMejoraNota.Rechazada => "❌ Rechazada", _ => "⏳ Esperando a la UTP" })
+                </span>
+                @if (m.MotivoRechazo != null) { <div class="w-100 text-danger">Motivo: @m.MotivoRechazo</div> }
+            </div>
+        }
+    </div>
+}
+
 @{
     var cambiosNota = ViewBag.Cambios as List<Auka.Web.Controllers.NotasController.CambioVm> ?? new();
 }

@@ -165,6 +165,44 @@ public class LibroController : Controller
         return View(lista.Select(a => new FilaAnotacion(a.Id, a.EstudianteId, a.Al, a.Tipo, a.Detalle, a.Fecha, nombres.GetValueOrDefault(a.DocenteId, "—"))).ToList());
     }
 
+    // ================================================================ Leccionario del curso
+    public sealed record FilaLeccionario(DateOnly Dia, TimeSpan Inicio, string Asignatura, string? Profesor, RegistroLeccionario? Registro, bool HuboClase);
+
+    /// <summary>Semana del curso: cada clase del horario con lo que se vio. "Sin registro" solo en clases que ya pasaron y tuvieron lista.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Leccionario(int cursoId, DateOnly? semana)
+    {
+        var curso = await CursoVisibleAsync(cursoId);
+        if (curso == null) return RedirectToAction("AccesoDenegado", "Account");
+        var dia = semana ?? AsistenciaController.Hoy;
+        var lunes = dia.AddDays(-(((int)dia.DayOfWeek + 6) % 7));
+        var viernes = lunes.AddDays(4);
+        var fl = AsistenciaController.DiaUtc(lunes); var fv = AsistenciaController.DiaUtc(viernes);
+        var horario = await _context.ClasesHorario.AsNoTracking().Include(c => c.Bloque).Include(c => c.Profesor)
+            .Where(c => c.CursoId == cursoId && c.Bloque != null).ToListAsync();
+        var regs = await _context.RegistrosLeccionario.AsNoTracking().Where(r => r.CursoId == cursoId && r.Fecha >= fl && r.Fecha <= fv).ToListAsync();
+        var conLista = (await _context.Asistencias.AsNoTracking().Where(a => a.CursoId == cursoId && a.Fecha >= fl && a.Fecha <= fv)
+            .Select(a => new { a.Fecha, a.BloqueJornadaId }).Distinct().ToListAsync()).Select(x => (x.Fecha, x.BloqueJornadaId)).ToHashSet();
+        var autores = regs.Select(r => r.ProfesorId).Distinct().ToList();
+        var nombres = await _context.Usuarios.AsNoTracking().Where(u => autores.Contains(u.Id)).Select(u => new { u.Id, N = u.Nombre + " " + u.Apellido }).ToDictionaryAsync(u => u.Id, u => u.N);
+        var filas = new List<FilaLeccionario>();
+        for (var d = lunes; d <= viernes; d = d.AddDays(1))
+        {
+            var fd = AsistenciaController.DiaUtc(d);
+            var dow = (int)d.DayOfWeek;
+            foreach (var c in horario.Where(c => c.Dia == dow).OrderBy(c => c.Bloque!.HoraInicio))
+            {
+                if (string.IsNullOrWhiteSpace(c.Asignatura)) continue;
+                var r = regs.FirstOrDefault(x => x.BloqueJornadaId == c.BloqueJornadaId && x.Fecha == fd);
+                var prof = r != null ? nombres.GetValueOrDefault(r.ProfesorId) : c.Profesor == null ? null : c.Profesor.Nombre + " " + c.Profesor.Apellido;
+                filas.Add(new FilaLeccionario(d, c.Bloque!.HoraInicio, c.Asignatura, prof, r, conLista.Contains((fd, c.BloqueJornadaId))));
+            }
+        }
+        ViewBag.Curso = curso;
+        ViewBag.Lunes = lunes;
+        return View(filas);
+    }
+
     // ================================================================ Retiros del curso
     [HttpGet]
     public async Task<IActionResult> Retiros(int cursoId)

@@ -19,6 +19,12 @@
     var retiros = ViewBag.Retiros as List<RetiroEstudiante> ?? new();
     var avisos = ViewBag.AvisosRetiro as List<AvisoRetiro> ?? new();
     var accesos = ViewBag.AccesosFicha as List<(DateTime FechaUtc, string Quien)>;
+    var citasCol = ViewBag.CitacionesColegio as List<Citacion> ?? new();
+    var citadores = ViewBag.Citadores as Dictionary<int, string> ?? new();
+    bool puedeCitar = ViewBag.PuedeCitar == true;
+    _ = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var yoFicha);
+    bool supervisa = User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin");
+    var hoyFicha = Auka.Web.Controllers.AsistenciaController.Hoy;
     var docs = (Model.DocumentosPendientes ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries);
     var curso = Model.Curso != null ? $"{Model.Curso.Nombre} {Model.Curso.Letra}".Trim() : "Sin curso";
     var ini = (u.Nombre.Length > 0 ? u.Nombre[..1] : "") + (u.Apellido.Length > 0 ? u.Apellido[..1] : "");
@@ -237,6 +243,71 @@
                 <div class="col-md-2"><input name="telefono" class="form-control form-control-sm" placeholder="Teléfono" maxlength="20" /></div>
                 <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">➕ Autorizar</button></div>
             </form>
+        }
+    </div>
+
+    <!-- Citaciones formales al apoderado/a -->
+    <div class="au-card fi-sec" id="citaciones">
+        <h3>📅 Citaciones al apoderado/a <a href="/CitacionFormal">Ver todas</a></h3>
+        @if (citasCol.Count == 0) { <p class="text-muted">Sin citaciones del colegio.</p> }
+        @foreach (var ct in citasCol)
+        {
+            var gestiona = ct.CreadaPorId == yoFicha || supervisa;
+            var abierta = ct.Estado is EstadoCitacion.Pendiente or EstadoCitacion.Confirmada or EstadoCitacion.OtraFecha;
+            <div class="py-2 border-bottom">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <b>@Auka.Web.Controllers.CitacionFormalController.Cuando(ct)</b>
+                    @if (ct.Obligatoria) { <span class="au-chip sol">Obligatoria</span> }
+                    <span class="au-chip @(ct.Estado == EstadoCitacion.Realizada ? "teal" : "")">@(Auka.Web.Services.Citaciones.Estado(ct.Estado))</span>
+                    @if (ct.Reprogramaciones > 0) { <small class="text-muted">Reprogramada @ct.Reprogramaciones @(ct.Reprogramaciones == 1 ? "vez" : "veces")</small> }
+                </div>
+                <div class="small">@ct.Motivo <span class="text-muted">· citó @citadores.GetValueOrDefault(ct.CreadaPorId, "—")</span></div>
+                @if (ct.Estado == EstadoCitacion.OtraFecha && ct.FechaPropuesta != null)
+                {
+                    <div class="small text-primary">Propone el @ct.FechaPropuesta.Value.ToString("dd-MM")@(ct.HoraPropuesta != null ? " a las " + ct.HoraPropuesta.Value.ToString("HH:mm") : "")@(string.IsNullOrEmpty(ct.Respuesta) ? "" : " · " + ct.Respuesta)</div>
+                }
+                @if (gestiona && abierta)
+                {
+                    <div class="d-flex flex-wrap gap-2 mt-1">
+                        @if (ct.Fecha <= hoyFicha)
+                        {
+                            <form method="post" action="/CitacionFormal/Resultado" class="m-0">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@ct.Id" /><input type="hidden" name="asistio" value="true" /><button class="btn btn-success btn-sm">✅ Asistió</button></form>
+                            <form method="post" action="/CitacionFormal/Resultado" class="m-0">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@ct.Id" /><input type="hidden" name="asistio" value="false" /><button class="btn btn-outline-danger btn-sm">❌ No asistió</button></form>
+                        }
+                        @if (ct.Estado == EstadoCitacion.OtraFecha && ct.FechaPropuesta != null)
+                        {
+                            <form method="post" action="/CitacionFormal/AceptarPropuesta" class="m-0">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@ct.Id" /><button class="btn btn-primary btn-sm">Aceptar su fecha</button></form>
+                        }
+                        <details class="m-0">
+                            <summary class="btn btn-outline-secondary btn-sm">🔁 Reprogramar</summary>
+                            <form method="post" action="/CitacionFormal/Reprogramar" class="d-flex gap-2 flex-wrap mt-1">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@ct.Id" />
+                                <input type="date" name="fecha" class="form-control form-control-sm" style="width:auto" min="@hoyFicha.ToString("yyyy-MM-dd")" required aria-label="Nueva fecha" />
+                                <input type="time" name="hora" class="form-control form-control-sm" style="width:auto" required aria-label="Nueva hora" />
+                                <input name="lugar" class="form-control form-control-sm" style="width:160px" maxlength="120" placeholder="Lugar (si cambia)" />
+                                <button class="btn btn-primary btn-sm">Guardar</button>
+                            </form>
+                        </details>
+                        <form method="post" action="/CitacionFormal/Cancelar" class="m-0" onsubmit="return confirm('¿Cancelar la citación? Se avisa al apoderado/a.');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@ct.Id" /><button class="btn btn-link btn-sm text-danger">Cancelar</button></form>
+                    </div>
+                }
+            </div>
+        }
+        @if (puedeCitar)
+        {
+            <details class="mt-2">
+                <summary class="fw-bold small">➕ Citar al apoderado/a (obligatoria)</summary>
+                <form method="post" action="/CitacionFormal/Crear" class="row g-2 mt-1">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="estudianteId" value="@Model.Id" />
+                    <div class="col-md-3"><input type="date" name="fecha" class="form-control form-control-sm" min="@hoyFicha.ToString("yyyy-MM-dd")" required aria-label="Fecha" /></div>
+                    <div class="col-md-2"><input type="time" name="hora" class="form-control form-control-sm" required aria-label="Hora" /></div>
+                    <div class="col-md-3"><input name="lugar" class="form-control form-control-sm" maxlength="120" placeholder="Lugar (ej.: sala de profesores)" /></div>
+                    <div class="col-md-4"><input name="motivo" class="form-control form-control-sm" maxlength="500" required placeholder="Motivo" /></div>
+                    <div class="col-12"><button class="btn btn-primary btn-sm">📅 Enviar citación</button> <small class="text-muted ms-2">Le llega al apoderado/a en AUKA y por correo. El día anterior recibe un recordatorio.</small></div>
+                </form>
+            </details>
         }
     </div>
 

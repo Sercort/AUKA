@@ -1,0 +1,28 @@
+@* Auka.Web/Views/Leccionario/Alumno.cshtml — el alumno/a ve lo que se vio en cada asignatura (últimas 2 semanas) *@
+@{
+    ViewData["Title"] = "Lo que se vio en clases";
+    var lista = ViewBag.Lista as List<Auka.Web.Controllers.LeccionarioController.VistaAlumnoVm> ?? new();
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    var hoy = Auka.Web.Controllers.AsistenciaController.Hoy;
+}
+<div class="au-head" style="background:linear-gradient(120deg,#0f8a99,#1fb5c5 60%,#3fdada)">
+    <div class="ico">📝</div>
+    <div class="txt"><h2>Lo que se vio en clases</h2><p>Lo que escribió cada profesor/a. Si faltaste, aquí ves qué se pasó para ponerte al día.</p></div>
+    <div class="acc"><a href="/Alumno">‹ Inicio</a></div>
+</div>
+@if (lista.Count == 0)
+{
+    <div class="au-card p-4 text-muted">Tus profesores/as aún no han escrito lo que se vio en las últimas 2 semanas.</div>
+}
+@foreach (var g in lista.GroupBy(x => x.Dia))
+{
+    <h6 class="fw-bold mt-3 text-capitalize">@(g.Key == hoy ? "Hoy, " : "")@g.Key.ToString("dddd d 'de' MMMM", cl)</h6>
+    @foreach (var x in g)
+    {
+        <div class="au-card p-3 mb-2">
+            <b>@x.Asignatura</b> <small class="text-muted">· @x.Inicio.ToString("hh\\:mm")</small>
+            <div>@x.Contenido</div>
+            @if (!string.IsNullOrEmpty(x.Actividad)) { <small class="text-muted">Actividad: @x.Actividad</small> }
+        </div>
+    }
+}

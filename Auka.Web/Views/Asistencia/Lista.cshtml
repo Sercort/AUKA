@@ -12,6 +12,8 @@
     bool vencida = ViewBag.Vencida == true;
     bool esSuya = ViewBag.EsSuya == true;
     bool esUtp = ViewBag.EsUtp == true;
+    var lec = ViewBag.Leccionario as RegistroLeccionario;
+    bool escribeLec = esSuya || esUtp;
     var cl = System.Globalization.CultureInfo.GetCultureInfo("es-CL");
     ViewData["Title"] = "Lista " + curso.Nombre + " " + curso.Letra;
     var ahora = DateTime.Now.ToString("HH:mm");
@@ -79,6 +81,12 @@ else if (yaTomada)
     <input type="hidden" name="bloqueId" value="@bloque.Id" />
     <input type="hidden" name="fecha" value="@dia.ToString("yyyy-MM-dd")" />
     <input type="hidden" name="finalizar" value="false" id="lsFin" />
+    @if (puede && escribeLec)
+    {
+        @* Se copian desde el recuadro "¿Qué se vio hoy?" al guardar o finalizar: así basta con apretar Finalizar *@
+        <input type="hidden" name="lec_contenido" id="lsLecC" value="@lec?.Contenido" />
+        <input type="hidden" name="lec_actividad" id="lsLecA" value="@lec?.Actividad" />
+    }
     @{ var i = 0; }
     @foreach (var f in Model)
     {
@@ -114,6 +122,46 @@ else if (yaTomada)
     }
 </form>
 
+@* "¿Qué se vio hoy?" (leccionario): se puede escribir antes, durante o después; finalizar la clase no lo cierra *@
+<div class="au-card p-3 mt-3" id="lecCard">
+    <h5 class="fw-bold mb-1">📝 ¿Qué se vio hoy?</h5>
+    @if (escribeLec)
+    {
+        <p class="small text-muted mb-2">
+            No es obligatorio y tus alumnos/as lo ven desde hoy.
+            @if (puede)
+            {
+                <span>Se guarda junto con la lista al apretar <b>Guardar</b> o <b>Finalizar clase</b>, o solo con el botón de aquí.</span>
+            }
+            else
+            {
+                <span>La lista ya está cerrada: aquí puedes escribir o corregir lo que se vio cuando quieras (por ejemplo, al final del día). Esto nunca toca la asistencia.</span>
+            }
+        </p>
+        <form method="post" action="/Leccionario/Guardar" id="lecForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="cursoId" value="@curso.Id" />
+            <input type="hidden" name="bloqueId" value="@bloque.Id" />
+            <input type="hidden" name="fecha" value="@dia.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="volver" value="lista" />
+            <div class="row g-2">
+                <div class="col-md-6"><textarea name="contenido" id="lecC" class="form-control" rows="2" maxlength="1000" placeholder="¿Qué se vio? Ej.: Ecuaciones de primer grado (OA 3)">@lec?.Contenido</textarea></div>
+                <div class="col-md-4"><textarea name="actividad" id="lecA" class="form-control" rows="2" maxlength="1000" placeholder="Actividad (opcional). Ej.: guía 4, ejercicios 1 al 10">@lec?.Actividad</textarea></div>
+                <div class="col-md-2 d-grid"><button class="btn btn-outline-primary">💾 Guardar solo esto</button></div>
+            </div>
+        </form>
+    }
+    else if (lec != null)
+    {
+        <div>@lec.Contenido</div>
+        @if (!string.IsNullOrEmpty(lec.Actividad)) { <small class="text-muted">Actividad: @lec.Actividad</small> }
+    }
+    else
+    {
+        <p class="small text-muted mb-0">El profesor/a aún no escribe lo que se vio en esta clase.</p>
+    }
+</div>
+
 <script>
     (function () {
         var f = document.getElementById('lsForm');
@@ -131,9 +179,18 @@ else if (yaTomada)
         f.addEventListener('change', pintar);
         var todos = document.getElementById('lsTodos');
         if (todos) todos.addEventListener('click', function () { f.querySelectorAll('input[value="0"]').forEach(function (r) { r.checked = true; }); pintar(); });
+        // Copia lo escrito en "¿Qué se vio hoy?" a la lista, para que se guarde junto con ella
+        function copiarLec() {
+            var c = document.getElementById('lecC'), a = document.getElementById('lecA');
+            var hc = document.getElementById('lsLecC'), ha = document.getElementById('lsLecA');
+            if (c && hc) hc.value = c.value;
+            if (a && ha) ha.value = a.value;
+        }
+        f.addEventListener('submit', copiarLec);
         var fin = document.getElementById('lsFinalizar');
         if (fin) fin.addEventListener('click', function () {
             if (!f.reportValidity()) return;
+            copiarLec();
             if (!confirm('¿Finalizar la clase? Después ya no podrás modificar la lista (solo la UTP).')) return;
             document.getElementById('lsFin').value = 'true';
             f.submit();

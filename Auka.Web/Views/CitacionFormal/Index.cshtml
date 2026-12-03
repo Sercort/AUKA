@@ -1,0 +1,41 @@
+@* Auka.Web/Views/CitacionFormal/Index.cshtml — citaciones formales del colegio: mías (o todas, para dirección, UTP e inspectoría) *@
+@model List<Auka.Web.Controllers.CitacionFormalController.FilaCitacion>
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@{
+    ViewData["Title"] = "Citaciones";
+    bool todas = ViewBag.Todas == true;
+    var hoy = AsistenciaController.Hoy;
+    var porMarcar = Model.Where(f => f.C.Fecha < hoy && f.C.Estado is EstadoCitacion.Pendiente or EstadoCitacion.Confirmada).ToList();
+    var proximas = Model.Where(f => f.C.Fecha >= hoy && f.C.Estado is EstadoCitacion.Pendiente or EstadoCitacion.Confirmada or EstadoCitacion.OtraFecha).OrderBy(f => f.C.Fecha).ThenBy(f => f.C.Hora).ToList();
+    var otras = Model.Except(porMarcar).Except(proximas).ToList();
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#8a5200,#fb8500 60%,#ffb703)">
+    <div class="ico">📅</div>
+    <div class="txt"><h2>Citaciones al apoderado/a</h2><p>@(todas ? "Todas las citaciones formales del colegio." : "Las citaciones que hiciste.") Para citar, entra a la ficha del alumno/a. Después de la fecha, marca si asistió.</p></div>
+</div>
+
+@{
+    void Lista(string titulo, List<CitacionFormalController.FilaCitacion> l, string vacio)
+    {
+        <h5 class="fw-bold mt-3">@titulo (@l.Count)</h5>
+        if (l.Count == 0) { <div class="au-card p-3 text-muted mb-2">@vacio</div> }
+        foreach (var f in l)
+        {
+            <a href="/Cursos/Ficha/@f.C.EstudianteId#citaciones" class="au-card p-3 mb-2 d-block text-decoration-none" style="color:inherit">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <b>@f.Alumno</b><span class="text-muted">· @f.Curso</span>
+                    <span class="ms-auto au-chip">@Auka.Web.Services.Citaciones.Estado(f.C.Estado)</span>
+                </div>
+                <div class="small">@CitacionFormalController.Cuando(f.C) · @f.C.Motivo</div>
+                @if (todas) { <small class="text-muted">Citó @f.CreadaPor</small> }
+            </a>
+        }
+    }
+}
+@{ Lista("⏰ Por marcar si asistió", porMarcar, "Nada pendiente de marcar."); }
+@{ Lista("📅 Próximas", proximas, "No hay citaciones próximas."); }
+@{ Lista("🕓 Anteriores", otras, "Aún no hay citaciones anteriores."); }

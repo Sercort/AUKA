@@ -1,5 +1,5 @@
 ﻿@* Auka.Web/Views/Shared/_LibroTabs.cshtml — pestañas del libro de clases de un curso.
-   Uso: @await Html.PartialAsync("_LibroTabs", (cursoId, "nomina"))  ·  activa: nomina, asistencia, notas, hoja, retiros, final *@
+   Uso: @await Html.PartialAsync("_LibroTabs", (cursoId, "nomina"))  ·  activa: nomina, asistencia, notas, hoja, leccionario, retiros, final *@
 @model (int CursoId, string Activa)
 @{
     var id = Model.CursoId;
@@ -11,6 +11,7 @@
         ("asistencia", "✅ Asistencia", $"/Asistencia/Curso/{id}", veAsistencia),
         ("notas", "📊 Notas", $"/Notas/Libro?cursoId={id}", veNotas),
         ("hoja", "📒 Hoja de vida", $"/Libro/HojaVida?cursoId={id}", true),
+        ("leccionario", "📝 Leccionario", $"/Libro/Leccionario?cursoId={id}", true),
         ("retiros", "🚪 Retiros", $"/Libro/Retiros?cursoId={id}", true),
         ("final", "🎓 Situación final", $"/SituacionFinal?cursoId={id}", true),
     };

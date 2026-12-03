@@ -1,0 +1,52 @@
+@* Auka.Web/Views/Leccionario/Index.cshtml — mis clases de la semana con "¿Qué se vio?" (escribir después o dejarlo programado) *@
+@model List<Auka.Web.Controllers.LeccionarioController.ClaseVm>
+@{
+    ViewData["Title"] = "Leccionario";
+    var lunes = (DateOnly)ViewBag.Lunes;
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    var hoy = Auka.Web.Controllers.AsistenciaController.Hoy;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#16325c,#2459b0 60%,#4a7fd6)">
+    <div class="ico">📝</div>
+    <div class="txt"><h2>Leccionario · ¿Qué se vio?</h2><p>Escribe lo que se vio en cada clase: antes (queda programado), durante o al final del día. No toca la asistencia y no es obligatorio. Tus alumnos/as lo ven desde el mismo día.</p></div>
+    <div class="acc"><a href="/Asistencia">✅ Asistencia</a></div>
+</div>
+
+<div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+    <a class="btn btn-outline-primary btn-sm" href="?semana=@lunes.AddDays(-7).ToString("yyyy-MM-dd")">‹ Semana anterior</a>
+    <b class="px-2">Semana del @lunes.ToString("d 'de' MMMM", cl)</b>
+    <a class="btn btn-outline-primary btn-sm" href="?semana=@lunes.AddDays(7).ToString("yyyy-MM-dd")">Semana siguiente ›</a>
+    <a class="btn btn-link btn-sm" href="/Leccionario">Hoy</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="au-card p-4 text-muted">No tienes clases esta semana en tu horario.</div>
+}
+@foreach (var g in Model.GroupBy(c => c.Dia))
+{
+    <h6 class="fw-bold mt-3 text-capitalize">@g.Key.ToString("dddd d 'de' MMMM", cl) @(g.Key == hoy ? "· hoy" : "")</h6>
+    @foreach (var c in g)
+    {
+        var r = c.Registro;
+        <form method="post" action="/Leccionario/Guardar" class="au-card p-3 mb-2" style="border-left:5px solid @(r != null ? "#2bb673" : "#d6dde8")">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="cursoId" value="@c.CursoId" />
+            <input type="hidden" name="bloqueId" value="@c.BloqueId" />
+            <input type="hidden" name="fecha" value="@c.Dia.ToString("yyyy-MM-dd")" />
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                <b>@c.Inicio.ToString("hh\\:mm")–@c.Fin.ToString("hh\\:mm") · @c.Asignatura · @c.Curso</b>
+                @if (c.Reemplazo) { <span class="au-chip sol">Reemplazo</span> }
+                <span class="ms-auto small text-muted">@(r == null ? "Sin registro" : c.Dia > hoy ? "📅 Programado" : "✅ Registrado")</span>
+            </div>
+            <div class="row g-2">
+                <div class="col-md-6"><textarea name="contenido" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="¿Qué se vio? Ej.: Ecuaciones de primer grado (OA 3)">@r?.Contenido</textarea></div>
+                <div class="col-md-4"><textarea name="actividad" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Actividad (opcional). Ej.: guía 4, ejercicios 1 al 10">@r?.Actividad</textarea></div>
+                <div class="col-md-2 d-grid"><button class="btn btn-primary btn-sm">💾 Guardar</button></div>
+            </div>
+        </form>
+    }
+}

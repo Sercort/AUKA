@@ -570,6 +570,14 @@ public class CursosController : Controller
         ViewBag.AvisosRetiro = await _context.AvisosRetiro.AsNoTracking().Where(a => a.EstudianteId == id && !a.Anulado && a.Fecha >= hoy)
             .OrderBy(a => a.Fecha).ToListAsync();
 
+        // Citaciones formales del colegio al apoderado/a (no las del equipo psicosocial, que son confidenciales)
+        var citas = await _context.Citaciones.AsNoTracking().Where(c => c.EstudianteId == id && c.Origen == CitacionFormalController.Origen)
+            .OrderByDescending(c => c.Fecha).ThenByDescending(c => c.Hora).Take(15).ToListAsync();
+        var citadores = citas.Select(c => c.CreadaPorId).Distinct().ToList();
+        ViewBag.CitacionesColegio = citas;
+        ViewBag.Citadores = await _context.Usuarios.AsNoTracking().Where(u => citadores.Contains(u.Id)).Select(u => new { u.Id, N = u.Nombre + " " + u.Apellido }).ToDictionaryAsync(u => u.Id, u => u.N);
+        ViewBag.PuedeCitar = await CitacionFormalController.PuedeCitarAsync(_context, User, id);
+
         // Quién abrió la ficha: lo ve solo dirección (director/a y administrador/a), al final de la ficha
         if (User.IsInRole("Director") || User.IsInRole("SuperAdmin"))
         {
