@@ -83,6 +83,11 @@
                             </li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" asp-controller="Account" asp-action="CambiarPassword">🔑 Cambiar contraseña</a></li>
+                            @if (!string.IsNullOrEmpty(colegioNombre))
+                            {
+                                <li><a class="dropdown-item" asp-controller="Documentos" asp-action="Index">📄 Documentos del colegio</a></li>
+                            }
+                            <li><a class="dropdown-item" asp-controller="Documentos" asp-action="Normativa">⚖️ Normativa en AUKA</a></li>
                             <li><a class="dropdown-item" asp-controller="Legal" asp-action="Privacidad">🛡️ Privacidad</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
@@ -134,6 +139,14 @@
                     @if (User.IsInRole("Docente") || User.IsInRole("UTP") || User.IsInRole("Inspector") || User.IsInRole("Director") || User.IsInRole("SuperAdmin"))
                     {
                         <a class="@on("CitacionFormal", "")" asp-controller="CitacionFormal" asp-action="Index">📅 Citaciones</a>
+                    }
+                    @if (User.IsInRole("Docente") || User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin") || User.IsInRole("Estudiante"))
+                    {
+                        <a class="@on("Aula", "")" asp-controller="Aula" asp-action="Index">📚 Aula</a>
+                    }
+                    else if (User.IsInRole("Apoderado"))
+                    {
+                        <a class="@on("Aula", "")" asp-controller="Aula" asp-action="Familia">📚 Tareas y pruebas</a>
                     }
                     <a class="@on("Talleres", "")" asp-controller="Talleres" asp-action="Index">🌟 Clubes</a>
                     <a class="@on("Horarios", "")" asp-controller="Horarios" asp-action="Index">🗓️ Horarios</a>

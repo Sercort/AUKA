@@ -70,7 +70,7 @@ public class EvaluacionesController : Controller
         return View("Cursos");
     }
 
-    public sealed record ItemEval(int Id, DateTime Fecha, string Asignatura, string Titulo, string? Tipo, string? Contenido, bool PuedeEditar, int Notas);
+    public sealed record ItemEval(int Id, DateTime Fecha, string Asignatura, string Titulo, string? Tipo, string? Contenido, bool PuedeEditar, int Notas, string? Criterios = null, decimal Ponderacion = 1m);
 
     /// <summary>Calendario de un curso, por mes. Lo programado aparece también en el libro de notas.</summary>
     private async Task<IActionResult> Curso(int cursoId)
@@ -81,14 +81,14 @@ public class EvaluacionesController : Controller
         var misRamos = await RamosQuePuedeAsync(cursoId);
         var lista = await _context.Evaluaciones.AsNoTracking().Include(e => e.Asignatura)
             .Where(e => e.CursoId == cursoId || (e.Asignatura != null && e.Asignatura.CursoId == cursoId))
-            .OrderBy(e => e.Fecha).Select(e => new { e.Id, e.Fecha, Ramo = e.Asignatura != null ? e.Asignatura.Nombre : "", e.Titulo, e.Descripcion, e.Contenido, N = e.Calificaciones.Count })
+            .OrderBy(e => e.Fecha).Select(e => new { e.Id, e.Fecha, Ramo = e.Asignatura != null ? e.Asignatura.Nombre : "", e.Titulo, e.Descripcion, e.Contenido, e.Criterios, e.Ponderacion, N = e.Calificaciones.Count })
             .ToListAsync();
         ViewBag.Curso = curso;
         ViewBag.Ramos = misRamos;
         ViewBag.Tipos = Tipos;
         ViewBag.PuedeProgramar = misRamos.Count > 0;
         return View("Index", lista.Select(e => new ItemEval(e.Id, e.Fecha, e.Ramo, e.Titulo, e.Descripcion, e.Contenido,
-            misRamos.Any(r => Csv.Clave(r) == Csv.Clave(e.Ramo)), e.N)).ToList());
+            misRamos.Any(r => Csv.Clave(r) == Csv.Clave(e.Ramo)), e.N, e.Criterios, e.Ponderacion)).ToList());
     }
 
     /// <summary>Ramos del curso que esta persona puede programar: la UTP todos; el docente los que hace en ese curso.</summary>
@@ -119,7 +119,7 @@ public class EvaluacionesController : Controller
     // ================================================================ Programar / quitar
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Programar(int cursoId, string? ramo, string? titulo, DateOnly? fecha, string? tipo, string? contenido)
+    public async Task<IActionResult> Programar(int cursoId, string? ramo, string? titulo, DateOnly? fecha, string? tipo, string? contenido, string? criterios)
     {
         var curso = await _context.Cursos.FirstOrDefaultAsync(c => c.Id == cursoId);
         if (curso == null) return NotFound();
@@ -131,10 +131,70 @@ public class EvaluacionesController : Controller
         {
             Titulo = titulo.Trim()[..Math.Min(titulo.Trim().Length, 60)], AsignaturaId = asig.Id, CursoId = cursoId,
             Fecha = DateTime.SpecifyKind(fecha.Value.ToDateTime(new TimeOnly(12, 0)), DateTimeKind.Utc),
-            Descripcion = Tipos.Contains(tipo) ? tipo : null, Contenido = string.IsNullOrWhiteSpace(contenido) ? null : contenido.Trim()[..Math.Min(contenido.Trim().Length, 500)]
+            Descripcion = Tipos.Contains(tipo) ? tipo : null, Contenido = string.IsNullOrWhiteSpace(contenido) ? null : contenido.Trim()[..Math.Min(contenido.Trim().Length, 500)],
+            Criterios = string.IsNullOrWhiteSpace(criterios) ? null : criterios.Trim()[..Math.Min(criterios.Trim().Length, 2000)]
         });
         await _context.SaveChangesAsync();
         TempData["SuccessMessage"] = $"📝 {titulo} de {ramo} programada para el {fecha:dd-MM-yyyy}. Ya aparece también en el libro de notas.";
+        if (await AvisoDelDiaAsync(cursoId, fecha.Value, null) is string aviso) TempData["Aviso"] = aviso;
+        return RedirectToAction(nameof(Index), new { cursoId });
+    }
+
+    /// <summary>Si el curso ya llegó al máximo de pruebas de ese día (lo fija la UTP), devuelve el aviso. No bloquea.</summary>
+    private async Task<string?> AvisoDelDiaAsync(int cursoId, DateOnly dia, int? sinContar)
+    {
+        var max = await _context.Colegios.AsNoTracking().Where(c => c.Id == ColegioId()).Select(c => c.MaxPruebasDia).FirstOrDefaultAsync();
+        if (max <= 0) max = 2;
+        var f = AsistenciaController.DiaUtc(dia);
+        var n = await _context.Evaluaciones.CountAsync(e => e.CursoId == cursoId && e.Fecha == f && e.Id != sinContar);
+        return n > max ? $"⚠️ Ojo: el curso queda con {n} evaluaciones el {dia:dd-MM-yyyy} y la UTP fijó un máximo de {max} por día. Se guardó igual; considera moverla." : null;
+    }
+
+    /// <summary>
+    /// Cambia la fecha o la ponderación de una evaluación ya programada. Se pide motivo, queda registrado (quién, cuándo, antes y después)
+    /// y se avisa en AUKA a los alumnos/as del curso y a sus apoderados/as (Decreto 67: informar formas y criterios de evaluación).
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reprogramar(int id, DateOnly? fecha, string? ponderacion, string? criterios, string? motivo)
+    {
+        var ev = await _context.Evaluaciones.Include(e => e.Asignatura).FirstOrDefaultAsync(e => e.Id == id);
+        if (ev?.Asignatura == null) return NotFound();
+        var cursoId = ev.Asignatura.CursoId;
+        if (!(await RamosQuePuedeAsync(cursoId)).Any(r => Csv.Clave(r) == Csv.Clave(ev.Asignatura.Nombre))) return RedirectToAction("AccesoDenegado", "Account");
+        var nuevaFecha = fecha != null ? AsistenciaController.DiaUtc(fecha.Value) : ev.Fecha;
+        var nuevaPond = ev.Ponderacion;
+        if (!string.IsNullOrWhiteSpace(ponderacion))
+        {
+            if (!decimal.TryParse(ponderacion.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var p) || p <= 0 || p > 100)
+            { TempData["Error"] = "La ponderación debe ser un número mayor que 0 y hasta 100."; return RedirectToAction(nameof(Index), new { cursoId }); }
+            nuevaPond = p;
+        }
+        var nuevosCriterios = string.IsNullOrWhiteSpace(criterios) ? null : criterios.Trim()[..Math.Min(criterios.Trim().Length, 2000)];
+        var cambiaFecha = nuevaFecha != ev.Fecha; var cambiaPond = nuevaPond != ev.Ponderacion;
+        var cambiaCriterios = nuevosCriterios != ev.Criterios;
+        if (!cambiaFecha && !cambiaPond && !cambiaCriterios) { TempData["Error"] = "No cambiaste nada."; return RedirectToAction(nameof(Index), new { cursoId }); }
+        motivo = (motivo ?? "").Trim();
+        if ((cambiaFecha || cambiaPond) && motivo.Length < 5) { TempData["Error"] = "Escribe el motivo del cambio de fecha o ponderación: se les informa al curso y a los apoderados/as."; return RedirectToAction(nameof(Index), new { cursoId }); }
+        if (cambiaFecha || cambiaPond)
+            _context.CambiosEvaluacion.Add(new CambioEvaluacion { EvaluacionId = ev.Id, FechaAnterior = ev.Fecha, FechaNueva = nuevaFecha, PonderacionAnterior = ev.Ponderacion, PonderacionNueva = nuevaPond,
+                Motivo = motivo[..Math.Min(motivo.Length, 300)], PorId = UsuarioId(), Utc = DateTime.UtcNow });
+        var antes = ev.Fecha;
+        ev.Fecha = nuevaFecha; ev.Ponderacion = nuevaPond; ev.Criterios = nuevosCriterios;
+        if (cambiaFecha || cambiaPond)
+        {
+            var detalle = (cambiaFecha ? $"nueva fecha {nuevaFecha:dd-MM-yyyy} (antes {antes:dd-MM-yyyy})" : "")
+                + (cambiaFecha && cambiaPond ? "; " : "") + (cambiaPond ? $"nueva ponderación {nuevaPond:0.##}" : "") + $". Motivo: {motivo}";
+            var alumnos = await _context.Estudiantes.AsNoTracking().Where(e => e.CursoId == cursoId).Select(e => new { e.Id, e.UsuarioId }).ToListAsync();
+            var ids = alumnos.Select(a => a.Id).ToList();
+            var apoderados = await _context.EstudiantesApoderados.AsNoTracking().Where(x => ids.Contains(x.EstudianteId) && x.Apoderado != null).Select(x => x.Apoderado!.UsuarioId).Distinct().ToListAsync();
+            foreach (var uid in alumnos.Select(a => a.UsuarioId).Concat(apoderados).Distinct())
+                _context.Notificaciones.Add(new Notificacion { UsuarioId = uid, Titulo = $"🗓️ Cambio en {ev.Asignatura.Nombre}: {ev.Titulo}", Mensaje = detalle.Length > 400 ? detalle[..400] : detalle,
+                    Enlace = "/Evaluaciones", EstadoCorreo = EstadoEnvioCorreo.SinCorreo });
+        }
+        await _context.SaveChangesAsync();
+        TempData["SuccessMessage"] = cambiaFecha || cambiaPond ? "Cambio guardado y avisado al curso y a los apoderados/as." : "Criterios guardados.";
+        if (cambiaFecha && await AvisoDelDiaAsync(cursoId, DateOnly.FromDateTime(nuevaFecha), null) is string aviso) TempData["Aviso"] = aviso;
         return RedirectToAction(nameof(Index), new { cursoId });
     }
 

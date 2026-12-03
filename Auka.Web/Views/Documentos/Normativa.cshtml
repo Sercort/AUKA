@@ -1,0 +1,45 @@
+@* Auka.Web/Views/Documentos/Normativa.cshtml — Normativa en AUKA: qué norma, qué pide (en palabras simples) y dónde se cumple en AUKA *@
+@{
+    ViewData["Title"] = "Normativa en AUKA";
+    var filas = new (string Norma, string Pide, string Donde)[]
+    {
+        ("Decreto 67/2018 (Mineduc) · Evaluación, calificación y promoción",
+         "Los alumnos/as tienen derecho a conocer los criterios con que se les evalúa; el colegio informa a los apoderados/as las formas y criterios; el reglamento de evaluación se comunica a la comunidad y resguarda la vida personal y familiar; la promoción considera notas y asistencia.",
+         "Criterios en cada evaluación (alumno/a y apoderado/a) · Calendario de pruebas con aviso de cambios y motivo · Límite de pruebas por día y tareas por semana (UTP) · Documentos del colegio · Situación final y \"Mi año\" · Informe de la UTP y decisión del director/a."),
+        ("Ley General de Educación (DFL 2 de 2009), art. 10",
+         "Los padres, madres y apoderados/as tienen derecho a ser informados del rendimiento académico, del proceso educativo de sus hijos/as y del funcionamiento del colegio.",
+         "Portal de la familia: notas, asistencia, anotaciones, tareas con su estado, evaluaciones con criterios y lo que se vio en clases (leccionario) · Citaciones · Retiros."),
+        ("Decreto 327/2019 (Mineduc) · Derechos y deberes de los apoderados",
+         "Regula los derechos de los apoderados/as, entre ellos el acceso a la información sobre la educación de sus hijos/as.",
+         "Apoderado/a titular y suplente con su rol en cada hijo/a · Avisos en la plataforma y por correo · Pedir cita al profesor/a jefe."),
+        ("Ley 21.430 · Garantías y protección integral de la niñez",
+         "Interés superior del niño/a y derecho a ser oído en lo que le afecta.",
+         "Pedir ayuda (con o sin nombre) · Consultas al profesor/a · Señal de preocupación · Foro del curso sin mensajes privados entre alumnos/as (en preparación)."),
+        ("Ley 20.536 · Violencia escolar",
+         "Previene y aborda el acoso escolar, también por medios tecnológicos; los colegios tienen encargado/a de convivencia y protocolos.",
+         "Coordinador/a de Convivencia · Anotaciones · Pedir ayuda · Protocolos publicados en Documentos del colegio."),
+        ("Ley 19.628 y Ley 21.719 · Protección de datos personales",
+         "Protección reforzada de los datos de niños, niñas y adolescentes; acceso según el rol; trazabilidad y derechos de las personas sobre sus datos.",
+         "Cada rol ve solo lo suyo · Registro de quién abrió la ficha de un alumno/a · Archivos del aula fuera del sitio público, se descargan revisando quién los pide · Política de privacidad y aceptación al primer ingreso."),
+        ("Ley 21.643 (Ley Karin) · Acoso laboral, sexual y violencia en el trabajo",
+         "Protocolo de prevención, canal de denuncia y plazos de investigación para el personal.",
+         "Módulo para el personal (en preparación)."),
+        ("Superintendencia de Educación · Circular de registros de información (Res. Ex. 30/2021 y sus modificaciones)",
+         "Qué registros debe llevar el colegio (libro de clases, matrícula, asistencia, notas, anotaciones) y cómo deben quedar.",
+         "Libro de clases digital, asistencia por clase, leccionario, historial de cambios de notas con motivo · Revisión punto por punto en curso."),
+    };
+}
+<div class="au-head" style="background:linear-gradient(120deg,#334155,#475569 60%,#94a3b8)">
+    <div class="ico">⚖️</div>
+    <div class="txt"><h2>Normativa en AUKA</h2><p>Qué pide cada norma chilena, en palabras simples, y dónde se cumple en AUKA. AUKA ordena y recuerda; no reemplaza la asesoría legal del colegio.</p></div>
+    <div class="acc"><a href="/Documentos">📄 Documentos del colegio</a></div>
+</div>
+@foreach (var f in filas)
+{
+    <div class="au-card p-3 mb-2">
+        <div class="fw-bold">📘 @f.Norma</div>
+        <div class="small mt-1"><b>Qué pide:</b> @f.Pide</div>
+        <div class="small mt-1"><b>Dónde está en AUKA:</b> @f.Donde</div>
+    </div>
+}
+<p class="small text-muted mt-3">Fuentes: bcn.cl (Ley Chile), mineduc.cl, ayudamineduc.cl y supereduc.cl. Revisado en diciembre de 2026.</p>

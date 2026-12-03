@@ -1,0 +1,76 @@
+@* Auka.Web/Views/Aula/Index.cshtml — entrada al aula: mis asignaturas (alumno/a), mis aulas (profesor/a) o las de un curso (dirección, UTP, jefatura) *@
+@model List<Auka.Web.Controllers.AulaController.RamoVm>
+@using Auka.Web.Controllers
+@{
+    ViewData["Title"] = "Aula";
+    var titulo = ViewBag.Titulo as string ?? "Aula";
+    var lectura = ViewBag.CursoLectura is ValueTuple<int, string, List<AulaController.RamoVm>> cl ? cl : ((int, string, List<AulaController.RamoVm>)?)null;
+    var cursos = ViewBag.Cursos as List<OpcionVm>;
+    int? cursoId = ViewBag.CursoId;
+    bool alumno = User.IsInRole("Estudiante");
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#312e81,#4f46e5 60%,#818cf8)">
+    <div class="ico">📚</div>
+    <div class="txt"><h2>@titulo</h2><p>@(alumno ? "Unidades, materiales, tareas y consultas de cada asignatura. Si faltaste, aquí te pones al día." : "Unidades, materiales, tareas y consultas de cada asignatura, ordenadas por semana.")</p></div>
+    @if (User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin"))
+    {
+        <div class="acc"><a href="/Aula/Reglas">⚙️ Límites de pruebas y tareas</a></div>
+    }
+</div>
+
+@if (cursos != null)
+{
+    <form method="get" class="au-card p-3 mb-3 d-flex flex-wrap gap-2 align-items-center">
+        <label class="fw-bold" for="cursoSel">Ver el aula de un curso</label>
+        <select id="cursoSel" name="cursoId" class="form-select" style="max-width:260px" onchange="this.form.submit()">
+            <option value="">Elige un curso…</option>
+            @foreach (var c in cursos) { <option value="@c.Id" selected="@(c.Id == cursoId)">@c.Nombre</option> }
+        </select>
+        <noscript><button class="btn btn-primary">Ver</button></noscript>
+    </form>
+}
+
+@{
+    void Tarjetas(List<AulaController.RamoVm> l)
+    {
+        <div class="row g-3 mb-3">
+            @foreach (var r in l)
+            {
+                <div class="col-sm-6 col-lg-4">
+                    <a href="/Aula/Ramo/@r.Id" class="au-card p-3 h-100 d-block text-decoration-none" style="color:inherit">
+                        <div class="d-flex align-items-start gap-2">
+                            <div class="fs-3" aria-hidden="true">📘</div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold">@r.Nombre</div>
+                                <small class="text-muted">@(alumno ? (r.Profesor ?? "Profesor/a por asignar") : r.Curso + (r.Profesor != null ? " · " + r.Profesor : ""))</small>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1 mt-2">
+                            @if (r.Pendientes > 0) { <span class="au-chip" style="background:#fff4e5;color:#8a5200">📌 @r.Pendientes tarea(s) por entregar</span> }
+                            @if (r.Consultas > 0) { <span class="au-chip" style="background:#eef2ff;color:#3730a3">❓ @r.Consultas consulta(s) sin responder</span> }
+                            @if (r.Edita) { <span class="au-chip">✏️ Tú la editas</span> }
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    }
+}
+
+@if (Model.Count > 0)
+{
+    if (!alumno && lectura != null) { <h5 class="fw-bold">Mis asignaturas</h5> }
+    Tarjetas(Model);
+}
+else if (lectura == null)
+{
+    <div class="au-card p-4 text-muted">@(alumno ? "Tu curso aún no tiene asignaturas en el horario." : cursos != null ? "Elige un curso para ver sus aulas." : "No tienes asignaturas asignadas en el horario.")</div>
+}
+@if (lectura is var (cid, cnom, ramos) && ramos.Count > 0)
+{
+    <h5 class="fw-bold mt-2">@cnom <small class="text-muted fw-normal">· en modo lectura</small></h5>
+    Tarjetas(ramos);
+}

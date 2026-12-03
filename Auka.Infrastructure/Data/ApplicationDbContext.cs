@@ -77,6 +77,12 @@ public class ApplicationDbContext : DbContext
     public DbSet<AccesoFicha> AccesosFicha { get; set; } = null!;
     public DbSet<SolicitudMejoraNota> SolicitudesMejoraNota { get; set; } = null!;
     public DbSet<RegistroLeccionario> RegistrosLeccionario { get; set; } = null!;
+    public DbSet<UnidadAula> UnidadesAula { get; set; } = null!;
+    public DbSet<RecursoAula> RecursosAula { get; set; } = null!;
+    public DbSet<EntregaTarea> EntregasTarea { get; set; } = null!;
+    public DbSet<ConsultaAula> ConsultasAula { get; set; } = null!;
+    public DbSet<DocumentoColegio> DocumentosColegio { get; set; } = null!;
+    public DbSet<CambioEvaluacion> CambiosEvaluacion { get; set; } = null!;
     public DbSet<ApoyoRegistrado> ApoyosRegistrados { get; set; } = null!;
     public DbSet<SolicitudAyuda> SolicitudesAyuda { get; set; } = null!;
     public DbSet<SenalPreocupacion> SenalesPreocupacion { get; set; } = null!;
@@ -263,6 +269,64 @@ public class ApplicationDbContext : DbContext
             e.Property(x => x.Contenido).HasMaxLength(1000);
             e.Property(x => x.Actividad).HasMaxLength(1000);
         });
+        modelBuilder.Entity<UnidadAula>(e =>
+        {
+            e.ToTable("UnidadesAula");
+            e.HasIndex(x => new { x.CursoId, x.AsignaturaId });
+            e.Property(x => x.Titulo).HasMaxLength(120);
+            e.Property(x => x.Descripcion).HasMaxLength(1000);
+            e.Property(x => x.Visibilidad).HasMaxLength(12);
+        });
+        modelBuilder.Entity<RecursoAula>(e =>
+        {
+            e.ToTable("RecursosAula");
+            e.HasIndex(x => x.UnidadId);
+            e.HasIndex(x => new { x.CursoId, x.Tipo, x.FechaLimiteUtc });
+            e.Property(x => x.Tipo).HasMaxLength(10);
+            e.Property(x => x.Titulo).HasMaxLength(120);
+            e.Property(x => x.Descripcion).HasMaxLength(2000);
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.ArchivoRuta).HasMaxLength(300);
+            e.Property(x => x.ArchivoNombre).HasMaxLength(200);
+            e.Property(x => x.Visibilidad).HasMaxLength(12);
+        });
+        modelBuilder.Entity<EntregaTarea>(e =>
+        {
+            e.ToTable("EntregasTarea");
+            e.HasIndex(x => new { x.RecursoId, x.EstudianteId }).IsUnique();
+            e.HasIndex(x => x.EstudianteId);
+            e.Property(x => x.Texto).HasMaxLength(4000);
+            e.Property(x => x.ArchivoRuta).HasMaxLength(300);
+            e.Property(x => x.ArchivoNombre).HasMaxLength(200);
+            e.Property(x => x.Comentario).HasMaxLength(1000);
+        });
+        modelBuilder.Entity<ConsultaAula>(e =>
+        {
+            e.ToTable("ConsultasAula");
+            e.HasIndex(x => new { x.CursoId, x.AsignaturaId });
+            e.HasIndex(x => x.EstudianteId);
+            e.Property(x => x.Pregunta).HasMaxLength(1000);
+            e.Property(x => x.Respuesta).HasMaxLength(2000);
+        });
+        modelBuilder.Entity<DocumentoColegio>(e =>
+        {
+            e.ToTable("DocumentosColegio");
+            e.HasIndex(x => x.ColegioId);
+            e.Property(x => x.Titulo).HasMaxLength(120);
+            e.Property(x => x.Tipo).HasMaxLength(40);
+            e.Property(x => x.ArchivoRuta).HasMaxLength(300);
+            e.Property(x => x.ArchivoNombre).HasMaxLength(200);
+        });
+        modelBuilder.Entity<CambioEvaluacion>(e =>
+        {
+            e.ToTable("CambiosEvaluacion");
+            e.HasIndex(x => x.EvaluacionId);
+            e.Property(x => x.Motivo).HasMaxLength(300);
+            e.Property(x => x.PonderacionAnterior).HasPrecision(6, 2);
+            e.Property(x => x.PonderacionNueva).HasPrecision(6, 2);
+        });
+        modelBuilder.Entity<Evaluacion>(e => e.Property(x => x.Criterios).HasMaxLength(2000));
+        modelBuilder.Entity<Colegio>(e => { e.Property(x => x.MaxPruebasDia).HasDefaultValue(2); e.Property(x => x.MaxTareasSemana).HasDefaultValue(3); });
         modelBuilder.Entity<RegistroPsicosocial>(e =>
         {
             e.ToTable("RegistrosPsicosociales");

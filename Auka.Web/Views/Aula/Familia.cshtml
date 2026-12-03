@@ -1,0 +1,72 @@
+@* Auka.Web/Views/Aula/Familia.cshtml — el apoderado/a: tareas y su estado, evaluaciones con sus criterios (Decreto 67) y lo que se vio en clases *@
+@model Auka.Web.Controllers.AulaController.FamiliaAulaVm
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Tareas y evaluaciones";
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    var hoy = Auka.Web.Controllers.AsistenciaController.Hoy;
+    string Color(string e) => e.StartsWith("Entregada") ? "verde" : e == "Pendiente" ? "" : "sol";
+}
+<div class="au-head" style="background:linear-gradient(120deg,#312e81,#4f46e5 60%,#818cf8)">
+    <div class="ico">📚</div>
+    <div class="txt"><h2>Tareas y evaluaciones de @Model.Nombre</h2><p>@Model.Curso · Las tareas, cómo se evalúa cada prueba y lo que se vio en clases.</p></div>
+    <div class="acc"><a href="/Familia">‹ Inicio</a></div>
+</div>
+
+@if (Model.Hijos.Count > 1)
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @foreach (var h in Model.Hijos)
+        {
+            <a class="btn btn-sm @(h.Id == Model.EstudianteId ? "btn-primary" : "btn-outline-primary")" href="/Aula/Familia?estudianteId=@h.Id">@h.Nombre</a>
+        }
+    </div>
+}
+
+<section class="au-card p-3 mb-3">
+    <h5 class="fw-bold">📌 Tareas</h5>
+    @if (Model.Tareas.Count == 0) { <div class="text-muted small">No hay tareas en las últimas semanas.</div> }
+    @foreach (var t in Model.Tareas)
+    {
+        <div class="py-2 border-top d-flex flex-wrap gap-2 align-items-center">
+            <b>@t.Asignatura</b><span>@t.Titulo</span>
+            @if (t.Limite != null) { <small class="text-muted">hasta el @HoraChile.Texto(t.Limite.Value)</small> }
+            <span class="au-chip @Color(t.Estado) ms-auto">@t.Estado</span>
+        </div>
+    }
+</section>
+
+<section class="au-card p-3 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h5 class="fw-bold m-0">📝 Evaluaciones y cómo se evalúa</h5>
+        <span class="au-chip" title="Decreto 67/2018: el colegio informa a los apoderados/as las formas y criterios con que se evalúa.">📘 Decreto 67</span>
+    </div>
+    @if (Model.Evaluaciones.Count == 0) { <div class="text-muted small">No hay evaluaciones programadas.</div> }
+    @foreach (var e in Model.Evaluaciones)
+    {
+        var pasada = DateOnly.FromDateTime(e.Fecha) < hoy;
+        <div class="py-2 border-top @(pasada ? "opacity-75" : "")">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <b>@e.Asignatura</b><span>@e.Titulo</span>
+                <span class="au-chip">@e.Fecha.ToString("dddd d 'de' MMMM", cl)</span>
+                @if (!string.IsNullOrEmpty(e.Tipo)) { <span class="au-chip">@e.Tipo</span> }
+                @if (e.Ponderacion != 1m) { <span class="au-chip">Pondera @e.Ponderacion.ToString("0.##", cl)</span> }
+            </div>
+            @if (!string.IsNullOrEmpty(e.Contenido)) { <div class="small"><b>Qué entra:</b> @e.Contenido</div> }
+            @if (!string.IsNullOrEmpty(e.Criterios)) { <div class="small" style="white-space:pre-line"><b>Criterios:</b> @e.Criterios</div> }
+        </div>
+    }
+</section>
+
+<section class="au-card p-3 mb-3">
+    <h5 class="fw-bold">📖 Lo que se vio en clases (últimas 2 semanas)</h5>
+    @if (Model.Leccionario.Count == 0) { <div class="text-muted small">Los profesores/as aún no han escrito lo que se vio.</div> }
+    @foreach (var g in Model.Leccionario.GroupBy(x => x.Dia))
+    {
+        <div class="fw-bold small mt-2">@(g.Key == hoy ? "Hoy, " : "")@g.Key.ToString("dddd d 'de' MMMM", cl)</div>
+        @foreach (var x in g)
+        {
+            <div class="small py-1"><b>@x.Asignatura:</b> @x.Contenido@(string.IsNullOrEmpty(x.Actividad) ? "" : " · Actividad: " + x.Actividad)</div>
+        }
+    }
+</section>

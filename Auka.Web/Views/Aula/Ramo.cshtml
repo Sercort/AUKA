@@ -1,0 +1,252 @@
+@* Auka.Web/Views/Aula/Ramo.cshtml — aula de una asignatura: unidades (con semanas), materiales, enlaces, tareas, evaluaciones con criterios y consultas *@
+@model Auka.Web.Controllers.AulaController.AulaVm
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = Model.Ramo.Nombre + " · Aula";
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    bool edita = Model.Acceso == AulaController.Acceso.Edita;
+    bool alumno = Model.Acceso == AulaController.Acceso.Alumno;
+    var hoy = AsistenciaController.Hoy;
+    string Semana(DateTime? d, DateTime? h) => d == null ? "" : h == null ? "desde el " + d.Value.ToString("dd-MM") : d.Value.ToString("dd-MM") + " al " + h.Value.ToString("dd-MM");
+    string VisTexto(string v, DateTime? desde) => v == "Oculto" ? "🙈 Oculto" : v == "Programado" ? "🕓 Se publica el " + desde?.ToString("dd-MM-yyyy") : "👁️ Visible";
+    string Icono(string t) => t == "Tarea" ? "📌" : t == "Enlace" ? "🔗" : "📎";
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#312e81,#4f46e5 60%,#818cf8)">
+    <div class="ico">📘</div>
+    <div class="txt"><h2>@Model.Ramo.Nombre · @Model.Curso</h2><p>@(Model.Profesor != null ? "Profesor/a: " + Model.Profesor + ". " : "")@(edita ? "Ordena tu asignatura por unidades y semanas." : alumno ? "Lo que tu profesor/a dejó para la asignatura." : "Modo lectura.")</p></div>
+    <div class="acc"><a href="/Aula">‹ Aulas</a></div>
+</div>
+
+@if (!alumno)
+{
+    var lleno = Model.TareasSemana >= Model.MaxTareasSemana;
+    <div class="au-card p-3 mb-3 d-flex flex-wrap gap-3 align-items-center">
+        <span>👥 @Model.Alumnos alumno(s)</span>
+        <span class="au-chip @(lleno ? "sol" : "verde")">📌 Esta semana el curso tiene @Model.TareasSemana de @Model.MaxTareasSemana tareas (todas las asignaturas)</span>
+        <small class="text-muted">El máximo lo fija la UTP. AUKA avisa, no bloquea.</small>
+    </div>
+}
+
+@if (edita)
+{
+    <details class="au-card p-3 mb-3">
+        <summary class="fw-bold">➕ Nueva unidad</summary>
+        <form method="post" action="/Aula/GuardarUnidad" class="row g-2 mt-1">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="asignaturaId" value="@Model.Ramo.Id" />
+            <div class="col-md-6"><label class="form-label small" for="nu_t">Nombre</label><input id="nu_t" name="titulo" class="form-control" maxlength="120" placeholder="Unidad 1: Números enteros" required /></div>
+            <div class="col-md-3"><label class="form-label small" for="nu_d">Semana de inicio</label><input id="nu_d" type="date" name="desde" class="form-control" /></div>
+            <div class="col-md-3"><label class="form-label small" for="nu_h">Semana de término</label><input id="nu_h" type="date" name="hasta" class="form-control" /></div>
+            <div class="col-12"><label class="form-label small" for="nu_x">Descripción (opcional)</label><textarea id="nu_x" name="descripcion" class="form-control" rows="2" maxlength="1000" placeholder="Qué se aprenderá en esta unidad"></textarea></div>
+            <div class="col-md-4"><label class="form-label small" for="nu_v">Quién la ve</label>
+                <select id="nu_v" name="visibilidad" class="form-select"><option value="Visible">Visible para el curso</option><option value="Oculto">Oculta (borrador)</option><option value="Programado">Se publica el día…</option></select></div>
+            <div class="col-md-3"><label class="form-label small" for="nu_p">Día de publicación</label><input id="nu_p" type="date" name="publicarDesde" class="form-control" /></div>
+            <div class="col-md-5 d-flex align-items-end"><button class="btn btn-primary">Crear unidad</button></div>
+        </form>
+    </details>
+}
+
+@if (Model.Unidades.Count == 0)
+{
+    <div class="au-card p-4 text-muted mb-3">@(edita ? "Aún no hay unidades. Crea la primera para empezar a subir materiales y tareas." : "Aún no hay unidades publicadas en esta asignatura.")</div>
+}
+@foreach (var u in Model.Unidades)
+{
+    var recursos = Model.Recursos.Where(r => r.UnidadId == u.Id).ToList();
+    <section id="u@(u.Id)" class="au-card p-3 mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h5 class="fw-bold m-0">@(u.Titulo.StartsWith("Unidad", StringComparison.OrdinalIgnoreCase) ? u.Titulo : $"Unidad {u.Numero} · {u.Titulo}")</h5>
+            @if (u.Desde != null) { <span class="au-chip">🗓️ @Semana(u.Desde, u.Hasta)</span> }
+            @if (!alumno) { <span class="au-chip @(u.Visibilidad == "Visible" ? "verde" : "sol")">@VisTexto(u.Visibilidad, u.PublicarDesde)</span> }
+        </div>
+        @if (!string.IsNullOrEmpty(u.Descripcion)) { <p class="text-muted small mb-2 mt-1">@u.Descripcion</p> }
+
+        @if (recursos.Count == 0) { <div class="text-muted small my-2">@(edita ? "Sin materiales ni tareas todavía." : "Todavía no hay nada publicado en esta unidad.")</div> }
+        <ul class="list-unstyled m-0">
+            @foreach (var r in recursos)
+            {
+                <li id="r@(r.Id)" class="py-2 border-top">
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <span aria-hidden="true">@Icono(r.Tipo)</span>
+                        @if (r.Tipo == "Tarea") { <a class="fw-bold" href="/Aula/Tarea/@r.Id">@r.Titulo</a> }
+                        else { <b>@r.Titulo</b> }
+                        @if (r.Tipo == "Tarea" && r.FechaLimiteUtc != null) { <span class="au-chip sol">⏰ hasta el @HoraChile.Texto(r.FechaLimiteUtc.Value)</span> }
+                        @if (alumno && r.Tipo == "Tarea")
+                        {
+                            Model.MisEntregas.TryGetValue(r.Id, out var me);
+                            var (puede, atr) = AulaController.Plazo(r, null, DateTime.UtcNow);
+                            if (me?.Entregada == true) { <span class="au-chip verde">✅ Entregada@(me.Revisada ? " · revisada" : "")</span> }
+                            else if (me?.Plazo is DateTime pz && pz > DateTime.UtcNow) { <span class="au-chip sol">⏳ Reabierta para ti</span> }
+                            else if (!puede) { <span class="au-chip" style="background:#fde8e8;color:#9b1c1c">Cerrada</span> }
+                            else if (atr) { <span class="au-chip sol">Atrasada: aún puedes entregar</span> }
+                            else { <span class="au-chip">Pendiente</span> }
+                        }
+                        @if (!alumno && r.Tipo == "Tarea") { <span class="au-chip">📥 @Model.EntregasPorTarea.GetValueOrDefault(r.Id) de @Model.Alumnos entregadas</span> }
+                        @if (!alumno) { <span class="au-chip @(r.Visibilidad == "Visible" ? "verde" : "sol")">@VisTexto(r.Visibilidad, r.PublicarDesde)</span> }
+                    </div>
+                    @if (!string.IsNullOrEmpty(r.Descripcion)) { <div class="small mt-1" style="white-space:pre-line">@r.Descripcion</div> }
+                    <div class="d-flex flex-wrap gap-2 mt-1">
+                        @if (r.ArchivoRuta != null) { <a class="btn btn-sm btn-outline-primary" href="/Aula/Archivo/@r.Id">⬇️ @r.ArchivoNombre <small>(@ArchivosAula.Peso(r.ArchivoBytes))</small></a> }
+                        @if (r.Url != null) { <a class="btn btn-sm btn-outline-primary" href="@r.Url" target="_blank" rel="noopener noreferrer">🔗 Abrir enlace</a> }
+                    </div>
+                    @if (edita)
+                    {
+                        <details class="mt-1"><summary class="small text-muted">Cambiar quién lo ve o quitar</summary>
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                <form method="post" action="/Aula/Visibilidad" class="d-flex flex-wrap gap-1 align-items-center">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="recursoId" value="@r.Id" />
+                                    <select name="visibilidad" class="form-select form-select-sm" style="width:auto" aria-label="Quién lo ve">
+                                        <option value="Visible" selected="@(r.Visibilidad == "Visible")">Visible</option>
+                                        <option value="Oculto" selected="@(r.Visibilidad == "Oculto")">Oculto</option>
+                                        <option value="Programado" selected="@(r.Visibilidad == "Programado")">Se publica el día…</option>
+                                    </select>
+                                    <input type="date" name="publicarDesde" class="form-control form-control-sm" style="width:auto" value="@r.PublicarDesde?.ToString("yyyy-MM-dd")" aria-label="Día de publicación" />
+                                    <button class="btn btn-sm btn-outline-secondary">Guardar</button>
+                                </form>
+                                <form method="post" action="/Aula/QuitarRecurso" onsubmit="return confirm('¿Quitar «@r.Titulo» del aula?')">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="recursoId" value="@r.Id" />
+                                    <button class="btn btn-sm btn-outline-danger">Quitar</button>
+                                </form>
+                            </div>
+                        </details>
+                    }
+                </li>
+            }
+        </ul>
+
+        @if (edita)
+        {
+            <details class="mt-2 border-top pt-2">
+                <summary class="fw-bold small">➕ Agregar material, enlace o tarea</summary>
+                <form method="post" action="/Aula/AgregarRecurso" enctype="multipart/form-data" class="row g-2 mt-1 au-recurso">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="unidadId" value="@u.Id" />
+                    <div class="col-md-3"><label class="form-label small">Tipo</label>
+                        <select name="tipo" class="form-select au-tipo"><option value="Material">📎 Material</option><option value="Enlace">🔗 Enlace</option><option value="Tarea">📌 Tarea</option></select></div>
+                    <div class="col-md-9"><label class="form-label small">Título</label><input name="titulo" class="form-control" maxlength="120" required /></div>
+                    <div class="col-12"><label class="form-label small">Descripción o instrucciones</label><textarea name="descripcion" class="form-control" rows="2" maxlength="2000"></textarea></div>
+                    <div class="col-md-6"><label class="form-label small">Archivo (hasta 20 MB)</label><input type="file" name="archivo" class="form-control" /></div>
+                    <div class="col-md-6"><label class="form-label small">Enlace (opcional)</label><input type="url" name="url" class="form-control" placeholder="https://" maxlength="500" /></div>
+                    <div class="col-md-4 au-solo-tarea"><label class="form-label small">Fecha y hora límite</label><input type="datetime-local" name="fechaLimite" class="form-control" /></div>
+                    <div class="col-md-8 au-solo-tarea"><label class="form-label small">Al llegar la fecha límite</label>
+                        <select name="alVencer" class="form-select"><option value="abierta">Sigue abierta: las entregas quedan marcadas como atrasadas</option><option value="cerrar">Se cierra sola (puedes reabrirla a un alumno/a)</option></select></div>
+                    <div class="col-md-4"><label class="form-label small">Quién lo ve</label>
+                        <select name="visibilidad" class="form-select"><option value="Visible">Visible</option><option value="Oculto">Oculto (borrador)</option><option value="Programado">Se publica el día…</option></select></div>
+                    <div class="col-md-3"><label class="form-label small">Día de publicación</label><input type="date" name="publicarDesde" class="form-control" /></div>
+                    <div class="col-md-5 d-flex align-items-end"><button class="btn btn-primary">Agregar</button></div>
+                </form>
+            </details>
+            <details class="mt-2">
+                <summary class="small text-muted">Editar o quitar la unidad</summary>
+                <form method="post" action="/Aula/GuardarUnidad" class="row g-2 mt-1">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="asignaturaId" value="@Model.Ramo.Id" /><input type="hidden" name="unidadId" value="@u.Id" />
+                    <div class="col-md-6"><input name="titulo" class="form-control" maxlength="120" value="@u.Titulo" required aria-label="Nombre de la unidad" /></div>
+                    <div class="col-md-3"><input type="date" name="desde" class="form-control" value="@u.Desde?.ToString("yyyy-MM-dd")" aria-label="Semana de inicio" /></div>
+                    <div class="col-md-3"><input type="date" name="hasta" class="form-control" value="@u.Hasta?.ToString("yyyy-MM-dd")" aria-label="Semana de término" /></div>
+                    <div class="col-12"><textarea name="descripcion" class="form-control" rows="2" maxlength="1000" aria-label="Descripción">@u.Descripcion</textarea></div>
+                    <div class="col-md-4"><select name="visibilidad" class="form-select" aria-label="Quién la ve">
+                        <option value="Visible" selected="@(u.Visibilidad == "Visible")">Visible</option><option value="Oculto" selected="@(u.Visibilidad == "Oculto")">Oculta</option><option value="Programado" selected="@(u.Visibilidad == "Programado")">Se publica el día…</option></select></div>
+                    <div class="col-md-3"><input type="date" name="publicarDesde" class="form-control" value="@u.PublicarDesde?.ToString("yyyy-MM-dd")" aria-label="Día de publicación" /></div>
+                    <div class="col-md-5 d-flex gap-2 align-items-end"><button class="btn btn-outline-primary">Guardar unidad</button></div>
+                </form>
+                @if (recursos.Count == 0)
+                {
+                    <form method="post" action="/Aula/QuitarUnidad" class="mt-2" onsubmit="return confirm('¿Quitar esta unidad vacía?')">
+                        @Html.AntiForgeryToken()<input type="hidden" name="unidadId" value="@u.Id" />
+                        <button class="btn btn-sm btn-outline-danger">Quitar unidad vacía</button>
+                    </form>
+                }
+            </details>
+        }
+    </section>
+}
+
+<section class="au-card p-3 mb-3" id="evaluaciones">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h5 class="fw-bold m-0">📝 Evaluaciones y cómo se evalúa</h5>
+        <span class="au-chip" title="Decreto 67/2018, art. 3: los alumnos/as tienen derecho a ser informados de los criterios de evaluación.">📘 Decreto 67</span>
+    </div>
+    @if (Model.Evaluaciones.Count == 0) { <div class="text-muted small">Aún no hay evaluaciones en el calendario.</div> }
+    @{
+        var hoyUtc = AsistenciaController.DiaUtc(hoy);
+        var proximas = Model.Evaluaciones.Where(e => e.Fecha >= hoyUtc).ToList();
+        var realizadas = Model.Evaluaciones.Where(e => e.Fecha < hoyUtc).OrderByDescending(e => e.Fecha).ToList();
+        void Ev(Auka.Application.Entities.Evaluacion e)
+        {
+            <div class="py-2 border-top">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <b>@e.Titulo</b>
+                    <span class="au-chip">@e.Fecha.ToString("dddd d 'de' MMMM", cl)</span>
+                    @if (!string.IsNullOrEmpty(e.Descripcion)) { <span class="au-chip">@e.Descripcion</span> }
+                    @if (e.Ponderacion != 1m) { <span class="au-chip">Pondera @e.Ponderacion.ToString("0.##", cl)</span> }
+                </div>
+                @if (!string.IsNullOrEmpty(e.Contenido)) { <div class="small"><b>Qué entra:</b> @e.Contenido</div> }
+                @if (!string.IsNullOrEmpty(e.Criterios)) { <div class="small" style="white-space:pre-line"><b>Criterios:</b> @e.Criterios</div> }
+            </div>
+        }
+    }
+    @if (proximas.Count == 0 && realizadas.Count > 0) { <div class="text-muted small">No hay evaluaciones próximas.</div> }
+    @foreach (var e in proximas) { Ev(e); }
+    @if (realizadas.Count > 0)
+    {
+        <details class="mt-2"><summary class="small text-muted">Ya realizadas (@realizadas.Count)</summary>
+            @foreach (var e in realizadas) { Ev(e); }
+        </details>
+    }
+    @if (edita) { <a class="small" href="/Evaluaciones?cursoId=@Model.Ramo.CursoId">Programar o cambiar evaluaciones en el calendario ›</a> }
+</section>
+
+<section class="au-card p-3 mb-3" id="consultas">
+    <h5 class="fw-bold">❓ Consultas al profesor/a</h5>
+    @if (alumno)
+    {
+        <p class="small text-muted mb-2">¿Te quedó una duda de la clase? Pregúntale aquí a tu profesor/a. Solo él o ella ve tu nombre. Si tu pregunta le sirve a todo el curso, puede mostrarla sin tu nombre.</p>
+        <form method="post" action="/Aula/Preguntar" class="d-flex flex-column gap-2 mb-3">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="asignaturaId" value="@Model.Ramo.Id" />
+            <textarea name="pregunta" class="form-control" rows="2" maxlength="1000" placeholder="No entendí cómo se resuelve el ejercicio 3 de la guía" required aria-label="Tu consulta"></textarea>
+            <div><button class="btn btn-primary">Enviar consulta</button></div>
+        </form>
+    }
+    @if (Model.Consultas.Count == 0) { <div class="text-muted small">@(alumno ? "Aún no hay consultas respondidas para el curso." : "No hay consultas.")</div> }
+    @foreach (var c in Model.Consultas)
+    {
+        var mia = alumno && c.EstudianteId == Model.EstudianteId;
+        <div class="py-2 border-top">
+            <div class="small text-muted">
+                @(alumno ? (mia ? "Tu consulta" : "Consulta de un compañero/a") : Model.Nombres.GetValueOrDefault(c.EstudianteId, "Alumno/a")) · @HoraChile.Texto(c.CreadaUtc)
+                @if (c.UtilParaCurso) { <span class="au-chip verde ms-1">Visible para el curso</span> }
+            </div>
+            <div>@c.Pregunta</div>
+            @if (c.Respuesta != null) { <div class="mt-1 p-2 rounded" style="background:#eef2ff"><b>Respuesta:</b> <span style="white-space:pre-line">@c.Respuesta</span></div> }
+            else if (alumno) { <small class="text-muted">⏳ Esperando respuesta</small> }
+            @if (edita)
+            {
+                @:<details class="mt-1" @(c.Respuesta == null ? "open" : "")><summary class="small text-muted">@(c.Respuesta == null ? "Responder" : "Editar la respuesta")</summary>
+                <form method="post" action="/Aula/Responder" class="mt-2 d-flex flex-column gap-1">
+                    @Html.AntiForgeryToken()<input type="hidden" name="consultaId" value="@c.Id" />
+                    <textarea name="respuesta" class="form-control form-control-sm" rows="2" maxlength="2000" required aria-label="Respuesta">@c.Respuesta</textarea>
+                    <label class="small"><input type="checkbox" name="util" value="true" checked="@c.UtilParaCurso" /> Útil para el curso: mostrarla a todos sin el nombre de quien preguntó</label>
+                    <div><button class="btn btn-sm btn-primary">@(c.Respuesta == null ? "Responder" : "Actualizar respuesta")</button></div>
+                </form>
+                @:</details>
+            }
+        </div>
+    }
+</section>
+
+@if (edita)
+{
+    <script>
+        document.querySelectorAll('.au-recurso').forEach(function (f) {
+            var sel = f.querySelector('.au-tipo');
+            function ver() { f.querySelectorAll('.au-solo-tarea').forEach(function (x) { x.style.display = sel.value === 'Tarea' ? '' : 'none'; }); }
+            sel.addEventListener('change', ver); ver();
+        });
+    </script>
+}

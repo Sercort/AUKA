@@ -1,0 +1,25 @@
+@* Auka.Web/Views/Aula/Reglas.cshtml — la UTP fija cuántas pruebas por día y cuántas tareas por semana puede tener un curso (AUKA avisa, no bloquea) *@
+@model Auka.Application.Entities.Colegio
+@{
+    ViewData["Title"] = "Límites de pruebas y tareas";
+    bool puede = ViewBag.PuedeEditar == true;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#312e81,#4f46e5 60%,#818cf8)">
+    <div class="ico">⚙️</div>
+    <div class="txt"><h2>Límites de pruebas y tareas</h2><p>Para cuidar la carga de los alumnos/as y su tiempo en familia. Si un profesor/a se pasa, AUKA le avisa, pero no lo bloquea.</p></div>
+    <div class="acc"><a href="/Aula">‹ Aulas</a></div>
+</div>
+<form method="post" class="au-card p-3" style="max-width:560px">
+    @Html.AntiForgeryToken()
+    <div class="mb-3">
+        <label class="form-label fw-bold" for="mp">Pruebas por día, por curso</label>
+        <input id="mp" type="number" name="maxPruebasDia" min="1" max="6" value="@Model.MaxPruebasDia" class="form-control" style="max-width:120px" disabled="@(!puede)" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label fw-bold" for="mt">Tareas por semana, por curso (todas las asignaturas)</label>
+        <input id="mt" type="number" name="maxTareasSemana" min="1" max="15" value="@Model.MaxTareasSemana" class="form-control" style="max-width:120px" disabled="@(!puede)" />
+    </div>
+    <p class="small text-muted"><span class="au-chip" title="Decreto 67/2018: el reglamento de evaluación debe resguardar los espacios de vida personal, social y familiar de los alumnos/as.">📘 Decreto 67</span> El reglamento de evaluación debe resguardar la vida personal, social y familiar del alumno/a.</p>
+    @if (puede) { <button class="btn btn-primary">Guardar</button> } else { <small class="text-muted">Estos límites los fija la UTP.</small> }
+</form>

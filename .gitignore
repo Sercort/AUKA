@@ -361,3 +361,8 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# AUKA: archivos que suben profesores, alumnos/as y el colegio (datos de menores: nunca a GitHub)
+Auka.Web/App_Data/aula/
+Auka.Web/App_Data/entregas/
+Auka.Web/App_Data/documentos/

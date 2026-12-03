@@ -1,0 +1,114 @@
+@* Auka.Web/Views/Aula/Tarea.cshtml — una tarea: el alumno/a la entrega; el profesor/a ve quién entregó, comenta y puede reabrirla a un alumno/a *@
+@model Auka.Web.Controllers.AulaController.TareaVm
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = Model.Tarea.Titulo;
+    var t = Model.Tarea;
+    bool alumno = Model.Acceso == AulaController.Acceso.Alumno;
+    bool edita = Model.Acceso == AulaController.Acceso.Edita;
+    var entregadas = Model.Filas.Count(f => f.Entrega?.EntregadaUtc != null);
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+
+<div class="au-head" style="background:linear-gradient(120deg,#312e81,#4f46e5 60%,#818cf8)">
+    <div class="ico">📌</div>
+    <div class="txt"><h2>@t.Titulo</h2><p>@Model.Ramo.Nombre · @Model.Curso@(t.FechaLimiteUtc != null ? " · entrega hasta el " + HoraChile.Texto(t.FechaLimiteUtc.Value) : " · sin fecha límite")</p></div>
+    <div class="acc"><a href="/Aula/Ramo/@Model.Ramo.Id#r@(t.Id)">‹ Volver al aula</a></div>
+</div>
+
+<div class="au-card p-3 mb-3">
+    @if (!string.IsNullOrEmpty(t.Descripcion)) { <div style="white-space:pre-line">@t.Descripcion</div> }
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        @if (t.ArchivoRuta != null) { <a class="btn btn-sm btn-outline-primary" href="/Aula/Archivo/@t.Id">⬇️ @t.ArchivoNombre</a> }
+        @if (t.Url != null) { <a class="btn btn-sm btn-outline-primary" href="@t.Url" target="_blank" rel="noopener noreferrer">🔗 Abrir enlace</a> }
+    </div>
+    @if (t.FechaLimiteUtc != null)
+    {
+        <small class="text-muted d-block mt-2">@(t.CierraSola ? "Al llegar la fecha límite la tarea se cierra." : "Después de la fecha límite se puede entregar, pero queda marcada como atrasada.")</small>
+    }
+</div>
+
+@if (alumno)
+{
+    var m = Model.Mia;
+    <div class="au-card p-3 mb-3">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+            <h5 class="fw-bold m-0">Tu entrega</h5>
+            <span class="au-chip @(m?.EntregadaUtc != null ? "verde" : "sol")">@Model.Estado</span>
+            @if (m?.PlazoEspecialUtc is DateTime pe && pe > DateTime.UtcNow) { <span class="au-chip sol">⏳ Tu profesor/a te la reabrió hasta el @HoraChile.Texto(pe)</span> }
+        </div>
+        @if (m?.EntregadaUtc != null)
+        {
+            <div class="small text-muted">Entregaste el @HoraChile.Texto(m.EntregadaUtc.Value).</div>
+            @if (!string.IsNullOrEmpty(m.Texto)) { <div class="mt-1" style="white-space:pre-line">@m.Texto</div> }
+            @if (m.ArchivoRuta != null) { <a class="btn btn-sm btn-outline-secondary mt-1" href="/Aula/ArchivoEntrega/@m.Id">⬇️ @m.ArchivoNombre</a> }
+            @if (m.Comentario != null) { <div class="mt-2 p-2 rounded" style="background:#eef2ff"><b>Comentario de tu profesor/a:</b> @m.Comentario</div> }
+        }
+        @if (Model.PuedeEntregar)
+        {
+            <form method="post" action="/Aula/Entregar" enctype="multipart/form-data" class="d-flex flex-column gap-2 mt-2">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="recursoId" value="@t.Id" />
+                <label class="form-label small m-0" for="tx">Tu respuesta</label>
+                <textarea id="tx" name="texto" class="form-control" rows="4" maxlength="4000">@m?.Texto</textarea>
+                <label class="form-label small m-0" for="ar">Archivo (opcional, hasta 20 MB)</label>
+                <input id="ar" type="file" name="archivo" class="form-control" />
+                <div><button class="btn btn-primary">@(m?.EntregadaUtc != null ? "Volver a entregar" : "Entregar")</button></div>
+            </form>
+        }
+        else if (m?.EntregadaUtc == null)
+        {
+            <div class="text-muted small">La tarea está cerrada. Si necesitas más plazo, pídeselo a tu profesor/a: puede reabrírtela.</div>
+        }
+    </div>
+}
+else
+{
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">Entregas: @entregadas de @Model.Filas.Count</h5>
+        @if (edita) { <p class="small text-muted mb-2">Comenta cada entrega. Si quieres ponerle nota, regístrala en el libro de notas: AUKA no pone notas solo.</p> }
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Alumno/a</th><th>Estado</th><th>Entrega</th>@if (edita) {<th>Comentario y plazo</th>}</tr></thead>
+                <tbody>
+                @foreach (var f in Model.Filas)
+                {
+                    var e = f.Entrega;
+                    <tr>
+                        <td>@f.Nombre</td>
+                        <td>
+                            @if (e?.EntregadaUtc != null) { <span class="au-chip verde">@(e.Atrasada ? "Atrasada" : "Entregada")</span> <small class="text-muted d-block">@HoraChile.Texto(e.EntregadaUtc.Value)</small> }
+                            else { <span class="au-chip sol">Pendiente</span> }
+                            @if (e?.PlazoEspecialUtc is DateTime pz) { <small class="text-muted d-block">Reabierta hasta @HoraChile.Texto(pz)</small> }
+                        </td>
+                        <td style="max-width:320px">
+                            @if (!string.IsNullOrEmpty(e?.Texto)) { <div class="small" style="white-space:pre-line">@e.Texto</div> }
+                            @if (e?.ArchivoRuta != null) { <a class="small" href="/Aula/ArchivoEntrega/@e.Id">⬇️ @e.ArchivoNombre</a> }
+                        </td>
+                        @if (edita)
+                        {
+                            <td style="min-width:260px">
+                                @if (e?.EntregadaUtc != null)
+                                {
+                                    <form method="post" action="/Aula/Revisar" class="d-flex gap-1 mb-1">
+                                        @Html.AntiForgeryToken()<input type="hidden" name="recursoId" value="@t.Id" /><input type="hidden" name="estudianteId" value="@f.EstudianteId" />
+                                        <input name="comentario" class="form-control form-control-sm" maxlength="1000" value="@e.Comentario" placeholder="Comentario" aria-label="Comentario para @f.Nombre" />
+                                        <button class="btn btn-sm btn-outline-primary">Guardar</button>
+                                    </form>
+                                }
+                                <form method="post" action="/Aula/Reabrir" class="d-flex gap-1">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="recursoId" value="@t.Id" /><input type="hidden" name="estudianteId" value="@f.EstudianteId" />
+                                    <input type="datetime-local" name="hasta" class="form-control form-control-sm" aria-label="Reabrir hasta" />
+                                    <button class="btn btn-sm btn-outline-secondary" title="Darle más plazo solo a este alumno/a">Reabrir</button>
+                                </form>
+                            </td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
