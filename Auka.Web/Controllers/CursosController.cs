@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Security.Claims;
 using Auka.Application.Entities;
 using Auka.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -46,6 +47,12 @@ public class CursosController : Controller
         ViewBag.AnioActual = actual;
 
         var delAnio = cursos.Where(c => c.AnioAcademico == elegido).ToList();
+        // Profesor/a (sin otro cargo): solo los cursos donde hace clases y su jefatura. Los demás le darían "acceso no autorizado".
+        if (SoloDocente(User))
+        {
+            var cursoIds = await CursosDelProfesorAsync(_context, UsuarioActual());
+            delAnio = delAnio.Where(c => cursoIds.Contains(c.Id)).ToList();
+        }
         // Años anteriores: los alumnos/as se cuentan desde el historial (ya pasaron de curso)
         var ids = delAnio.Select(c => c.Id).ToList();
         ViewBag.Conteo = elegido == actual
@@ -54,6 +61,20 @@ public class CursosController : Controller
                 .Select(g => new { g.Key, N = g.Count() }).ToListAsync()).ToDictionary(x => x.Key, x => x.N);
         return View(delAnio
             .OrderBy(c => OrdenNivel(c.Nombre) < 0 ? 99 : OrdenNivel(c.Nombre)).ThenBy(c => c.Nombre).ThenBy(c => c.Letra).ToList());
+    }
+
+    /// <summary>¿Entra solo como profesor/a? (si además tiene un cargo de gestión o de apoyo, ve todos los cursos como hoy)</summary>
+    public static bool SoloDocente(ClaimsPrincipal u) =>
+        u.IsInRole("Docente") && !new[] { "SuperAdmin", "Director", "UTP", "Inspector", "InspectorGeneral", "Orientadora", "Psicologo", "TrabajadorSocial", "Psicopedagogo", "AdminPlataforma", "Administrador" }.Any(u.IsInRole);
+
+    /// <summary>Cursos del profesor/a: donde hace clases según el horario, su jefatura y los reemplazos que tiene asignados desde hoy.</summary>
+    public static async Task<HashSet<int>> CursosDelProfesorAsync(ApplicationDbContext db, int yo)
+    {
+        var hoy = AsistenciaController.DiaUtc(AsistenciaController.Hoy);
+        var ids = await db.ClasesHorario.AsNoTracking().Where(c => c.ProfesorId == yo).Select(c => c.CursoId).ToListAsync();
+        ids.AddRange(await db.Cursos.AsNoTracking().Where(c => c.ProfesorJefeId == yo).Select(c => c.Id).ToListAsync());
+        ids.AddRange(await db.ReemplazosClase.AsNoTracking().Where(r => r.ProfesorId == yo && r.Fecha >= hoy).Select(r => r.CursoId).ToListAsync());
+        return ids.ToHashSet();
     }
 
     // ---------------------------------------------------------------- Importar alumnos y apoderados (planilla)
@@ -1167,6 +1188,12 @@ public class CursosController : Controller
         await _context.SaveChangesAsync();
         TempData["SuccessMessage"] = $"Curso {nuevo.Nombre} {nuevo.Letra} creado.";
         return Redirect(Url.Action(nameof(Index)) + "?abrir=" + Uri.EscapeDataString(nuevo.Nombre));
+    }
+
+    private int UsuarioActual()
+    {
+        _ = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id);
+        return id;
     }
 
     private int ColegioActual()

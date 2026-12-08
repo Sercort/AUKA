@@ -1,0 +1,50 @@
+@* Auka.Web/Views/Justificativos/Familia.cshtml — el apoderado/a justifica una ausencia o un atraso y ve cómo van sus justificativos *@
+@model Auka.Web.Controllers.JustificativosController.FamiliaJustVm
+@using Auka.Application.Entities
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Justificativos";
+    var hoy = Auka.Web.Controllers.AsistenciaController.Hoy;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#5eead4)">
+    <div class="ico">📝</div>
+    <div class="txt"><h2>Justificar una ausencia o atraso de @Model.Nombre</h2><p>Tienes @Model.Dias días hábiles para justificar. Un día justificado sigue contando como inasistencia para el 85% (Decreto 67).</p></div>
+    <div class="acc"><a href="/Familia">‹ Inicio</a></div>
+</div>
+@if (Model.Hijos.Count > 1)
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @foreach (var h in Model.Hijos) { <a class="btn btn-sm @(h.Id == Model.EstudianteId ? "btn-primary" : "btn-outline-primary")" href="/Justificativos/Familia?estudianteId=@h.Id">@h.Nombre</a> }
+    </div>
+}
+<form method="post" action="/Justificativos/Enviar" enctype="multipart/form-data" class="au-card p-3 mb-3 row g-2">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="estudianteId" value="@Model.EstudianteId" />
+    <div class="col-md-3"><label class="form-label small" for="tp">Qué justificas</label>
+        <select id="tp" name="tipo" class="form-select"><option>Ausencia</option><option>Atraso</option></select></div>
+    <div class="col-md-3"><label class="form-label small" for="ds">Desde</label><input id="ds" type="date" name="desde" class="form-control" min="@Model.Desde.ToString("yyyy-MM-dd")" max="@hoy.ToString("yyyy-MM-dd")" value="@hoy.ToString("yyyy-MM-dd")" required /></div>
+    <div class="col-md-3"><label class="form-label small" for="hs">Hasta</label><input id="hs" type="date" name="hasta" class="form-control" min="@Model.Desde.ToString("yyyy-MM-dd")" max="@hoy.ToString("yyyy-MM-dd")" value="@hoy.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-12"><label class="form-label small" for="mt">Motivo</label><textarea id="mt" name="motivo" class="form-control" rows="2" maxlength="1000" placeholder="Control médico" required></textarea></div>
+    <div class="col-md-8"><label class="form-label small" for="ar">Respaldo (opcional: certificado médico u otro, hasta 20 MB)</label><input id="ar" type="file" name="archivo" class="form-control" /></div>
+    <div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary">Enviar justificativo</button></div>
+    <div class="col-12"><small class="text-muted">🔒 El respaldo solo lo ven quien revisa, la administración y el profesor/a jefe.</small></div>
+</form>
+<div class="au-card p-3">
+    <h5 class="fw-bold">Justificativos enviados</h5>
+    @if (Model.Historial.Count == 0) { <div class="text-muted small">Aún no has enviado justificativos.</div> }
+    @foreach (var f in Model.Historial)
+    {
+        var j = f.J;
+        var (cls, txt) = j.Estado switch { EstadoJustificativo.Aprobado => ("verde", "✅ Aprobado"), EstadoJustificativo.Rechazado => ("sol", "❌ Rechazado"), _ => ("", "⏳ En revisión") };
+        <div class="py-2 border-top d-flex flex-wrap gap-2 align-items-center">
+            <b>@j.Tipo</b>
+            <span>@(j.Desde == j.Hasta ? j.Desde.ToString("dd-MM-yyyy") : $"{j.Desde:dd-MM} al {j.Hasta:dd-MM-yyyy}")</span>
+            <small class="text-muted">@j.Motivo</small>
+            @if (j.ArchivoRuta != null) { <a class="small" href="/Justificativos/Archivo/@j.Id">📎 @j.ArchivoNombre</a> }
+            <span class="au-chip @cls ms-auto">@txt</span>
+            @if (j.Respuesta != null) { <div class="w-100 small text-muted">Respuesta del colegio: @j.Respuesta</div> }
+        </div>
+    }
+</div>

@@ -93,6 +93,11 @@ public class AnotacionesController : Controller
                     _context.Anotaciones.Count(a => a.Estudiante != null && a.Estudiante.CursoId == c.Id && a.Tipo == TipoAnotacion.Positiva && a.Fecha >= desdeAnio),
                     _context.Anotaciones.Count(a => a.Estudiante != null && a.Estudiante.CursoId == c.Id && a.Tipo == TipoAnotacion.Negativa && a.Fecha >= desdeAnio)))
                 .ToListAsync();
+            if (CursosController.SoloDocente(User))
+            {
+                var mios = await CursosController.CursosDelProfesorAsync(_context, int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var __yo) ? __yo : 0);
+                cursos = cursos.Where(c => mios.Contains(c.Id)).ToList();
+            }
             return View("SeleccionarCurso", cursos.OrderBy(c => c.Nombre).ThenBy(c => c.Letra).ToList());
         }
 

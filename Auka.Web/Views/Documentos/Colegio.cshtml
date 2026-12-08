@@ -1,0 +1,39 @@
+@* Auka.Web/Views/Documentos/Colegio.cshtml — logo y datos del colegio para lo impreso (certificados, informes, actas) y plazo de los justificativos *@
+@model Auka.Application.Entities.Colegio
+@{
+    ViewData["Title"] = "Logo y datos para documentos";
+    bool puedeLogo = ViewBag.PuedeLogo == true;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#334155,#475569 60%,#94a3b8)">
+    <div class="ico">🏫</div>
+    <div class="txt"><h2>Logo y datos para documentos</h2><p>Lo impreso (certificados, informes y actas) lleva solo el logo del colegio.</p></div>
+    <div class="acc"><a href="/Documentos">📄 Documentos del colegio</a></div>
+</div>
+<form method="post" enctype="multipart/form-data" class="au-card p-3" style="max-width:640px">
+    @Html.AntiForgeryToken()
+    <div class="d-flex align-items-center gap-3 mb-3">
+        @if (Model.LogoRuta != null) { <img src="/Documentos/Logo/@Model.Id?v=@Model.LogoRuta.GetHashCode()" alt="Logo de @Model.Nombre" style="height:72px;max-width:180px;object-fit:contain;border:1px solid #e5e7eb;border-radius:8px;padding:4px;background:#fff" /> }
+        else { <div class="text-muted small">Aún no hay logo.</div> }
+    </div>
+    @if (puedeLogo)
+    {
+        <div class="mb-3">
+            <label class="form-label fw-bold" for="lg">Logo (PNG, JPG o WEBP, hasta 1 MB)</label>
+            <input id="lg" type="file" name="logo" accept=".png,.jpg,.jpeg,.webp" class="form-control" />
+            @if (Model.LogoRuta != null) { <label class="small mt-1"><input type="checkbox" name="quitarLogo" value="true" /> Quitar el logo actual</label> }
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-bold" for="rbd">RBD del colegio</label>
+            <input id="rbd" name="rbd" value="@Model.Rbd" maxlength="20" class="form-control" style="max-width:200px" placeholder="12345-6" />
+            <small class="text-muted">Aparece en los certificados.</small>
+        </div>
+    }
+    <div class="mb-3">
+        <label class="form-label fw-bold" for="dj">Plazo para justificar una ausencia o atraso</label>
+        <div class="d-flex align-items-center gap-2"><input id="dj" type="number" name="diasJustificativo" min="1" max="30" value="@Model.DiasJustificativo" class="form-control" style="max-width:100px" /> <span>días hábiles</span></div>
+        <small class="text-muted">Lo fija el colegio según su reglamento interno. Por defecto, 5 días hábiles.</small>
+    </div>
+    <button class="btn btn-primary">Guardar</button>
+</form>

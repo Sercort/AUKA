@@ -215,6 +215,12 @@ public class AsistenciaController : Controller
         var anio = dia.Year;
         // Todos los cursos se pueden mirar (sin modificar). El % se oculta a los colegas si el profesor/a jefe no lo comparte.
         var cursos = await _context.Cursos.AsNoTracking().Include(c => c.ProfesorJefe).Where(c => c.AnioAcademico == anio && c.Nombre != "Pacientes").ToListAsync();
+        // Profesor/a sin otro cargo: solo sus cursos (donde hace clases, su jefatura y sus reemplazos)
+        if (CursosController.SoloDocente(User))
+        {
+            var mios = await CursosController.CursosDelProfesorAsync(_context, yo);
+            cursos = cursos.Where(c => mios.Contains(c.Id)).ToList();
+        }
         var ids = cursos.Select(c => c.Id).ToList();
         var ini = DiaUtc(new DateOnly(anio, 1, 1));
         var stats = await _context.Asistencias.AsNoTracking().Where(a => a.CursoId != null && ids.Contains(a.CursoId.Value) && a.Fecha >= ini)
@@ -487,6 +493,8 @@ public class AsistenciaController : Controller
     {
         var curso = await _context.Cursos.AsNoTracking().Include(c => c.ProfesorJefe).FirstOrDefaultAsync(c => c.Id == id);
         if (curso == null) return NotFound();
+        if (CursosController.SoloDocente(User) && !(await CursosController.CursosDelProfesorAsync(_context, UsuarioId())).Contains(id))
+            return RedirectToAction("AccesoDenegado", "Account");
         if (!PuedeVerPorcentaje(curso, UsuarioId()))
         {
             TempData["Error"] = "🔒 El profesor/a jefe de este curso no comparte su % de asistencia.";

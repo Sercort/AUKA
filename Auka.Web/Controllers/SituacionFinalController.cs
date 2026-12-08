@@ -263,6 +263,8 @@ public class SituacionFinalController : Controller
         var ids = new[] { f?.InformePorId, f?.DecididoPorId }.Where(x => x != null).Select(x => x!.Value).ToList();
         ViewBag.Autores = await _context.Usuarios.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Nombre + " " + u.Apellido);
         ViewBag.Colegio = User.FindFirst("ColegioNombre")?.Value ?? "";
+        // Lo impreso lleva solo el logo del colegio (nunca el de AUKA)
+        ViewBag.LogoColegio = await _context.Colegios.AsNoTracking().Where(c => c.Id == curso.ColegioId && c.LogoRuta != null).Select(c => (int?)c.Id).FirstOrDefaultAsync();
         return View();
     }
 

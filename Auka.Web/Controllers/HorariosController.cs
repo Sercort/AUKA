@@ -247,6 +247,11 @@ public class HorariosController : Controller
         var todos = await _context.Cursos.Include(c => c.ProfesorJefe).Include(c => c.Estudiantes)
             .Where(c => c.Nombre != "Pacientes").ToListAsync();
         if (todos.Any(c => c.AnioAcademico == anio)) todos = todos.Where(c => c.AnioAcademico == anio).ToList();
+        if (CursosController.SoloDocente(User))
+        {
+            var mios = await CursosController.CursosDelProfesorAsync(_context, usuarioId);
+            todos = todos.Where(c => mios.Contains(c.Id)).ToList();
+        }
         ViewBag.PuedeEditar = await PuedeEditarAsync();
         return View(todos.OrderBy(c => c.Nombre).ThenBy(c => c.Letra).ToList());
     }
@@ -260,6 +265,8 @@ public class HorariosController : Controller
         var colegioId = ColegioId();
         var curso = await _context.Cursos.Include(c => c.ProfesorJefe).FirstOrDefaultAsync(c => c.Id == id);
         if (curso == null) return NotFound();
+        if (CursosController.SoloDocente(User) && !(await CursosController.CursosDelProfesorAsync(_context, UsuarioId())).Contains(id))
+            return RedirectToAction("AccesoDenegado", "Account");
 
         var clases = await _context.ClasesHorario.AsNoTracking().Include(c => c.Profesor).Where(c => c.CursoId == id).ToListAsync();
         var vm = await ArmarGrillaAsync(colegioId, clases, porProfesor: false);
@@ -1356,6 +1363,49 @@ public class HorariosController : Controller
         }
         if (User.IsInRole("Docente") || User.IsInRole("UTP") || User.IsInRole("Director")) return RedirectToAction(nameof(Profesor), new { id = uid });
         return RedirectToAction(nameof(Index));
+    }
+
+    // ---------------------------------------------------------------- Horario de mis hijos/as (apoderado/a con 2 o más)
+    public sealed record HijoHorarioVm(int Id, string Nombre, string Curso, string Color);
+    public sealed record ClaseHijoVm(int Hijo, string Asignatura, string? Sala);
+    public sealed class HermanosVm
+    {
+        public List<HijoHorarioVm> Hijos { get; set; } = new();
+        public List<BloqueJornada> Bloques { get; set; } = new();
+        public Dictionary<(int Dia, int Bloque), List<ClaseHijoVm>> Celdas { get; set; } = new();
+    }
+
+    /// <summary>
+    /// Una sola semana con el horario de todos sus hijos/as, un color por cada uno (se puede mostrar u ocultar a cada uno).
+    /// La ve el titular y también el suplente; solo con sus propios hijos/as.
+    /// </summary>
+    [HttpGet]
+    [Authorize(Roles = "Apoderado")]
+    public async Task<IActionResult> Hermanos()
+    {
+        var yo = UsuarioId();
+        var colores = new[] { "#4f46e5", "#0d9488", "#db2777", "#d97706", "#2563eb", "#7c3aed" };
+        var hijos = await _context.EstudiantesApoderados.AsNoTracking()
+            .Where(x => x.Apoderado != null && x.Apoderado.UsuarioId == yo && x.Estudiante != null && x.Estudiante.Usuario != null && x.Estudiante.Curso != null)
+            .Select(x => new { x.EstudianteId, x.Estudiante!.CursoId, N = x.Estudiante.Usuario!.Nombre, C = x.Estudiante.Curso!.Nombre + " " + x.Estudiante.Curso.Letra })
+            .Distinct().ToListAsync();
+        if (hijos.Count == 0) return RedirectToAction("Index", "Home");
+        var vm = new HermanosVm
+        {
+            Hijos = hijos.OrderBy(h => h.N).Select((h, i) => new HijoHorarioVm(h.EstudianteId, h.N, h.C.Trim(), colores[i % colores.Length])).ToList(),
+            Bloques = await _context.BloquesJornada.AsNoTracking().Where(b => b.ColegioId == ColegioId()).OrderBy(b => b.Orden).ToListAsync()
+        };
+        var cursoDe = hijos.ToDictionary(h => h.EstudianteId, h => h.CursoId);
+        var cursos = cursoDe.Values.Distinct().ToList();
+        var clases = await _context.ClasesHorario.AsNoTracking().Where(c => cursos.Contains(c.CursoId)).ToListAsync();
+        foreach (var h in vm.Hijos)
+            foreach (var c in clases.Where(c => c.CursoId == cursoDe[h.Id] && !string.IsNullOrWhiteSpace(c.Asignatura)))
+            {
+                var k = (c.Dia, c.BloqueJornadaId);
+                if (!vm.Celdas.TryGetValue(k, out var l)) vm.Celdas[k] = l = new();
+                l.Add(new ClaseHijoVm(h.Id, c.Asignatura, c.Sala));
+            }
+        return View(vm);
     }
 
     // Enlace antiguo

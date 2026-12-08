@@ -83,6 +83,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<ConsultaAula> ConsultasAula { get; set; } = null!;
     public DbSet<DocumentoColegio> DocumentosColegio { get; set; } = null!;
     public DbSet<CambioEvaluacion> CambiosEvaluacion { get; set; } = null!;
+    public DbSet<DocumentoEmitido> DocumentosEmitidos { get; set; } = null!;
+    public DbSet<Justificativo> Justificativos { get; set; } = null!;
     public DbSet<ApoyoRegistrado> ApoyosRegistrados { get; set; } = null!;
     public DbSet<SolicitudAyuda> SolicitudesAyuda { get; set; } = null!;
     public DbSet<SenalPreocupacion> SenalesPreocupacion { get; set; } = null!;
@@ -326,7 +328,34 @@ public class ApplicationDbContext : DbContext
             e.Property(x => x.PonderacionNueva).HasPrecision(6, 2);
         });
         modelBuilder.Entity<Evaluacion>(e => e.Property(x => x.Criterios).HasMaxLength(2000));
-        modelBuilder.Entity<Colegio>(e => { e.Property(x => x.MaxPruebasDia).HasDefaultValue(2); e.Property(x => x.MaxTareasSemana).HasDefaultValue(3); });
+        modelBuilder.Entity<Colegio>(e =>
+        {
+            e.Property(x => x.MaxPruebasDia).HasDefaultValue(2); e.Property(x => x.MaxTareasSemana).HasDefaultValue(3);
+            e.Property(x => x.LogoRuta).HasMaxLength(300); e.Property(x => x.Rbd).HasMaxLength(20);
+            e.Property(x => x.DiasJustificativo).HasDefaultValue(5);
+        });
+        modelBuilder.Entity<DocumentoEmitido>(e =>
+        {
+            e.ToTable("DocumentosEmitidos");
+            e.HasIndex(x => x.Codigo).IsUnique();
+            e.HasIndex(x => x.EstudianteId);
+            e.Property(x => x.Tipo).HasMaxLength(60);
+            e.Property(x => x.Codigo).HasMaxLength(20);
+            e.Property(x => x.NombreAlumno).HasMaxLength(160);
+            e.Property(x => x.RutAlumno).HasMaxLength(20);
+            e.Property(x => x.Curso).HasMaxLength(80);
+        });
+        modelBuilder.Entity<Justificativo>(e =>
+        {
+            e.ToTable("Justificativos");
+            e.HasIndex(x => new { x.Estado, x.EnviadoUtc });
+            e.HasIndex(x => x.EstudianteId);
+            e.Property(x => x.Tipo).HasMaxLength(10);
+            e.Property(x => x.Motivo).HasMaxLength(1000);
+            e.Property(x => x.ArchivoRuta).HasMaxLength(300);
+            e.Property(x => x.ArchivoNombre).HasMaxLength(200);
+            e.Property(x => x.Respuesta).HasMaxLength(500);
+        });
         modelBuilder.Entity<RegistroPsicosocial>(e =>
         {
             e.ToTable("RegistrosPsicosociales");

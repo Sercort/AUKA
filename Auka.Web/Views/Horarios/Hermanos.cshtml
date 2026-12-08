@@ -1,0 +1,81 @@
+@* Auka.Web/Views/Horarios/Hermanos.cshtml — horario de todos los hijos/as en una sola semana, un color por cada uno *@
+@model Auka.Web.Controllers.HorariosController.HermanosVm
+@using Auka.Application.Entities
+@{
+    ViewData["Title"] = "Horario de mis hijos/as";
+    var dias = new[] { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes" };
+    var colorDe = Model.Hijos.ToDictionary(h => h.Id, h => h.Color);
+    string Hora(TimeSpan t) => t.ToString(@"hh\:mm");
+}
+<style>
+    .hh-tabla { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
+    .hh-tabla th { font-size: 13px; color: #334155; text-align: center; }
+    .hh-hora { width: 92px; font-size: 12px; color: #64748b; text-align: right; padding-right: 6px; vertical-align: top; }
+    .hh-celda { background: #f8fafc; border-radius: 8px; padding: 4px; vertical-align: top; min-height: 34px; }
+    .hh-pausa td { background: transparent; color: #94a3b8; font-size: 11px; text-align: center; }
+    .hh-clase { border-left: 4px solid; border-radius: 6px; background: #fff; padding: 2px 6px; margin-bottom: 3px; font-size: 12px; line-height: 1.25; }
+    .hh-clase small { color: #64748b; }
+    @@media print { .no-print { display: none !important; } .au-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .hh-clase { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+<div class="au-head" style="background:linear-gradient(120deg,#312e81,#4f46e5 60%,#818cf8)">
+    <div class="ico">🗓️</div>
+    <div class="txt"><h2>Horario de mis hijos/as</h2><p>Toda la semana en un solo lugar, con un color por cada uno.</p></div>
+    <div class="acc no-print"><a href="/Familia">‹ Inicio</a></div>
+</div>
+
+<div class="au-card p-3 mb-3 d-flex flex-wrap gap-3 align-items-center no-print">
+    @foreach (var h in Model.Hijos)
+    {
+        <label class="d-flex align-items-center gap-2" style="cursor:pointer">
+            <input type="checkbox" class="hh-ver" value="@h.Id" checked />
+            <span style="width:14px;height:14px;border-radius:4px;background:@h.Color;display:inline-block"></span>
+            <b>@h.Nombre</b> <small class="text-muted">@h.Curso</small>
+        </label>
+    }
+    <button type="button" class="btn btn-sm btn-outline-primary ms-auto" onclick="window.print()">🖨️ Imprimir</button>
+</div>
+
+@if (Model.Bloques.Count == 0)
+{
+    <div class="au-card p-4 text-muted">El colegio aún no ha cargado la jornada.</div>
+}
+else
+{
+    <div class="au-card p-2 mb-3 table-responsive">
+        <table class="hh-tabla">
+            <thead><tr><th></th>@foreach (var d in dias) { <th>@d</th> }</tr></thead>
+            <tbody>
+            @foreach (var b in Model.Bloques)
+            {
+                if (b.Tipo != TipoBloque.Clase)
+                {
+                    <tr class="hh-pausa"><td class="hh-hora">@Hora(b.HoraInicio)</td><td colspan="5">@(b.Tipo == TipoBloque.Almuerzo ? "Almuerzo" : "Recreo")</td></tr>
+                    continue;
+                }
+                <tr>
+                    <td class="hh-hora">@Hora(b.HoraInicio)<br />@Hora(b.HoraFin)</td>
+                    @for (var d = 1; d <= 5; d++)
+                    {
+                        <td class="hh-celda">
+                            @if (Model.Celdas.TryGetValue((d, b.Id), out var l))
+                            {
+                                foreach (var c in l)
+                                {
+                                    <div class="hh-clase" data-hijo="@c.Hijo" style="border-color:@colorDe[c.Hijo]">@c.Asignatura@if (!string.IsNullOrEmpty(c.Sala)) {<small> · @c.Sala</small>}</div>
+                                }
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+<script>
+    document.querySelectorAll('.hh-ver').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            document.querySelectorAll('.hh-clase[data-hijo="' + cb.value + '"]').forEach(function (x) { x.style.display = cb.checked ? '' : 'none'; });
+        });
+    });
+</script>

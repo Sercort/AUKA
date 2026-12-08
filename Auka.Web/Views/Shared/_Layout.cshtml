@@ -86,6 +86,10 @@
                             @if (!string.IsNullOrEmpty(colegioNombre))
                             {
                                 <li><a class="dropdown-item" asp-controller="Documentos" asp-action="Index">📄 Documentos del colegio</a></li>
+                                @if (User.IsInRole("Estudiante") || User.IsInRole("Apoderado") || User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP") || User.IsInRole("Administrador"))
+                                {
+                                    <li><a class="dropdown-item" asp-controller="Certificados" asp-action="Index">📜 Certificados</a></li>
+                                }
                             }
                             <li><a class="dropdown-item" asp-controller="Documentos" asp-action="Normativa">⚖️ Normativa en AUKA</a></li>
                             <li><a class="dropdown-item" asp-controller="Legal" asp-action="Privacidad">🛡️ Privacidad</a></li>

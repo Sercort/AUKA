@@ -968,6 +968,11 @@ namespace Auka.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(7);
 
+                    b.Property<int>("DiasJustificativo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(5);
+
                     b.Property<string>("Direccion")
                         .IsRequired()
                         .HasColumnType("text");
@@ -995,6 +1000,10 @@ namespace Auka.Infrastructure.Migrations
 
                     b.Property<double>("LatitudColegio")
                         .HasColumnType("double precision");
+
+                    b.Property<string>("LogoRuta")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<double>("LongitudColegio")
                         .HasColumnType("double precision");
@@ -1044,6 +1053,10 @@ namespace Auka.Infrastructure.Migrations
 
                     b.Property<bool>("PsicosocialAdministrador")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Rbd")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Region")
                         .HasColumnType("text");
@@ -1243,6 +1256,70 @@ namespace Auka.Infrastructure.Migrations
                     b.HasIndex("ColegioId");
 
                     b.ToTable("DocumentosColegio", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.DocumentoEmitido", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Anio")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Anulado")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Curso")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("EmitidoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EmitidoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NombreAlumno")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("RutAlumno")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime>("VenceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.HasIndex("EstudianteId");
+
+                    b.ToTable("DocumentosEmitidos", (string)null);
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.EntregaTarea", b =>
@@ -1693,6 +1770,72 @@ namespace Auka.Infrastructure.Migrations
                     b.HasIndex("ColegioId", "Atendido");
 
                     b.ToTable("InteresesTaller", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.Justificativo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ArchivoNombre")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ArchivoRuta")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Desde")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EnviadoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EnviadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Hasta")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Respuesta")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("RevisadoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RevisadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstudianteId");
+
+                    b.HasIndex("Estado", "EnviadoUtc");
+
+                    b.ToTable("Justificativos", (string)null);
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.LogroTaller", b =>

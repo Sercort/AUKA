@@ -1,0 +1,45 @@
+@* Auka.Web/Views/Certificados/Verificar.cshtml — página pública para comprobar un certificado con su código verificador *@
+@model Auka.Web.Controllers.CertificadosController.VerificacionVm
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Verificar certificado";
+}
+<div class="mx-auto" style="max-width:620px">
+    <div class="au-head" style="background:linear-gradient(120deg,#1e3a8a,#2563eb 60%,#60a5fa)">
+        <div class="ico">🔎</div>
+        <div class="txt"><h2>Verificar un certificado</h2><p>Escribe el código verificador que aparece al pie del certificado.</p></div>
+    </div>
+    <form method="get" action="/Verificar" class="au-card p-3 mb-3 d-flex flex-wrap gap-2">
+        <input name="codigo" value="@Model.Codigo" class="form-control" style="max-width:260px;font-family:Consolas,monospace;letter-spacing:.06em" placeholder="ABCD-EFGH-JKMN" maxlength="20" required aria-label="Código verificador" />
+        <button class="btn btn-primary">Verificar</button>
+    </form>
+    @if (Model.Limite)
+    {
+        <div class="alert alert-warning">Hiciste muchas consultas seguidas. Espera unos minutos y vuelve a intentar.</div>
+    }
+    else if (Model.Resultado == "noexiste")
+    {
+        <div class="alert alert-danger">❌ No existe ningún certificado con ese código. Revisa que esté bien escrito.</div>
+    }
+    else if (Model.Doc is { } d)
+    {
+        var (cls, txt) = Model.Resultado switch
+        {
+            "valido" => ("alert-success", "✅ Certificado válido"),
+            "vencido" => ("alert-warning", "⚠️ Certificado vencido (pasaron más de 90 días desde que se emitió)"),
+            _ => ("alert-danger", "⛔ Certificado anulado por el colegio")
+        };
+        <div class="alert @cls fw-bold">@txt</div>
+        <div class="au-card p-3">
+            <div class="d-flex align-items-center gap-3 mb-2">
+                @if (Model.LogoColegio is int lg) { <img src="/Documentos/Logo/@lg" alt="" style="height:48px;max-width:140px;object-fit:contain" /> }
+                <b>@Model.Colegio</b>
+            </div>
+            <div><b>Documento:</b> @d.Tipo</div>
+            <div><b>Alumno/a:</b> @d.NombreAlumno</div>
+            <div><b>Curso:</b> @d.Curso · año escolar @d.Anio</div>
+            <div><b>Emitido el:</b> @HoraChile.ALocal(d.EmitidoUtc).ToString("dd-MM-yyyy") · <b>válido hasta el:</b> @HoraChile.ALocal(d.VenceUtc).ToString("dd-MM-yyyy")</div>
+        </div>
+        <p class="small text-muted mt-2">Esta verificación confirma que el colegio emitió el certificado con AUKA. No muestra el RUN ni otros datos personales.</p>
+    }
+</div>

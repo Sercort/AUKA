@@ -80,6 +80,59 @@ public class DocumentosController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    // ================================================================ Logo y datos del colegio para lo impreso
+    public static readonly string[] ExtLogo = { ".png", ".jpg", ".jpeg", ".webp" };
+
+    [HttpGet]
+    [Authorize(Roles = "SuperAdmin,Director,UTP")]
+    public async Task<IActionResult> Colegio()
+    {
+        var c = await _context.Colegios.AsNoTracking().FirstOrDefaultAsync(x => x.Id == ColegioId());
+        if (c == null) return NotFound();
+        ViewBag.PuedeLogo = User.IsInRole("SuperAdmin") || User.IsInRole("Director");
+        return View(c);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SuperAdmin,Director,UTP")]
+    [RequestSizeLimit(3 * 1024 * 1024)]
+    public async Task<IActionResult> Colegio(string? rbd, int diasJustificativo, IFormFile? logo, bool quitarLogo = false)
+    {
+        var c = await _context.Colegios.FirstOrDefaultAsync(x => x.Id == ColegioId());
+        if (c == null) return NotFound();
+        c.DiasJustificativo = Math.Clamp(diasJustificativo, 1, 30);
+        var puedeLogo = User.IsInRole("SuperAdmin") || User.IsInRole("Director");
+        if (puedeLogo)
+        {
+            rbd = (rbd ?? "").Trim();
+            c.Rbd = rbd.Length == 0 ? null : (rbd.Length > 20 ? rbd[..20] : rbd);
+            var anterior = c.LogoRuta;
+            if (logo != null && logo.Length > 0)
+            {
+                var ext = Path.GetExtension(logo.FileName).ToLowerInvariant();
+                if (!ExtLogo.Contains(ext) || logo.Length > 1024 * 1024) { TempData["Error"] = "El logo debe ser PNG, JPG o WEBP de hasta 1 MB."; return RedirectToAction(nameof(Colegio)); }
+                c.LogoRuta = await ArchivosAula.GuardarAsync(_env, c.Id, "logos", logo);
+            }
+            else if (quitarLogo) c.LogoRuta = null;
+            if (c.LogoRuta != anterior && ArchivosAula.Ruta(_env, anterior) is string abs) { try { System.IO.File.Delete(abs); } catch { } }
+        }
+        await _context.SaveChangesAsync();
+        TempData["SuccessMessage"] = "Datos guardados.";
+        return RedirectToAction(nameof(Colegio));
+    }
+
+    /// <summary>Logo del colegio (público: aparece en certificados que se verifican sin iniciar sesión).</summary>
+    [HttpGet]
+    [AllowAnonymous]
+    [ResponseCache(Duration = 600)]
+    public async Task<IActionResult> Logo(int id)
+    {
+        var ruta = await _context.Colegios.IgnoreQueryFilters().AsNoTracking().Where(c => c.Id == id).Select(c => c.LogoRuta).FirstOrDefaultAsync();
+        if (ArchivosAula.Ruta(_env, ruta) is not string abs) return NotFound();
+        return PhysicalFile(abs, ArchivosAula.Tipo(abs));
+    }
+
     /// <summary>Normativa en AUKA: qué ley, qué dice y dónde se cumple. Pública dentro de AUKA (sirve para la comisión y para los colegios).</summary>
     [HttpGet]
     public IActionResult Normativa() => View();

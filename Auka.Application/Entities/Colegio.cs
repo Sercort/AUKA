@@ -62,6 +62,11 @@ public class Colegio
     // ---- Aula (los fija la UTP): AUKA avisa al profesor/a si se pasa, pero no bloquea ----
     public int MaxPruebasDia { get; set; } = 2;
     public int MaxTareasSemana { get; set; } = 3;
+
+    // ---- Documentos del colegio ----
+    public string? LogoRuta { get; set; }        // logo para lo impreso (certificados, informes, actas); nunca el de AUKA
+    public string? Rbd { get; set; }             // Rol Base de Datos del Mineduc (aparece en los certificados)
+    public int DiasJustificativo { get; set; } = 5;   // días hábiles que tiene el apoderado/a para justificar
     // Metas del año que fija la dirección (JSON: asistencia %, promedio, matrícula, anotaciones negativas por mes). Ver Services/MetasDireccion.cs
     public string? MetasDireccion { get; set; }
 

@@ -1,0 +1,84 @@
+@* Auka.Web/Views/Certificados/Index.cshtml — emitir el certificado de alumno regular y ver el historial de documentos descargados *@
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Certificados";
+    var alumnos = (List<CertificadosController.AlumnoOpcion>)ViewBag.Alumnos;
+    var historial = (List<CertificadosController.EmitidoVm>)ViewBag.Historial;
+    bool dir = ViewBag.EsDireccion == true;
+    var cursos = ViewBag.Cursos as List<OpcionVm>;
+    int? cursoId = ViewBag.CursoId;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#1e3a8a,#2563eb 60%,#60a5fa)">
+    <div class="ico">📜</div>
+    <div class="txt"><h2>Certificado de alumno regular</h2><p>Se descarga al tiro, con el logo del colegio y un código verificador. Es válido por 90 días.</p></div>
+    <div class="acc"><a href="/Verificar" target="_blank">🔎 Verificar un certificado</a></div>
+</div>
+
+@if (dir && cursos != null)
+{
+    <form method="get" class="au-card p-3 mb-3 d-flex flex-wrap gap-2 align-items-center">
+        <label class="fw-bold" for="cs">Curso</label>
+        <select id="cs" name="cursoId" class="form-select" style="max-width:240px" onchange="this.form.submit()">
+            <option value="">Elige un curso…</option>
+            @foreach (var c in cursos) { <option value="@c.Id" selected="@(c.Id == cursoId)">@c.Nombre</option> }
+        </select>
+    </form>
+}
+
+@if (alumnos.Count > 0)
+{
+    <div class="au-card p-3 mb-3">
+        @foreach (var a in alumnos)
+        {
+            <form method="post" action="/Certificados/Emitir" class="d-flex flex-wrap gap-2 align-items-center py-2 border-bottom">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="estudianteId" value="@a.Id" />
+                <span class="fw-bold">@a.Nombre</span><small class="text-muted">@a.Curso</small>
+                <button class="btn btn-sm btn-primary ms-auto">📜 Descargar certificado</button>
+            </form>
+        }
+    </div>
+}
+else if (!dir)
+{
+    <div class="au-card p-4 text-muted mb-3">No hay alumnos/as asociados a tu cuenta.</div>
+}
+
+<div class="au-card p-3">
+    <h5 class="fw-bold">🗂️ Historial de documentos descargados</h5>
+    @if (historial.Count == 0) { <div class="text-muted small">Aún no se ha descargado ningún documento.</div> }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle m-0">
+                <thead><tr><th>Fecha</th><th>Documento</th><th>Alumno/a</th><th>Descargó</th><th>Código</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var h in historial)
+                {
+                    var vigente = !h.Anulado && h.VenceUtc >= DateTime.UtcNow;
+                    <tr>
+                        <td>@HoraChile.Texto(h.EmitidoUtc)</td>
+                        <td>@h.Tipo</td>
+                        <td>@h.Alumno <small class="text-muted">@h.Curso</small></td>
+                        <td>@h.Por</td>
+                        <td><code>@h.Codigo</code> <span class="au-chip @(vigente ? "verde" : "sol")">@(h.Anulado ? "Anulado" : vigente ? "Vigente" : "Vencido")</span></td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-sm btn-outline-primary" href="/Certificados/Ver/@h.Codigo">Abrir</a>
+                            @if (dir && !h.Anulado)
+                            {
+                                <form method="post" action="/Certificados/Anular" class="d-inline" onsubmit="return confirm('¿Anular el certificado @h.Codigo? Al verificarlo aparecerá como anulado.')">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="codigo" value="@h.Codigo" />
+                                    <button class="btn btn-sm btn-outline-danger">Anular</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

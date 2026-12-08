@@ -45,8 +45,8 @@ public class EvaluacionesController : Controller
         var q = _context.Cursos.AsNoTracking().Include(c => c.ProfesorJefe).Where(c => c.AnioAcademico == anio && c.Nombre != "Pacientes");
         if (!VeTodo)
         {
-            var mios = await _context.ClasesHorario.Where(c => c.ProfesorId == yo).Select(c => c.CursoId).Distinct().ToListAsync();
-            q = q.Where(c => mios.Contains(c.Id) || c.ProfesorJefeId == yo);
+            var mios = (await CursosController.CursosDelProfesorAsync(_context, yo)).ToList();
+            q = q.Where(c => mios.Contains(c.Id));
         }
         var cursos = await q.ToListAsync();
         var ids = cursos.Select(c => c.Id).ToList();

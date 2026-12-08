@@ -33,7 +33,10 @@
 <div class="hoja">
     <div class="top">
         <div><h1>Informe de situación final @curso.AnioAcademico</h1><small>Decreto N° 67/2018 · artículos 10, 11 y 12</small></div>
-        <div class="marca">@ViewBag.Colegio<br /><small style="color:#5d6f86;font-weight:400">Generado con AUKA · @DateTime.Now.ToString("dd-MM-yyyy")</small></div>
+        <div class="marca">
+            @if (ViewBag.LogoColegio is int logoId) { <img src="/Documentos/Logo/@logoId" alt="" style="height:54px;max-width:160px;object-fit:contain;display:block;margin-left:auto;margin-bottom:4px" /> }
+            @ViewBag.Colegio<br /><small style="color:#5d6f86;font-weight:400">@DateTime.Now.ToString("dd-MM-yyyy")</small>
+        </div>
     </div>
     <div class="datos">
         <div><b>Estudiante:</b> @est.Usuario?.Nombre @est.Usuario?.Apellido</div>

@@ -40,11 +40,15 @@
     </div>
     @if (User.IsInRole("UTP") || User.IsInRole("SuperAdmin"))
     {
-        <div class="acc"><a href="#" class="blanco" data-bs-toggle="modal" data-bs-target="#mImpAsis">📥 Importar asistencia</a>@if (User.IsInRole("UTP")) {<a href="/Notas/Mejoras" class="blanco">⭐ Notas mejoradas</a>}</div>
+        <div class="acc"><a href="#" class="blanco" data-bs-toggle="modal" data-bs-target="#mImpAsis">📥 Importar asistencia</a>@if (User.IsInRole("UTP")) {<a href="/Notas/Mejoras" class="blanco">⭐ Notas mejoradas</a>}<a href="/Justificativos" class="blanco">📝 Justificativos</a></div>
     }
     else if (User.IsInRole("Docente"))
     {
-        <div class="acc"><a href="/Leccionario" class="blanco">📝 Leccionario</a></div>
+        <div class="acc"><a href="/Leccionario" class="blanco">📝 Leccionario</a><a href="/Justificativos" class="blanco">🗂️ Justificativos</a></div>
+    }
+    else if (User.IsInRole("Inspector"))
+    {
+        <div class="acc"><a href="/Justificativos" class="blanco">📝 Justificativos</a></div>
     }
 </div>
 

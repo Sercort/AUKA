@@ -1,0 +1,61 @@
+@* Auka.Web/Views/Justificativos/Index.cshtml — bandeja de justificativos: la UTP (o Inspectoría general) aprueba o rechaza; el profesor/a jefe ve los de su curso *@
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Justificativos";
+    var pend = (List<JustificativosController.FilaVm>)ViewBag.Pendientes;
+    var rev = (List<JustificativosController.FilaVm>)ViewBag.Revisados;
+    bool revisor = ViewBag.EsRevisor == true;
+    string Dias(Justificativo j) => j.Desde == j.Hasta ? j.Desde.ToString("dd-MM-yyyy") : $"{j.Desde:dd-MM} al {j.Hasta:dd-MM-yyyy}";
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#5eead4)">
+    <div class="ico">📝</div>
+    <div class="txt"><h2>Justificativos</h2><p>@(revisor ? "Aprueba o rechaza los que envían los apoderados/as. Aprobado = \"Justificado\", que sigue contando como inasistencia (Decreto 67)." : "Los justificativos de tu curso.") Plazo del colegio: @ViewBag.Dias días hábiles.</p></div>
+    @if (User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP")) { <div class="acc"><a href="/Documentos/Colegio">⚙️ Cambiar plazo</a></div> }
+</div>
+
+<div class="au-card p-3 mb-3">
+    <h5 class="fw-bold">⏳ Por revisar <span class="au-chip sol">@pend.Count</span></h5>
+    @if (pend.Count == 0) { <div class="text-muted small">No hay justificativos pendientes. 🎉</div> }
+    @foreach (var f in pend)
+    {
+        var j = f.J;
+        <div class="py-2 border-top">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <b>@f.Alumno</b><small class="text-muted">@f.Curso</small>
+                <span class="au-chip">@j.Tipo · @Dias(j)</span>
+                <small class="text-muted ms-auto">Enviado el @HoraChile.Texto(j.EnviadoUtc)</small>
+            </div>
+            <div class="small mt-1">@j.Motivo</div>
+            @if (j.ArchivoRuta != null) { <a class="small" href="/Justificativos/Archivo/@j.Id">📎 @j.ArchivoNombre</a> }
+            @if (revisor)
+            {
+                <form method="post" action="/Justificativos/Revisar" class="d-flex flex-wrap gap-2 mt-2">
+                    @Html.AntiForgeryToken()<input type="hidden" name="id" value="@j.Id" />
+                    <input name="respuesta" class="form-control form-control-sm" style="max-width:420px" maxlength="500" placeholder="Observación (obligatoria si rechazas)" aria-label="Observación" />
+                    <button name="aprobar" value="true" class="btn btn-sm btn-success">✅ Aprobar</button>
+                    <button name="aprobar" value="false" class="btn btn-sm btn-outline-danger">Rechazar</button>
+                </form>
+            }
+        </div>
+    }
+</div>
+
+<div class="au-card p-3">
+    <h5 class="fw-bold">Revisados</h5>
+    @if (rev.Count == 0) { <div class="text-muted small">Aún no hay justificativos revisados.</div> }
+    @foreach (var f in rev)
+    {
+        var j = f.J;
+        <div class="py-2 border-top d-flex flex-wrap gap-2 align-items-center">
+            <b>@f.Alumno</b><small class="text-muted">@f.Curso</small>
+            <span class="au-chip">@j.Tipo · @Dias(j)</span>
+            <span class="au-chip @(j.Estado == EstadoJustificativo.Aprobado ? "verde" : "sol")">@(j.Estado == EstadoJustificativo.Aprobado ? "Aprobado" : "Rechazado")</span>
+            <small class="text-muted ms-auto">@f.Revisor · @(j.RevisadoUtc != null ? HoraChile.Texto(j.RevisadoUtc.Value) : "")</small>
+            @if (j.Respuesta != null) { <div class="w-100 small text-muted">@j.Respuesta</div> }
+        </div>
+    }
+</div>

@@ -48,6 +48,11 @@ public class BusquedaController : Controller
             // Cursos ("1 basico a", "4º medio", "3b")
             var cursos = await _context.Cursos.AsNoTracking().Include(c => c.ProfesorJefe).Include(c => c.Estudiantes)
                 .Where(c => (colegioId == 0 || c.ColegioId == colegioId) && c.AnioAcademico == anio && c.Nombre != "Pacientes").ToListAsync();
+            if (CursosController.SoloDocente(User))
+            {
+                var mios = await CursosController.CursosDelProfesorAsync(_context, int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var __yo) ? __yo : 0);
+                cursos = cursos.Where(c => mios.Contains(c.Id)).ToList();
+            }
             res.Cursos = rut != null ? new() : cursos.Select(c => (c, s: Buscador.Puntaje(palabras, c.Nombre + " " + c.Letra + " " + c.Nombre.Replace(" ", "") + (c.Letra ?? ""))))
                 .Where(x => x.s >= 3).OrderByDescending(x => x.s).ThenBy(x => Niveles.Orden(x.c.Nombre)).ThenBy(x => x.c.Letra)
                 .Take(maxCursos).Select(x => x.c).ToList();
