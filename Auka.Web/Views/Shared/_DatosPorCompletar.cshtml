@@ -1,0 +1,9 @@
+@* Auka.Web/Views/Shared/_DatosPorCompletar.cshtml — aviso ⚠️ en el inicio de administración, dirección y UTP mientras falten datos importantes *@
+@inject Auka.Infrastructure.Data.ApplicationDbContext DpDb
+@{
+    var dpN = await Auka.Web.Services.DatosPorCompletar.ContarAsync(DpDb, Auka.Web.Controllers.AsistenciaController.Hoy.Year);
+}
+@if (dpN > 0)
+{
+    <a href="/Importar/Faltan" class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none mb-3" id="dpAviso"><span style="font-size:1.4rem">⚠️</span><span><b>Faltan datos de @dpN registro(s)</b> (alumnos/as sin apoderado o sin fecha de nacimiento, apoderados/as sin contacto). Complétalos.</span><span class="ms-auto fw-bold text-nowrap">Completar ›</span></a>
+}

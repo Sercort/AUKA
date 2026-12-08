@@ -1,0 +1,59 @@
+@* Auka.Web/Views/Pruebas/_FormPregunta.cshtml — agregar o editar una pregunta (los campos cambian según el tipo) *@
+@model (int PruebaId, int ItemId, Auka.Application.Entities.PreguntaPrueba? Q, string? Tipo)
+@using Auka.Web.Services
+@{
+    var q = Model.Q;
+    var tipo = q?.Tipo ?? Model.Tipo ?? "Alternativas";
+    var d = PruebaDatos.De(q?.Datos);
+    var uid = q != null ? "e" + q.Id : "n" + Model.ItemId;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<form method="post" action="/Pruebas/GuardarPregunta" enctype="multipart/form-data" class="pr-form row g-2" data-uid="@uid">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" value="@Model.PruebaId" /><input type="hidden" name="itemId" value="@Model.ItemId" />
+    @if (q != null) { <input type="hidden" name="preguntaId" value="@q.Id" /> }
+    <div class="col-md-4"><label class="form-label small fw-bold" for="t@(uid)">Tipo</label>
+        <select id="t@(uid)" name="tipo" class="form-select form-select-sm pr-tipo">@foreach (var t in PruebaDatos.Tipos) { <option value="@t.Clave" selected="@(t.Clave == tipo)" title="@t.Ayuda">@t.Texto</option> }</select></div>
+    <div class="col-md-2"><label class="form-label small fw-bold" for="p@(uid)">Puntaje</label><input id="p@(uid)" type="number" name="puntaje" min="0.5" max="100" step="0.5" value="@((q?.Puntaje ?? 1).ToString(inv))" class="form-control form-control-sm" required /></div>
+    <div class="col-md-3"><label class="form-label small fw-bold" for="d@(uid)">Dificultad <span class="text-muted fw-normal">(no se imprime)</span></label>
+        <select id="d@(uid)" name="dificultad" class="form-select form-select-sm"><option value="">—</option>@foreach (var x in new[] { "Fácil", "Media", "Difícil" }) { <option selected="@(q?.Dificultad == x)">@x</option> }</select></div>
+    <div class="col-md-3"><label class="form-label small fw-bold" for="f@(uid)">Fuente <span class="text-muted fw-normal">(opcional)</span></label><input id="f@(uid)" name="fuente" value="@q?.Fuente" maxlength="200" class="form-control form-control-sm" placeholder="Libro, pág. 34" /></div>
+    <div class="col-12"><label class="form-label small fw-bold" for="en@(uid)">Pregunta</label>
+        <textarea id="en@(uid)" name="enunciado" rows="2" maxlength="4000" class="form-control form-control-sm" placeholder="Escribe la pregunta">@q?.Enunciado</textarea>
+        <div class="form-text pr-g" data-t="Completar">Marca lo que va en cada espacio con doble corchete. Ejemplo: <code>La capital de Chile es [[Santiago]] y su río es el [[Mapocho]].</code></div>
+        <div class="form-text pr-g" data-t="Ordenar Emparejar">Opcional: una instrucción breve. Los elementos van abajo.</div>
+    </div>
+    <div class="col-12 pr-g" data-t="Alternativas">
+        <div class="small fw-bold mb-1">Alternativas <span class="text-muted fw-normal">(marca la correcta)</span></div>
+        @for (var i = 0; i < 6; i++)
+        {
+            <div class="input-group input-group-sm mb-1">
+                <span class="input-group-text"><input class="form-check-input mt-0" type="radio" name="correcta" value="@i" checked="@(q != null && d.Correcta == i)" aria-label="Correcta: @PruebaDatos.Letra(i)" /></span>
+                <span class="input-group-text">@PruebaDatos.Letra(i))</span>
+                <input name="opcion@(i)" value="@d.Opciones.ElementAtOrDefault(i)" maxlength="500" class="form-control" placeholder="@(i < 4 ? "Alternativa " + PruebaDatos.Letra(i) : "(opcional)")" aria-label="Alternativa @PruebaDatos.Letra(i)" />
+            </div>
+        }
+    </div>
+    <div class="col-12 pr-g" data-t="VerdaderoFalso">
+        <div class="d-flex flex-wrap gap-3 align-items-center">
+            <span class="small fw-bold">La afirmación es:</span>
+            <div class="form-check"><input class="form-check-input" type="radio" name="verdadero" value="true" id="v1@(uid)" checked="@(q == null || d.Verdadero)" /><label class="form-check-label" for="v1@(uid)">Verdadera</label></div>
+            <div class="form-check"><input class="form-check-input" type="radio" name="verdadero" value="false" id="v0@(uid)" checked="@(q != null && !d.Verdadero)" /><label class="form-check-label" for="v0@(uid)">Falsa</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="justificar" value="true" id="j@(uid)" checked="@(q == null || d.Justificar)" /><label class="form-check-label" for="j@(uid)">Pedir que justifiquen las falsas</label></div>
+        </div>
+        <input name="pauta" value="@(q?.Tipo == "VerdaderoFalso" ? d.Pauta : "")" maxlength="1000" class="form-control form-control-sm mt-1" placeholder="Si es falsa: la justificación correcta (para la pauta)" aria-label="Justificación correcta" />
+    </div>
+    <div class="col-12 pr-g" data-t="Corta"><input name="respuesta" value="@d.Respuesta" maxlength="300" class="form-control form-control-sm" placeholder="Respuesta correcta (si hay varias aceptadas, sepáralas con |)" aria-label="Respuesta correcta" /></div>
+    <div class="col-12 pr-g" data-t="Desarrollo">
+        <div class="row g-2">
+            <div class="col-md-9"><textarea name="pauta" rows="2" maxlength="2000" class="form-control form-control-sm" placeholder="Pauta: qué debe incluir una buena respuesta (para corregir)" aria-label="Pauta">@(q?.Tipo == "Desarrollo" ? d.Pauta : "")</textarea></div>
+            <div class="col-md-3"><label class="form-label small" for="l@(uid)">Líneas para responder</label><input id="l@(uid)" type="number" name="lineas" min="2" max="30" value="@d.Lineas" class="form-control form-control-sm" /></div>
+        </div>
+    </div>
+    <div class="col-12 pr-g" data-t="Completar"><div class="form-check"><input class="form-check-input" type="checkbox" name="banco" value="true" id="b@(uid)" checked="@d.Banco" /><label class="form-check-label small" for="b@(uid)">Mostrar las palabras para elegir (banco de palabras)</label></div></div>
+    <div class="col-12 pr-g" data-t="Ordenar"><textarea name="elementos" rows="4" maxlength="4000" class="form-control form-control-sm" placeholder="Un elemento por línea, en el ORDEN CORRECTO (en la hoja salen desordenados)" aria-label="Elementos en orden">@string.Join("\n", d.Elementos)</textarea></div>
+    <div class="col-12 pr-g" data-t="Emparejar"><textarea name="pares" rows="4" maxlength="4000" class="form-control form-control-sm" placeholder="Un par por línea: término = definición (en la hoja la columna B sale desordenada)" aria-label="Pares">@string.Join("\n", d.ColumnaA.Select((a, i) => a + " = " + d.ColumnaB.ElementAtOrDefault(i)))</textarea></div>
+    <div class="col-md-8"><label class="form-label small fw-bold" for="im@(uid)">Imagen <span class="text-muted fw-normal">(opcional: mapa, gráfico, texto)</span></label><input id="im@(uid)" type="file" name="imagen" accept=".png,.jpg,.jpeg,.gif" class="form-control form-control-sm" /></div>
+    @if (q?.ImagenRuta != null) { <div class="col-md-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="quitarImagen" value="true" id="qi@(uid)" /><label class="form-check-label small" for="qi@(uid)">Quitar la imagen actual</label></div></div> }
+    <div class="col-12"><button class="btn btn-sm btn-primary">@(q == null ? "➕ Agregar pregunta" : "💾 Guardar cambios")</button></div>
+</form>

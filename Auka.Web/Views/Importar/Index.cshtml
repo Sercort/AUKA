@@ -1,0 +1,60 @@
+@* Auka.Web/Views/Importar/Index.cshtml — Centro de importación y exportación (administración, dirección y UTP) *@
+@model List<Auka.Web.Services.Importaciones.Tipo>
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Importar y exportar";
+    int faltan = ViewBag.Faltan;
+    var recientes = (List<Auka.Application.Entities.MovimientoDatos>)ViewBag.Recientes;
+    var nombres = (Dictionary<int, string>)ViewBag.Nombres;
+}
+<style>
+    .ix-grupo { margin: 1.2rem 0 .5rem; font-weight: 800; color: var(--a-mut, #64748b); text-transform: uppercase; letter-spacing: .04em; font-size: .82rem; }
+    .ix-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: .9rem; }
+    .ix-card { display: flex; flex-direction: column; gap: .5rem; padding: 1.1rem; }
+    .ix-card h5 { margin: 0; font-weight: 800; font-size: 1.02rem; display: flex; gap: .5rem; align-items: center; }
+    .ix-card p { margin: 0; font-size: .86rem; color: var(--a-mut, #64748b); flex: 1; }
+    .ix-card form { display: flex; gap: .4rem; }
+    .ix-card input[type=file] { font-size: .8rem; }
+</style>
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
+    <div class="ico">📦</div>
+    <div class="txt"><h2>Importar y exportar</h2><p>Trae tus datos desde Excel, el SIGE u otra plataforma. AUKA revisa cada fila antes de guardar y nunca guarda una fila con error.</p></div>
+    <div class="acc"><a href="/Importar/Exportar">📤 Exportar</a> <a href="/Importar/Historial">🕓 Historial</a></div>
+</div>
+@if (faltan > 0)
+{
+    <a href="/Importar/Faltan" class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none"><span style="font-size:1.4rem">⚠️</span><span><b>Faltan datos de @faltan registro(s).</b> Complétalos: AUKA no deja campos importantes vacíos.</span><span class="ms-auto fw-bold">Completar ›</span></a>
+}
+<div class="au-card p-3 mb-2 small">
+    <b>Cómo funciona:</b> 1) Descarga la <b>📄 plantilla</b> (o usa tu propio Excel: AUKA reconoce las columnas aunque tengan otro nombre). 2) <b>⬆️ Súbela</b>. 3) Revisa la vista previa. 4) <b>Importa solo las filas correctas</b>.
+    Se aceptan Excel (.xlsx) y CSV.
+</div>
+@foreach (var g in Model.GroupBy(t => t.Grupo))
+{
+    <div class="ix-grupo">@g.Key</div>
+    <div class="ix-grid">
+        @foreach (var t in g)
+        {
+            <div class="au-card ix-card" id="ix-@t.Clave">
+                <h5><span>@t.Emoji</span>@t.Titulo</h5>
+                <p>@t.Descripcion</p>
+                <a class="small" href="/Importar/Plantilla/@t.Clave">📄 Plantilla Excel</a>
+                <form method="post" action="/Importar/Revisar" enctype="multipart/form-data">@Html.AntiForgeryToken()
+                    <input type="hidden" name="tipo" value="@t.Clave" />
+                    <input type="file" name="archivo" accept=".xlsx,.csv" class="form-control form-control-sm" required aria-label="Archivo de @t.Titulo" />
+                    <button class="btn btn-sm btn-primary text-nowrap">⬆️ Subir</button>
+                </form>
+            </div>
+        }
+    </div>
+}
+<div class="au-card p-3 mt-4">
+    <div class="d-flex align-items-center mb-2"><h6 class="fw-bold m-0">🕓 Últimos movimientos</h6><a class="ms-auto small" href="/Importar/Historial">Ver todo ›</a></div>
+    @if (recientes.Count == 0) { <div class="small text-muted">Aún no hay importaciones ni exportaciones.</div> }
+    @foreach (var m in recientes)
+    {
+        <div class="border-top py-1 small">@(m.Accion == "Importación" ? "⬆️" : "📤") <b>@m.Que</b> · @m.Registros registros@(m.ConError > 0 ? $" ({m.ConError} con error)" : "")@(m.Alcance != null ? " · " + m.Alcance : "") · @nombres.GetValueOrDefault(m.UsuarioId, "—") · <span class="text-muted">@HoraChile.Texto(m.FechaUtc)</span></div>
+    }
+</div>

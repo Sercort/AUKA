@@ -1,0 +1,72 @@
+@* Auka.Web/Views/Pruebas/Probar.cshtml — "Probar la prueba": el profesor/a la responde como un alumno/a y ve el puntaje y la nota *@
+@model Auka.Web.Controllers.PruebasController.EditorVm
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Probar · " + Model.Prueba.Titulo;
+    var p = Model.Prueba;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var claves = Model.Preguntas.Select(q =>
+    {
+        var d = PruebaDatos.De(q.Datos);
+        return new
+        {
+            id = q.Id, tipo = q.Tipo, pts = q.Puntaje, correcta = d.Correcta, verdadero = d.Verdadero,
+            respuestas = (d.Respuesta ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            espacios = PruebaDatos.EspaciosCompletar(q.Enunciado), n = Math.Max(d.Elementos.Count, d.ColumnaA.Count), pauta = d.Pauta
+        };
+    }).ToList();
+}
+@await Html.PartialAsync("_Estilos")
+<div class="au-head" style="background:linear-gradient(120deg,#4c1d95,#7c3aed 60%,#c4b5fd)">
+    <div class="ico">🧪</div>
+    <div class="txt"><h2>Probar la prueba</h2><p>Respóndela como lo haría un alumno/a. Al final ves el puntaje, la nota y dónde te equivocaste. No se guarda nada.</p></div>
+    <div class="acc"><a href="/Pruebas/Editar/@p.Id">‹ Volver al editor</a></div>
+</div>
+<form id="prProbar" class="au-card p-4 mb-3" style="max-width:880px;margin:auto" onsubmit="return false">
+    @await Html.PartialAsync("_Hoja", (Model, true))
+    <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+        <button type="button" class="btn btn-primary" id="prCorregir">✅ Corregir</button>
+        <button type="button" class="btn btn-outline-secondary" onclick="location.reload()">Empezar de nuevo</button>
+    </div>
+</form>
+<div id="prResultado" class="au-card p-3 mb-4 d-none" style="max-width:880px;margin:auto"></div>
+<script>
+(function () {
+    var claves = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(claves));
+    var total = @Model.Total.ToString(inv), exig = @p.Exigencia, nmin = @p.NotaMinima.ToString(inv), nmax = @p.NotaMaxima.ToString(inv), naprob = @p.NotaAprobacion.ToString(inv);
+    function norm(s) { return (s || '').toString().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[.,;:!¡¿?"']/g, '').replace(/\s+/g, ' ').trim(); }
+    function nota(p) {
+        if (total <= 0) return nmin;
+        var corte = total * exig / 100, n;
+        n = p < corte ? nmin + (naprob - nmin) * (corte === 0 ? 0 : p / corte) : naprob + (nmax - naprob) * (total - corte === 0 ? 1 : (p - corte) / (total - corte));
+        return Math.round(n * 10 + 1e-9) / 10;
+    }
+    function val(name) { var e = document.querySelector('[name="' + name + '"]:checked') || document.querySelector('[name="' + name + '"]:not([type=radio])'); return e ? e.value : ''; }
+    function fmt(x) { return (Math.round(x * 10) / 10).toString().replace('.', ','); }
+    document.getElementById('prCorregir').addEventListener('click', function () {
+        var suma = 0, manual = [], filas = [];
+        claves.forEach(function (c, i) {
+            var r = 'r' + c.id, ok = 0, max = c.pts, txt = '';
+            if (c.tipo === 'Alternativas') { ok = val(r) !== '' && +val(r) === c.correcta ? max : 0; }
+            else if (c.tipo === 'VerdaderoFalso') { ok = val(r) === (c.verdadero ? 'V' : 'F') ? max : 0; }
+            else if (c.tipo === 'Corta') { var v = norm(val(r)); ok = v && c.respuestas.some(function (x) { return norm(x) === v; }) ? max : 0; }
+            else if (c.tipo === 'Completar') { var b = 0; c.espacios.forEach(function (e, k) { if (norm(val(r + '_' + k)) === norm(e)) b++; }); ok = c.espacios.length ? max * b / c.espacios.length : 0; }
+            else if (c.tipo === 'Ordenar') { var t = true; for (var k = 0; k < c.n; k++) { if (+val(r + '_' + k) !== k + 1) t = false; } ok = t ? max : 0; }
+            else if (c.tipo === 'Emparejar') { var g = 0; for (var k = 0; k < c.n; k++) { if (+val(r + '_' + k) === k + 1) g++; } ok = c.n ? max * g / c.n : 0; }
+            else if (c.tipo === 'Desarrollo') { manual.push(c); txt = 'La corrige el profesor/a' + (c.pauta ? ' · Pauta: ' + c.pauta : ''); }
+            var el = document.getElementById('hq' + c.id);
+            el.style.borderLeft = c.tipo === 'Desarrollo' ? '4px solid #94a3b8' : ok >= max ? '4px solid #16a34a' : ok > 0 ? '4px solid #f59e0b' : '4px solid #dc2626';
+            el.style.paddingLeft = '8px';
+            suma += ok;
+            filas.push('<tr><td>' + (i + 1) + '</td><td>' + (c.tipo === 'Desarrollo' ? '—' : fmt(ok) + ' / ' + fmt(max)) + '</td><td>' + (txt || (ok >= max ? '✅' : ok > 0 ? '🟡 parcial' : '❌')) + '</td></tr>');
+        });
+        var auto = total - manual.reduce(function (a, c) { return a + c.pts; }, 0);
+        var res = document.getElementById('prResultado');
+        res.classList.remove('d-none');
+        res.innerHTML = '<h5 class="fw-bold">Resultado</h5><p class="mb-2">Puntaje de corrección automática: <b>' + fmt(suma) + '</b> de ' + fmt(auto) + (manual.length ? ' (más ' + fmt(total - auto) + ' de desarrollo que corrige el profesor/a)' : '') +
+            '. Si fuera el total: nota <b>' + fmt(nota(suma)).replace(/^(\d)$/, '$1,0') + '</b>.</p>' +
+            '<table class="table table-sm small"><thead><tr><th>N°</th><th>Puntaje</th><th></th></tr></thead><tbody>' + filas.join('') + '</tbody></table>';
+        res.scrollIntoView({ behavior: 'instant' });
+    });
+})();
+</script>

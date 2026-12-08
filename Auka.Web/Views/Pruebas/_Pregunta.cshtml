@@ -1,0 +1,82 @@
+@* Auka.Web/Views/Pruebas/_Pregunta.cshtml — una pregunta como sale en la hoja del alumno/a (impresa, vista previa o "Probar la prueba") *@
+@model (Auka.Application.Entities.PreguntaPrueba Q, int Numero, bool Probar)
+@using Auka.Web.Services
+@{
+    var q = Model.Q;
+    var d = PruebaDatos.De(q.Datos);
+    var pts = PruebaDatos.Num(q.Puntaje) + (q.Puntaje == 1 ? " pto." : " ptos.");
+    var nombre = "r" + q.Id;
+}
+<div class="pr-q" id="hq@(q.Id)" data-id="@q.Id" data-tipo="@q.Tipo" data-pts="@q.Puntaje.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+    <div class="pr-enun">
+        <b>@Model.Numero.</b>
+        @if (q.Tipo == "VerdaderoFalso")
+        {
+            if (Model.Probar) { <select class="form-select form-select-sm d-inline-block pr-in" style="width:auto" name="@nombre" aria-label="V o F"><option value="">—</option><option value="V">V</option><option value="F">F</option></select> }
+            else { <span>______</span> }
+        }
+        <span class="pr-txt">@(q.Tipo == "Completar" ? PruebaDatos.ConBlancos(q.Enunciado) : q.Enunciado)</span>
+        <span class="pr-pts">(@pts)</span>
+    </div>
+    @if (q.ImagenRuta != null) { <div class="pr-img"><img src="/Pruebas/Imagen/@q.Id" alt="Imagen de la pregunta @Model.Numero" loading="lazy" /></div> }
+    @switch (q.Tipo)
+    {
+        case "Alternativas":
+            <ol class="pr-alt" type="a">
+                @for (var i = 0; i < d.Opciones.Count; i++)
+                {
+                    <li>@if (Model.Probar) { <label><input type="radio" class="pr-in" name="@nombre" value="@i" /> @d.Opciones[i]</label> } else { @d.Opciones[i] }</li>
+                }
+            </ol>
+            break;
+        case "VerdaderoFalso":
+            if (d.Justificar)
+            {
+                <div class="pr-just">Si es falsa, justifica: @if (Model.Probar) { <input class="form-control form-control-sm mt-1" aria-label="Justificación" /> } else { <span class="pr-linea"></span> }</div>
+            }
+            break;
+        case "Corta":
+            if (Model.Probar) { <input class="form-control form-control-sm pr-in mt-1" name="@nombre" aria-label="Respuesta" autocomplete="off" /> } else { <div class="pr-linea mt-2"></div> }
+            break;
+        case "Desarrollo":
+            if (Model.Probar) { <textarea class="form-control form-control-sm mt-1" rows="@Math.Min(d.Lineas, 8)" aria-label="Respuesta"></textarea> }
+            else { for (var i = 0; i < d.Lineas; i++) { <div class="pr-linea"></div> } }
+            break;
+        case "Completar":
+            var esp = PruebaDatos.EspaciosCompletar(q.Enunciado);
+            if (d.Banco)
+            {
+                var orden = PruebaDatos.Barajar(esp.Count, q.Id);
+                <div class="pr-banco">@string.Join("   ·   ", orden.Select(i => esp[i]))</div>
+            }
+            if (Model.Probar)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-1">@for (var i = 0; i < esp.Count; i++) { <input class="form-control form-control-sm pr-in" style="max-width:180px" name="@(nombre)_@i" placeholder="Espacio @(i + 1)" aria-label="Espacio @(i + 1)" autocomplete="off" /> }</div>
+            }
+            break;
+        case "Ordenar":
+            var ord = PruebaDatos.Barajar(d.Elementos.Count, q.Id);
+            <div class="small text-muted">Numera del 1 al @d.Elementos.Count según el orden correcto.</div>
+            <ul class="pr-ord">
+                @foreach (var i in ord)
+                {
+                    <li>@if (Model.Probar) { <input type="number" min="1" max="@d.Elementos.Count" class="form-control form-control-sm d-inline-block pr-in" style="width:70px" name="@(nombre)_@i" aria-label="Posición" /> } else { <span>(&nbsp;&nbsp;&nbsp;)</span> } @d.Elementos[i]</li>
+                }
+            </ul>
+            break;
+        case "Emparejar":
+            var bo = PruebaDatos.Barajar(d.ColumnaB.Count, q.Id);
+            <div class="row g-3 pr-par">
+                <div class="col-6"><b class="small">Columna A</b><ol>@foreach (var a in d.ColumnaA) { <li>@a</li> }</ol></div>
+                <div class="col-6"><b class="small">Columna B</b>
+                    <ul>
+                        @foreach (var i in bo)
+                        {
+                            <li>@if (Model.Probar) { <input type="number" min="1" max="@d.ColumnaA.Count" class="form-control form-control-sm d-inline-block pr-in" style="width:70px" name="@(nombre)_@i" aria-label="Número de la columna A" /> } else { <span>(&nbsp;&nbsp;&nbsp;)</span> } @d.ColumnaB[i]</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+            break;
+    }
+</div>

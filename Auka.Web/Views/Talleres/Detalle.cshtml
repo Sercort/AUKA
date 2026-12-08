@@ -24,6 +24,7 @@
     var animo = Auka.Web.Services.Clubes.Animo(logros);
     bool esUtp = ViewBag.EsUtp == true;
     var solicitudes = ViewBag.Solicitudes as List<SolicitudClubVm>;
+    var listaSolicitudes = solicitudes ?? new List<SolicitudClubVm>();
     var pendientes = solicitudes?.Count(x => x.Estado == Auka.Application.Entities.EstadoSolicitudClub.Pendiente) ?? 0;
     var clS = System.Globalization.CultureInfo.GetCultureInfo("es-CL");
 }
@@ -278,11 +279,11 @@
                 <small class="text-muted">Cupo actual: @(Model.Cupo?.ToString() ?? "sin límite") · @integrantes.Count integrantes.</small>
             </form>
         }
-        @if (solicitudes.Count == 0)
+        @if (listaSolicitudes.Count == 0)
         {
             <p class="text-muted small mb-0">Aún no hay solicitudes. Si el club está lleno o el alumno/a es de otro nivel, al inscribirlo te aparece el botón para pedírselo a la UTP.</p>
         }
-        @foreach (var x in solicitudes)
+        @foreach (var x in listaSolicitudes)
         {
             var (chip, txt) = x.Estado switch
             {

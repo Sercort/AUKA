@@ -1,0 +1,161 @@
+@* Auka.Web/Views/Pruebas/Editar.cshtml — constructor de pruebas sin IA: datos, ítems y preguntas, vista previa *@
+@model Auka.Web.Controllers.PruebasController.EditorVm
+@using Auka.Web.Services
+@{
+    var p = Model.Prueba;
+    ViewData["Title"] = p.Titulo;
+    bool edita = Model.Edita;
+    string Romano(int n) { var v = new[] { 10, 9, 5, 4, 1 }; var s = new[] { "X", "IX", "V", "IV", "I" }; var r = ""; for (var i = 0; i < v.Length; i++) while (n >= v[i]) { r += s[i]; n -= v[i]; } return r; }
+    var borrador = (TempData["Borrador"] as string)?.Split('|');
+    var num = 0;
+}
+@await Html.PartialAsync("_Estilos")
+<style>
+    .pe-q { border: 1px solid var(--a-line, #e5e7eb); border-radius: 12px; padding: .6rem .8rem; margin: .5rem 0; background: #fff; }
+    .pe-q .pe-bar { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+    .pe-q .pe-clave { font-size: .82rem; color: #166534; background: #f0fdf4; border-radius: 8px; padding: .2rem .5rem; margin-top: .3rem; }
+    .pe-item { border-left: 4px solid #7c3aed; }
+    .pe-mini { display: inline-block; }
+    .pe-mini button { padding: .1rem .45rem; }
+    .pe-kpi { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .pr-form .pr-g { display: none; }
+</style>
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#4c1d95,#7c3aed 60%,#c4b5fd)">
+    <div class="ico">📝</div>
+    <div class="txt"><h2>@p.Titulo</h2><p>@Model.Ramo.Nombre · @Model.Curso@(edita ? "" : " · Solo lectura")</p></div>
+    <div class="acc">
+        <a href="/Pruebas?asignaturaId=@Model.Ramo.Id">‹ Pruebas</a>
+        <a href="/Pruebas/Probar/@p.Id">🧪 Probar la prueba</a>
+        <a href="/Pruebas/Imprimir/@p.Id">🖨️ Imprimir</a>
+        <a href="/Pruebas/Imprimir/@p.Id?pauta=true">🔑 Pauta</a>
+        @if (edita) { <a href="/Pruebas/Biblioteca?pruebaId=@p.Id">📚 Sacar del libro</a> }
+    </div>
+</div>
+
+<div class="au-card p-3 mb-3">
+    <div class="pe-kpi mb-2">
+        <span class="au-chip">🔢 @Model.Preguntas.Count pregunta(s)</span>
+        <span class="au-chip verde">🎯 @PruebaDatos.Num(Model.Total) puntos</span>
+        <span class="au-chip sol">4,0 con @PruebaDatos.Num(Math.Round(Model.Total * p.Exigencia / 100m, 1)) ptos. (exigencia @p.Exigencia%)</span>
+        @foreach (var g in Model.Preguntas.Where(q => q.Dificultad != null).GroupBy(q => q.Dificultad)) { <span class="au-chip">@g.Key: @g.Count()</span> }
+    </div>
+    @if (edita)
+    {
+        <details id="peDatos" @(Model.Preguntas.Count == 0 ? "open" : "")>
+            <summary class="fw-bold" style="cursor:pointer">⚙️ Datos de la prueba</summary>
+            <form method="post" action="/Pruebas/Datos" class="row g-2 mt-1">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.Id" />
+                <div class="col-md-6"><label class="form-label small fw-bold" for="dT">Título</label><input id="dT" name="titulo" value="@p.Titulo" maxlength="200" class="form-control form-control-sm" required /></div>
+                <div class="col-md-3"><label class="form-label small fw-bold" for="dF">Fecha</label><input id="dF" type="date" name="fecha" value="@(p.Fecha?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" /></div>
+                <div class="col-md-3"><label class="form-label small fw-bold" for="dM">Duración (min)</label><input id="dM" type="number" name="minutos" min="5" max="300" value="@p.MinutosDuracion" class="form-control form-control-sm" /></div>
+                <div class="col-md-6"><label class="form-label small fw-bold" for="dE">Evaluación del calendario</label>
+                    <select id="dE" name="evaluacionId" class="form-select form-select-sm"><option value="">— Sin enlazar —</option>@foreach (var e in Model.Evaluaciones) { <option value="@e.Id" selected="@(e.Id == p.EvaluacionId)">@HoraChile.ALocal(e.Fecha).ToString("dd-MM-yyyy") · @e.Titulo</option> }</select></div>
+                <div class="col-md-3"><label class="form-label small fw-bold" for="dX">Exigencia</label>
+                    <select id="dX" name="exigencia" class="form-select form-select-sm">@for (var x = 50; x <= 80; x += 5) { <option value="@x" selected="@(x == p.Exigencia)">@x%@(x == 60 ? " (habitual)" : "")</option> }</select></div>
+                <div class="col-12"><label class="form-label small fw-bold" for="dI">Instrucciones generales</label><textarea id="dI" name="instrucciones" rows="2" maxlength="2000" class="form-control form-control-sm">@p.Instrucciones</textarea></div>
+                <div class="col-12"><button class="btn btn-sm btn-primary">💾 Guardar datos</button></div>
+            </form>
+        </details>
+    }
+</div>
+
+@for (var k = 0; k < Model.Items.Count; k++)
+{
+    var it = Model.Items[k];
+    var qs = Model.Preguntas.Where(q => q.ItemId == it.Id).ToList();
+    <section class="au-card p-3 mb-3 pe-item" id="it@(it.Id)">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <h5 class="fw-bold m-0">Ítem @Romano(k + 1). @it.Titulo</h5>
+            <span class="au-chip">@qs.Count pregunta(s) · @PruebaDatos.Num(qs.Sum(q => q.Puntaje)) ptos.</span>
+            @if (edita)
+            {
+                <span class="ms-auto d-flex gap-1">
+                    <form method="post" action="/Pruebas/MoverItem" class="pe-mini">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="itemId" value="@it.Id" /><input type="hidden" name="dir" value="-1" /><button class="btn btn-sm btn-outline-secondary" title="Subir ítem" @(k == 0 ? "disabled" : "")>↑</button></form>
+                    <form method="post" action="/Pruebas/MoverItem" class="pe-mini">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="itemId" value="@it.Id" /><input type="hidden" name="dir" value="1" /><button class="btn btn-sm btn-outline-secondary" title="Bajar ítem" @(k == Model.Items.Count - 1 ? "disabled" : "")>↓</button></form>
+                    <form method="post" action="/Pruebas/QuitarItem" class="pe-mini" onsubmit="return confirm('¿Eliminar el ítem con sus @qs.Count pregunta(s)? No se puede deshacer.');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="itemId" value="@it.Id" /><button class="btn btn-sm btn-outline-danger" title="Eliminar ítem">🗑</button></form>
+                </span>
+            }
+        </div>
+        @if (!string.IsNullOrWhiteSpace(it.Instrucciones)) { <div class="small fst-italic mt-1">@it.Instrucciones</div> }
+        @if (edita)
+        {
+            <details class="mt-1"><summary class="small" style="cursor:pointer">✏️ Cambiar nombre o instrucciones del ítem</summary>
+                <form method="post" action="/Pruebas/GuardarItem" class="row g-2 mt-1">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="itemId" value="@it.Id" />
+                    <div class="col-md-5"><input name="titulo" value="@it.Titulo" maxlength="200" class="form-control form-control-sm" aria-label="Nombre del ítem" required /></div>
+                    <div class="col-md-5"><input name="instrucciones" value="@it.Instrucciones" maxlength="1000" class="form-control form-control-sm" aria-label="Instrucciones del ítem" /></div>
+                    <div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">Guardar</button></div>
+                </form>
+            </details>
+        }
+        @if (qs.Count == 0) { <div class="small text-muted mt-2">Este ítem aún no tiene preguntas.@(edita ? " Agrega la primera aquí abajo." : "")</div> }
+        @for (var j = 0; j < qs.Count; j++)
+        {
+            var q = qs[j];
+            num++;
+            <div class="pe-q" id="q@(q.Id)">
+                <div class="pe-bar">
+                    <span class="au-chip">@PruebaDatos.TextoTipo(q.Tipo)</span>
+                    <span class="au-chip verde">@PruebaDatos.Num(q.Puntaje) pto(s).</span>
+                    @if (q.Dificultad != null) { <span class="au-chip">@q.Dificultad</span> }
+                    @if (q.Fuente != null) { <span class="small text-muted">📖 @q.Fuente</span> }
+                    @if (edita)
+                    {
+                        <span class="ms-auto d-flex gap-1">
+                            <form method="post" action="/Pruebas/MoverPregunta" class="pe-mini">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="preguntaId" value="@q.Id" /><input type="hidden" name="dir" value="-1" /><button class="btn btn-sm btn-outline-secondary" title="Subir" @(j == 0 ? "disabled" : "")>↑</button></form>
+                            <form method="post" action="/Pruebas/MoverPregunta" class="pe-mini">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="preguntaId" value="@q.Id" /><input type="hidden" name="dir" value="1" /><button class="btn btn-sm btn-outline-secondary" title="Bajar" @(j == qs.Count - 1 ? "disabled" : "")>↓</button></form>
+                            <form method="post" action="/Pruebas/QuitarPregunta" class="pe-mini" onsubmit="return confirm('¿Eliminar esta pregunta?');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.Id" /><input type="hidden" name="preguntaId" value="@q.Id" /><button class="btn btn-sm btn-outline-danger" title="Eliminar">🗑</button></form>
+                        </span>
+                    }
+                </div>
+                @await Html.PartialAsync("_Pregunta", (q, num, false))
+                <div class="pe-clave">🔑 @PruebaDatos.Clave(q)</div>
+                @if (edita)
+                {
+                    <details class="mt-2"><summary class="small fw-bold" style="cursor:pointer">✏️ Editar pregunta</summary>
+                        <div class="mt-2">@await Html.PartialAsync("_FormPregunta", (p.Id, it.Id, (Auka.Application.Entities.PreguntaPrueba?)q, (string?)null))</div>
+                    </details>
+                }
+            </div>
+        }
+        @if (edita)
+        {
+            var abrir = borrador != null && borrador[0] == it.Id.ToString();
+            <details class="mt-2 pe-nueva" @(abrir || qs.Count == 0 ? "open" : "")>
+                <summary class="fw-bold" style="cursor:pointer">➕ Agregar pregunta a este ítem</summary>
+                <div class="mt-2">@await Html.PartialAsync("_FormPregunta", (p.Id, it.Id, (Auka.Application.Entities.PreguntaPrueba?)null, abrir ? borrador![1] : null))</div>
+            </details>
+        }
+    </section>
+}
+@if (edita)
+{
+    <div class="au-card p-3 mb-3" id="fin">
+        <h6 class="fw-bold">➕ Agregar ítem</h6>
+        <form method="post" action="/Pruebas/GuardarItem" class="row g-2">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@p.Id" />
+            <div class="col-md-4"><input name="titulo" maxlength="200" class="form-control form-control-sm" list="peItems" placeholder="Verdadero o falso" aria-label="Nombre del ítem" required /></div>
+            <div class="col-md-6"><input name="instrucciones" maxlength="1000" class="form-control form-control-sm" placeholder="Escribe V si es verdadera o F si es falsa. Justifica las falsas." aria-label="Instrucciones del ítem" /></div>
+            <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Agregar</button></div>
+            <datalist id="peItems"><option>Selección múltiple</option><option>Verdadero o falso</option><option>Respuesta corta</option><option>Desarrollo</option><option>Completar</option><option>Ordenar</option><option>Términos pareados</option><option>Comprensión lectora</option><option>Análisis de imagen</option></datalist>
+        </form>
+    </div>
+}
+<script>
+(function () {
+    // Muestra solo los campos del tipo elegido y desactiva los demás (así no se envían)
+    function aplicar(f) {
+        var t = f.querySelector('.pr-tipo').value;
+        f.querySelectorAll('.pr-g').forEach(function (g) {
+            var on = g.dataset.t.split(' ').indexOf(t) >= 0;
+            g.style.display = on ? 'block' : 'none';
+            g.querySelectorAll('input,textarea,select').forEach(function (i) { i.disabled = !on; });
+        });
+        var en = f.querySelector('textarea[name=enunciado]');
+        if (en) en.required = !(t === 'Ordenar' || t === 'Emparejar');
+    }
+    document.querySelectorAll('.pr-form').forEach(function (f) {
+        aplicar(f);
+        f.querySelector('.pr-tipo').addEventListener('change', function () { aplicar(f); });
+    });
+})();
+</script>

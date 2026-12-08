@@ -93,6 +93,8 @@
                             }
                             <li><a class="dropdown-item" asp-controller="Documentos" asp-action="Normativa">⚖️ Normativa en AUKA</a></li>
                             @if (Auka.Web.Services.Acceso.EsPersonal(User)) { <li><a class="dropdown-item" href="/Karin">🛡️ Ley Karin (denuncias)</a></li> }
+                            @if (User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP")) { <li><a class="dropdown-item" href="/Importar">📦 Importar y exportar</a></li> }
+                            else if (User.IsInRole("Docente")) { <li><a class="dropdown-item" href="/Importar/Exportar">📤 Exportar notas</a></li> }
                             <li><a class="dropdown-item" href="#" onclick="if (window.aukaGuia) { aukaGuia(); } return false;">🧭 Ver la guía de bienvenida</a></li>
                             <li><a class="dropdown-item" asp-controller="Legal" asp-action="Privacidad">🛡️ Privacidad</a></li>
                             <li><hr class="dropdown-divider"></li>

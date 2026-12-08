@@ -139,9 +139,11 @@ public class CursosController : Controller
             iCorA = Col("correo apoderado"), iTelA = Col("telefono apoderado", "telefono"), iPar = Col("parentesco"),
             iTipo = Col("tipo"), iOri = Col("colegio origen", "colegio de origen"), iRbd = Col("rbd"), iCom = Col("comuna"),
             iMot = Col("motivo"), iDoc = Col("documentos pendientes", "documentos"), iPie = Col("pie", "nee");
-        if (iNiv < 0 || iRut < 0 || iNom < 0 || iRutA < 0)
+        // El apoderado/a puede venir vacío (por ejemplo, desde la nómina del SIGE): el alumno/a se importa igual
+        // y queda en "⚠️ Datos por completar" hasta que alguien le agregue su apoderado/a.
+        if (iNiv < 0 || iRut < 0 || iNom < 0)
         {
-            TempData["Error"] = "Faltan columnas. Usa la plantilla: necesito al menos Nivel, RUT alumno, Nombres alumno y RUT apoderado.";
+            TempData["Error"] = "Faltan columnas. Usa la plantilla: necesito al menos Nivel, RUT alumno y Nombres alumno.";
             return RedirectToAction(nameof(Index));
         }
         string C(string[] f, int i) => i >= 0 && i < f.Length ? f[i].Trim().Trim('"').Trim() : "";
@@ -151,7 +153,7 @@ public class CursosController : Controller
         var hasher = new PasswordHasher<string>();
         var errores = new List<string>();
         var credenciales = new List<Credencial>();
-        int alumnosNuevos = 0, alumnosExistentes = 0, apoNuevos = 0, cursosNuevos = 0, vinculos = 0;
+        int alumnosNuevos = 0, alumnosExistentes = 0, apoNuevos = 0, cursosNuevos = 0, vinculos = 0, sinApoderado = 0;
 
         // Datos actuales del colegio (para no duplicar)
         var cursos = await _context.Cursos.Where(c => c.ColegioId == colegioId && c.AnioAcademico == anio).ToListAsync();
@@ -168,8 +170,10 @@ public class CursosController : Controller
             var nivelTxt = C(f, iNiv);
             if (nivelTxt.Length == 0 && C(f, iRut).Length == 0) continue;
             if (!Rut.TryValidar(C(f, iRut), out var rutEst, out var rutEstFmt)) { errores.Add($"Fila {fila}: RUT del alumno/a no válido ({C(f, iRut)})."); continue; }
-            if (!Rut.TryValidar(C(f, iRutA), out var rutApo, out var rutApoFmt)) { errores.Add($"Fila {fila}: RUT del apoderado/a no válido ({C(f, iRutA)})."); continue; }
-            if (rutEst == rutApo) { errores.Add($"Fila {fila}: el alumno/a y el apoderado/a tienen el mismo RUT."); continue; }
+            var sinApo = C(f, iRutA).Length == 0;
+            var rutApo = ""; var rutApoFmt = "";
+            if (!sinApo && !Rut.TryValidar(C(f, iRutA), out rutApo, out rutApoFmt)) { errores.Add($"Fila {fila}: RUT del apoderado/a no válido ({C(f, iRutA)})."); continue; }
+            if (!sinApo && rutEst == rutApo) { errores.Add($"Fila {fila}: el alumno/a y el apoderado/a tienen el mismo RUT."); continue; }
             var nom = C(f, iNom); var ape = C(f, iApe);
             if (nom.Length == 0) { errores.Add($"Fila {fila}: falta el nombre del alumno/a."); continue; }
 
@@ -243,7 +247,8 @@ public class CursosController : Controller
                 if (hist == null) _context.MatriculasAnuales.Add(new MatriculaAnual { ColegioId = colegioId, EstudianteId = est.Id, CursoId = curso.Id, Anio = anio, Tipo = est.TipoMatricula });
                 else hist.CursoId = curso.Id;
 
-                // Apoderado/a (si ya existe, se le suma este hijo/a)
+                // Apoderado/a (si ya existe, se le suma este hijo/a). Si no viene, el alumno/a queda con datos por completar.
+                if (sinApo) { await _context.SaveChangesAsync(); sinApoderado++; continue; }
                 if (!porRut.TryGetValue((rutApo, RolUsuario.Apoderado), out var uApo))
                 {
                     var correo = C(f, iCorA).ToLowerInvariant();
@@ -284,7 +289,8 @@ public class CursosController : Controller
             if (colegio != null) { colegio.Especialidades = string.Join("|", especialidades.Distinct()); await _context.SaveChangesAsync(); }
         }
 
-        ViewBag.Resumen = $"{alumnosNuevos} alumnos/as nuevos, {alumnosExistentes} ya existían, {apoNuevos} apoderados/as nuevos, {vinculos} vínculos alumno–apoderado, {cursosNuevos} cursos creados.";
+        ViewBag.Resumen = $"{alumnosNuevos} alumnos/as nuevos, {alumnosExistentes} ya existían, {apoNuevos} apoderados/as nuevos, {vinculos} vínculos alumno–apoderado, {cursosNuevos} cursos creados."
+            + (sinApoderado > 0 ? $" ⚠️ {sinApoderado} alumno/a(s) quedaron sin apoderado/a: complétalos en «Datos por completar»." : "");
         ViewBag.Errores = errores;
         ViewBag.Titulo = "Importación de alumnos/as y apoderados/as";
         return View("Claves", credenciales);

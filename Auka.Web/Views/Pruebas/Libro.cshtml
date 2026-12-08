@@ -1,0 +1,177 @@
+@* Auka.Web/Views/Pruebas/Libro.cshtml — "sacar del libro": visor PDF.js, recorte, lectura de texto (del PDF o con Tesseract.js) y pegado en la prueba *@
+@model Auka.Application.Entities.LibroDocente
+@{
+    ViewData["Title"] = Model.Nombre;
+    var prueba = ViewBag.Prueba as Auka.Application.Entities.PruebaEscrita;
+    var items = ViewBag.Items as List<Auka.Application.Entities.ItemPrueba> ?? new();
+    string Romano(int n) { var v = new[] { 10, 9, 5, 4, 1 }; var s = new[] { "X", "IX", "V", "IV", "I" }; var r = ""; for (var i = 0; i < v.Length; i++) while (n >= v[i]) { r += s[i]; n -= v[i]; } return r; }
+    var nombreCorto = System.IO.Path.GetFileNameWithoutExtension(Model.Nombre);
+}
+<style>
+    .lb-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1rem; }
+    @@media (max-width: 991px) { .lb-wrap { grid-template-columns: 1fr; } }
+    .lb-bar { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; position: sticky; top: .5rem; z-index: 5; }
+    .lb-vis { position: relative; overflow: auto; max-height: 78vh; background: #e5e7eb; border-radius: 12px; text-align: center; }
+    .lb-pag { position: relative; display: inline-block; margin: 10px auto; box-shadow: 0 2px 10px rgba(0,0,0,.15); touch-action: none; }
+    .lb-pag canvas { display: block; }
+    .lb-sel { position: absolute; border: 2px dashed #7c3aed; background: rgba(124,58,237,.12); pointer-events: none; display: none; }
+    .lb-panel { position: sticky; top: .5rem; align-self: start; }
+    .lb-prev { max-width: 100%; max-height: 200px; border: 1px solid #ddd; border-radius: 6px; display: none; margin-bottom: .5rem; }
+    .lb-cursor { cursor: crosshair; }
+</style>
+<div class="au-head" style="background:linear-gradient(120deg,#1e3a8a,#3b82f6 60%,#bfdbfe)">
+    <div class="ico">📖</div>
+    <div class="txt"><h2>@Model.Nombre</h2><p>Arrastra sobre la página para recortar un texto, una imagen o un ejercicio. @(prueba != null ? "Después pégalo en «" + prueba.Titulo + "»." : "Ábrelo desde una prueba para pegar lo que recortes.")</p></div>
+    <div class="acc"><a href="/Pruebas/Biblioteca@(prueba != null ? "?pruebaId=" + prueba.Id : "")">‹ Biblioteca</a>@if (prueba != null) { <a href="/Pruebas/Editar/@prueba.Id">📝 Volver a la prueba</a> }</div>
+</div>
+<div class="lb-wrap">
+    <div>
+        <div class="au-card p-2 mb-2 lb-bar">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="lbAnt" aria-label="Página anterior">‹</button>
+            <span class="small">Página <input type="number" id="lbNum" min="1" value="1" class="form-control form-control-sm d-inline-block" style="width:70px" aria-label="Número de página" /> de <b id="lbTot">…</b></span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="lbSig" aria-label="Página siguiente">›</button>
+            <span class="mx-1"></span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="lbMenos" aria-label="Alejar">−</button>
+            <span class="small" id="lbZoom">100%</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="lbMas" aria-label="Acercar">+</button>
+            <span class="small text-muted ms-auto" id="lbEstado">Cargando el libro…</span>
+        </div>
+        <div class="lb-vis" id="lbVis"><div class="lb-pag lb-cursor" id="lbPag"><canvas id="lbCanvas"></canvas><div class="lb-sel" id="lbSel"></div></div></div>
+    </div>
+    <div class="lb-panel">
+        <div class="au-card p-3">
+            <h6 class="fw-bold">✂️ Lo recortado</h6>
+            <div class="small text-muted" id="lbAyuda">Arrastra el mouse (o el dedo) sobre la página para marcar un área.</div>
+            <img class="lb-prev" id="lbPrev" alt="Vista previa del recorte" />
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="lbLeer" disabled>🔤 Leer el texto</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="lbCopiar" disabled>📋 Copiar</button>
+            </div>
+            <div class="small text-muted mb-1" id="lbOcr"></div>
+            <textarea id="lbTexto" class="form-control form-control-sm mb-2" rows="6" maxlength="4000" placeholder="Aquí aparece el texto. Puedes corregirlo antes de pegarlo." aria-label="Texto del recorte"></textarea>
+            @if (prueba != null)
+            {
+                <form method="post" action="/Pruebas/Pegar" id="lbForm">@Html.AntiForgeryToken()
+                    <input type="hidden" name="pruebaId" value="@prueba.Id" /><input type="hidden" name="texto" id="lbFTexto" /><input type="hidden" name="imagenData" id="lbFImg" />
+                    <label class="form-label small fw-bold" for="lbItem">Pegar en</label>
+                    <select id="lbItem" name="itemId" class="form-select form-select-sm mb-2">@for (var k = 0; k < items.Count; k++) { <option value="@items[k].Id">Ítem @Romano(k + 1). @items[k].Titulo</option> }</select>
+                    <label class="form-label small fw-bold" for="lbTipo">Como pregunta de tipo</label>
+                    <select id="lbTipo" name="tipo" class="form-select form-select-sm mb-2">@foreach (var t in Auka.Web.Services.PruebaDatos.Tipos) { <option value="@t.Clave" selected="@(t.Clave == "Desarrollo")">@t.Texto</option> }</select>
+                    <div class="form-check"><input class="form-check-input" type="checkbox" id="lbConImg" checked /><label class="form-check-label small" for="lbConImg">Incluir la imagen del recorte</label></div>
+                    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="lbConTxt" checked /><label class="form-check-label small" for="lbConTxt">Incluir el texto como enunciado</label></div>
+                    <input name="fuente" id="lbFuente" class="form-control form-control-sm mb-2" maxlength="200" aria-label="Fuente" />
+                    <button class="btn btn-primary btn-sm w-100" id="lbPegar" disabled>📌 Pegar en la prueba</button>
+                    @if (items.Count == 0) { <div class="small text-danger mt-1">La prueba no tiene ítems: agrega uno primero.</div> }
+                </form>
+            }
+            <div class="small text-muted mt-2">El libro y la lectura del texto quedan en tu computador: no se envían a ningún servicio externo.</div>
+        </div>
+    </div>
+</div>
+<script src="~/lib/tesseract/tesseract.min.js"></script>
+<script type="module">
+    import * as pdfjsLib from '/lib/pdfjs/pdf.min.mjs';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/lib/pdfjs/pdf.worker.min.mjs';
+    const $ = id => document.getElementById(id);
+    const canvas = $('lbCanvas'), ctx = canvas.getContext('2d'), pag = $('lbPag'), sel = $('lbSel');
+    const nombre = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(nombreCorto));
+    let doc = null, num = 1, escala = 1.3, viewport = null, pagina = null, rect = null, renderTask = null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    try {
+        doc = await pdfjsLib.getDocument({ url: '/Pruebas/LibroPdf/@Model.Id' }).promise;
+        $('lbTot').textContent = doc.numPages; $('lbNum').max = doc.numPages;
+        await mostrar(1);
+    } catch (e) { $('lbEstado').textContent = 'No se pudo abrir el PDF.'; console.error(e); }
+
+    async function mostrar(n) {
+        if (!doc) return;
+        num = Math.min(Math.max(1, n), doc.numPages);
+        $('lbNum').value = num;
+        $('lbEstado').textContent = 'Página ' + num;
+        pagina = await doc.getPage(num);
+        viewport = pagina.getViewport({ scale: escala });
+        canvas.width = Math.floor(viewport.width * dpr); canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = Math.floor(viewport.width) + 'px'; canvas.style.height = Math.floor(viewport.height) + 'px';
+        if (renderTask) { try { renderTask.cancel(); } catch { } }
+        renderTask = pagina.render({ canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null });
+        try { await renderTask.promise; } catch { }
+        $('lbZoom').textContent = Math.round(escala / 1.3 * 100) + '%';
+        limpiar();
+        const f = $('lbFuente'); if (f) f.value = nombre + ', pág. ' + num;
+    }
+    function limpiar() { rect = null; sel.style.display = 'none'; $('lbPrev').style.display = 'none'; ['lbLeer', 'lbCopiar', 'lbPegar'].forEach(i => { const b = $(i); if (b) b.disabled = true; }); }
+
+    $('lbAnt').onclick = () => mostrar(num - 1);
+    $('lbSig').onclick = () => mostrar(num + 1);
+    $('lbNum').onchange = () => mostrar(+$('lbNum').value || 1);
+    $('lbMas').onclick = () => { escala = Math.min(escala + 0.25, 4); mostrar(num); };
+    $('lbMenos').onclick = () => { escala = Math.max(escala - 0.25, 0.6); mostrar(num); };
+
+    // Recorte con mouse o dedo
+    let ini = null;
+    pag.addEventListener('pointerdown', e => { const r = pag.getBoundingClientRect(); ini = { x: e.clientX - r.left, y: e.clientY - r.top }; pag.setPointerCapture(e.pointerId); sel.style.display = 'block'; dibujar(ini, ini); });
+    pag.addEventListener('pointermove', e => { if (!ini) return; const r = pag.getBoundingClientRect(); dibujar(ini, { x: e.clientX - r.left, y: e.clientY - r.top }); });
+    pag.addEventListener('pointerup', e => { if (!ini) return; const r = pag.getBoundingClientRect(); const fin = { x: e.clientX - r.left, y: e.clientY - r.top }; dibujar(ini, fin); ini = null; recortar(); });
+    function dibujar(a, b) {
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        const x = Math.max(0, Math.min(a.x, b.x)), y = Math.max(0, Math.min(a.y, b.y));
+        const x2 = Math.min(w, Math.max(a.x, b.x)), y2 = Math.min(h, Math.max(a.y, b.y));
+        rect = { x, y, w: x2 - x, h: y2 - y };
+        Object.assign(sel.style, { left: x + 'px', top: y + 'px', width: rect.w + 'px', height: rect.h + 'px' });
+    }
+    function recorteCanvas() {
+        const c = document.createElement('canvas');
+        const sx = rect.x * dpr, sy = rect.y * dpr, sw = rect.w * dpr, sh = rect.h * dpr;
+        const max = 1400, f = Math.min(1, max / sw);
+        c.width = Math.max(1, Math.round(sw * f)); c.height = Math.max(1, Math.round(sh * f));
+        c.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        return c;
+    }
+    function recortar() {
+        if (!rect || rect.w < 8 || rect.h < 8) { limpiar(); return; }
+        const p = $('lbPrev'); p.src = recorteCanvas().toDataURL('image/png'); p.style.display = 'block';
+        $('lbAyuda').textContent = 'Área marcada. Lee el texto o pégala como imagen.';
+        ['lbLeer', 'lbCopiar', 'lbPegar'].forEach(i => { const b = $(i); if (b) b.disabled = false; });
+    }
+
+    // 1) Texto que trae el PDF dentro del área; 2) si no hay (escaneado), Tesseract.js en el navegador
+    async function textoDelPdf() {
+        const tc = await pagina.getTextContent();
+        const partes = [];
+        for (const it of tc.items) {
+            if (!it.str || !it.str.trim()) continue;
+            const [x, y] = viewport.convertToViewportPoint(it.transform[4], it.transform[5]);
+            if (x >= rect.x - 2 && x <= rect.x + rect.w + 2 && y >= rect.y && y <= rect.y + rect.h + 8) partes.push({ x, y, s: it.str });
+        }
+        partes.sort((a, b) => Math.abs(a.y - b.y) > 4 ? a.y - b.y : a.x - b.x);
+        let out = '', yAnt = null;
+        for (const p of partes) { out += (yAnt !== null && Math.abs(p.y - yAnt) > 4 ? '\n' : (out ? ' ' : '')) + p.s; yAnt = p.y; }
+        return out.replace(/[ \t]+/g, ' ').trim();
+    }
+    let worker = null;
+    $('lbLeer').onclick = async () => {
+        const b = $('lbLeer'); b.disabled = true;
+        try {
+            let t = await textoDelPdf();
+            if (t.length >= 3) { $('lbOcr').textContent = 'Texto tomado del PDF.'; }
+            else {
+                $('lbOcr').textContent = 'El PDF es una imagen: leyendo el texto en tu navegador… (la primera vez tarda unos segundos)';
+                if (!worker) worker = await Tesseract.createWorker('spa', 1, { workerPath: '/lib/tesseract/worker.min.js', corePath: '/lib/tesseract/core', langPath: '/lib/tesseract/lang', gzip: true });
+                const r = await worker.recognize(recorteCanvas());
+                t = (r.data.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+                $('lbOcr').textContent = t ? 'Texto leído de la imagen. Revísalo: puede tener errores.' : 'No se encontró texto en el área.';
+            }
+            $('lbTexto').value = t;
+        } catch (e) { console.error(e); $('lbOcr').textContent = 'No se pudo leer el texto. Puedes pegar el recorte como imagen.'; }
+        b.disabled = false;
+    };
+    $('lbCopiar').onclick = async () => { try { await navigator.clipboard.writeText($('lbTexto').value); $('lbOcr').textContent = 'Texto copiado.'; } catch { $('lbTexto').select(); } };
+    const form = $('lbForm');
+    if (form) form.addEventListener('submit', e => {
+        if (!rect) { e.preventDefault(); return; }
+        $('lbFImg').value = $('lbConImg').checked ? recorteCanvas().toDataURL('image/png') : '';
+        $('lbFTexto').value = $('lbConTxt').checked ? $('lbTexto').value : '';
+        if (!$('lbFImg').value && !$('lbFTexto').value.trim()) { e.preventDefault(); $('lbOcr').textContent = 'Marca la imagen o escribe/lee un texto para pegar.'; }
+    });
+</script>

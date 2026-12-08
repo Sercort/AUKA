@@ -592,10 +592,25 @@ public class AccountController : Controller
         return $"{nombreOculto}@{dominio}";
     }
 
+    /// <summary>
+    /// El ingreso con Google solo funciona si el colegio lo configuró (Authentication:Google en appsettings).
+    /// Si no está configurado, AUKA vuelve al inicio de sesión con un mensaje, en vez de mostrar un error.
+    /// </summary>
+    private async Task<bool> GoogleHabilitadoAsync()
+    {
+        var esquemas = HttpContext.RequestServices.GetRequiredService<IAuthenticationSchemeProvider>();
+        return await esquemas.GetSchemeAsync("Google") != null;
+    }
+
     // GET: /Account/GoogleLogin
     [HttpGet]
-    public IActionResult GoogleLogin()
+    public async Task<IActionResult> GoogleLogin()
     {
+        if (!await GoogleHabilitadoAsync())
+        {
+            TempData["Error"] = "El ingreso con Google no está habilitado. Ingresa con tu correo o RUT y tu contraseña.";
+            return RedirectToAction("Login");
+        }
         var redirectUrl = Url.Action("GoogleResponse", "Account");
         var properties = new AuthenticationProperties { RedirectUri = redirectUrl };
         return Challenge(properties, "Google");
@@ -605,6 +620,11 @@ public class AccountController : Controller
     [HttpGet]
     public async Task<IActionResult> GoogleResponse()
     {
+        if (!await GoogleHabilitadoAsync())
+        {
+            TempData["Error"] = "El ingreso con Google no está habilitado. Ingresa con tu correo o RUT y tu contraseña.";
+            return RedirectToAction("Login");
+        }
         var result = await HttpContext.AuthenticateAsync("Google");
         if (!result.Succeeded)
         {

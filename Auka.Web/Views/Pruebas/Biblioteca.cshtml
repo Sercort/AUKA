@@ -1,0 +1,37 @@
+@* Auka.Web/Views/Pruebas/Biblioteca.cshtml — biblioteca privada del profesor/a (hasta 150 MB) para sacar textos e imágenes del libro *@
+@model List<Auka.Application.Entities.LibroDocente>
+@using Auka.Web.Services
+@using Auka.Web.Controllers
+@{
+    ViewData["Title"] = "Mi biblioteca";
+    long usado = ViewBag.Usado;
+    int? pruebaId = ViewBag.PruebaId;
+    var pct = (int)Math.Min(100, usado * 100 / PruebasController.CupoLibros);
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#1e3a8a,#3b82f6 60%,#bfdbfe)">
+    <div class="ico">📚</div>
+    <div class="txt"><h2>Mi biblioteca</h2><p>Tus libros y guías en PDF, solo para ti. Ábrelos, recorta un texto, una imagen o un ejercicio y pégalo en tu prueba.</p></div>
+    @if (pruebaId != null) { <div class="acc"><a href="/Pruebas/Editar/@pruebaId">‹ Volver a la prueba</a></div> }
+</div>
+<div class="au-card p-3 mb-3">
+    <div class="d-flex justify-content-between small mb-1"><span>Espacio usado</span><b>@ArchivosAula.Peso(usado) de 150 MB</b></div>
+    <div class="progress" style="height:10px" role="progressbar" aria-label="Espacio usado" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar @(pct > 85 ? "bg-danger" : "")" style="width:@pct%"></div></div>
+    <form method="post" action="/Pruebas/SubirLibro" enctype="multipart/form-data" class="row g-2 mt-2" id="bbSubir">@Html.AntiForgeryToken()
+        @if (pruebaId != null) { <input type="hidden" name="pruebaId" value="@pruebaId" /> }
+        <div class="col-md-9"><input type="file" name="archivo" accept=".pdf,application/pdf" class="form-control" required aria-label="Libro en PDF" /></div>
+        <div class="col-md-3"><button class="btn btn-primary w-100">⬆️ Subir PDF</button></div>
+        <div class="col-12 small text-muted">Hasta 60 MB por archivo. Los PDF escaneados también sirven: AUKA lee el texto en tu navegador, sin enviarlo a nadie. Por derechos de autor, el libro es solo para preparar tus evaluaciones: no se comparte con los alumnos/as.</div>
+    </form>
+</div>
+@if (Model.Count == 0) { <div class="au-card p-3 text-muted">Aún no tienes libros. Sube el primero.</div> }
+@foreach (var l in Model)
+{
+    <div class="au-card p-3 mb-2 d-flex flex-wrap gap-2 align-items-center">
+        <span style="font-size:1.6rem">📕</span>
+        <div class="me-auto"><b>@l.Nombre</b><div class="small text-muted">@ArchivosAula.Peso(l.Bytes) · subido @HoraChile.Texto(l.SubidoUtc)</div></div>
+        <a class="btn btn-sm btn-primary" href="/Pruebas/Libro/@l.Id@(pruebaId != null ? "?pruebaId=" + pruebaId : "")">📖 Abrir@(pruebaId != null ? " y recortar" : "")</a>
+        <form method="post" action="/Pruebas/QuitarLibro" onsubmit="return confirm('¿Quitar «@l.Nombre» de tu biblioteca? Lo que ya pegaste en tus pruebas se mantiene.');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@l.Id" /><button class="btn btn-sm btn-outline-danger">Quitar</button></form>
+    </div>
+}

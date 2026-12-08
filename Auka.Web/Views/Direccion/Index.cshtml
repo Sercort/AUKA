@@ -35,6 +35,7 @@
     var deptos = Model.PorDepartamento.Take(8).Select(x => (x.Depto.Length > 10 ? x.Depto[..10] : x.Depto, x.N, "linear-gradient(180deg,#9b8cff,#6c5ce7)")).ToList();
 }
 
+@await Html.PartialAsync("_DatosPorCompletar")
 <div class="au-head compacto" style="background:linear-gradient(120deg,#1a319b,#6c5ce7 60%,#1fb5c5)">
     <div class="ico">🧭</div>
     <div class="txt">

@@ -1,0 +1,79 @@
+@* Auka.Web/Views/Pruebas/Imprimir.cshtml — hoja del alumno/a o pauta de corrección (en 1 hoja) para imprimir *@
+@model Auka.Web.Controllers.PruebasController.EditorVm
+@using Auka.Web.Services
+@{
+    bool pauta = ViewBag.Pauta == true;
+    ViewData["Title"] = (pauta ? "Pauta · " : "") + Model.Prueba.Titulo;
+    var p = Model.Prueba;
+    var escala = PruebaDatos.Escala(Model.Total, p.Exigencia, p.NotaMinima, p.NotaMaxima, p.NotaAprobacion);
+    var n = 0;
+    string Romano(int x) { var v = new[] { 10, 9, 5, 4, 1 }; var s = new[] { "X", "IX", "V", "IV", "I" }; var r = ""; for (var i = 0; i < v.Length; i++) while (x >= v[i]) { r += s[i]; x -= v[i]; } return r; }
+}
+@await Html.PartialAsync("_Estilos")
+<div class="d-print-none mb-3 d-flex flex-wrap gap-2 align-items-center">
+    <a class="btn btn-outline-secondary btn-sm" href="/Pruebas/Editar/@p.Id">‹ Volver al editor</a>
+    <a class="btn btn-primary btn-sm" href="#" onclick="window.print();return false;">🖨️ Imprimir</a>
+    @if (pauta) { <a class="btn btn-outline-primary btn-sm" href="/Pruebas/Imprimir/@p.Id">📄 Hoja del alumno/a</a> } else { <a class="btn btn-outline-primary btn-sm" href="/Pruebas/Imprimir/@p.Id?pauta=true">🔑 Pauta de corrección</a> }
+    <span class="small text-muted">Consejo: en la ventana de impresión elige «Guardar como PDF» si quieres el archivo.</span>
+</div>
+@if (Model.Preguntas.Count == 0) { <div class="alert alert-warning d-print-none">La prueba aún no tiene preguntas.</div> }
+@if (!pauta)
+{
+    <div class="au-card p-4 pr-hoja" style="max-width:880px;margin:auto">@await Html.PartialAsync("_Hoja", (Model, false))</div>
+}
+else
+{
+    <style>@@media print { .pr-pauta { font-size: 9.5pt !important; } .pr-pauta table { font-size: 9pt !important; } }</style>
+    <div class="au-card p-4 pr-hoja pr-pauta" style="max-width:880px;margin:auto;font-size:10.5pt">
+        <div class="d-flex align-items-center gap-3 mb-2">
+            @if (Model.Colegio.LogoRuta != null) { <img src="/Documentos/Logo/@Model.Colegio.Id" alt="" style="height:44px" /> }
+            <div><b>PAUTA DE CORRECCIÓN · @p.Titulo</b><br /><span class="small">@Model.Ramo.Nombre · @Model.Curso · @Model.Profesor@(p.Fecha != null ? " · " + p.Fecha.Value.ToString("dd-MM-yyyy") : "")</span></div>
+        </div>
+        <div class="row g-3">
+            <div class="col-8">
+                <table class="table table-sm table-bordered m-0" style="font-size:9.5pt">
+                    <thead><tr><th style="width:34px">N°</th><th>Respuesta correcta</th><th style="width:52px" class="text-end">Ptos.</th></tr></thead>
+                    <tbody>
+                    @for (var k = 0; k < Model.Items.Count; k++)
+                    {
+                        var it = Model.Items[k];
+                        var qs = Model.Preguntas.Where(q => q.ItemId == it.Id).ToList();
+                        if (qs.Count == 0) { continue; }
+                        <tr class="table-light"><td colspan="3"><b>Ítem @Romano(k + 1). @it.Titulo</b></td></tr>
+                        foreach (var q in qs)
+                        {
+                            n++;
+                            var clave = PruebaDatos.Clave(q);
+                            if (q.Tipo is "Ordenar" or "Emparejar")
+                            {
+                                // En la hoja los elementos salen desordenados: la pauta dice qué número va en cada línea impresa
+                                var d = PruebaDatos.De(q.Datos);
+                                if (q.Tipo == "Ordenar") { clave = "De arriba abajo: " + string.Join(", ", PruebaDatos.Barajar(d.Elementos.Count, q.Id).Select(i => (i + 1).ToString())); }
+                                else { clave = "Columna B de arriba abajo: " + string.Join(", ", PruebaDatos.Barajar(d.ColumnaB.Count, q.Id).Select(i => (i + 1).ToString())); }
+                            }
+                            <tr><td>@n</td><td>@clave</td><td class="text-end">@PruebaDatos.Num(q.Puntaje)</td></tr>
+                        }
+                    }
+                    </tbody>
+                    <tfoot><tr><th colspan="2" class="text-end">Total</th><th class="text-end">@PruebaDatos.Num(Model.Total)</th></tr></tfoot>
+                </table>
+            </div>
+            <div class="col-4">
+                <b class="small">Escala (exigencia @p.Exigencia%)</b>
+                <table class="table table-sm table-bordered m-0" style="font-size:8.5pt">
+                    <thead><tr><th>Ptos.</th><th>Nota</th><th>Ptos.</th><th>Nota</th></tr></thead>
+                    @{ var mitad = (escala.Count + 1) / 2; }
+                    @for (var i = 0; i < mitad; i++)
+                    {
+                        var a = escala[i]; var b = i + mitad < escala.Count ? escala[i + mitad] : ((decimal, decimal)?)null;
+                        <tr>
+                            <td>@PruebaDatos.Num(a.Puntaje)</td><td style="@(a.Nota < p.NotaAprobacion ? "color:#c2412d" : "")">@PruebaDatos.NotaTxt(a.Nota)</td>
+                            @if (b != null) { <td>@PruebaDatos.Num(b.Value.Item1)</td><td style="@(b.Value.Item2 < p.NotaAprobacion ? "color:#c2412d" : "")">@PruebaDatos.NotaTxt(b.Value.Item2)</td> } else { <td></td><td></td> }
+                        </tr>
+                    }
+                </table>
+            </div>
+        </div>
+        <div class="small text-muted mt-2">Nota 4,0 con @PruebaDatos.Num(Math.Round(Model.Total * p.Exigencia / 100m, 1)) de @PruebaDatos.Num(Model.Total) puntos. Las preguntas de desarrollo las corrige el profesor/a con su pauta.</div>
+    </div>
+}

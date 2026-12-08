@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http;
 namespace Auka.Web.Services;
 
 /// <summary>
-/// Lectura y escritura de planillas CSV (Excel › Guardar como › CSV delimitado por punto y coma).
+/// Lectura y escritura de planillas CSV (Excel › Guardar como › CSV delimitado por punto y coma). También lee .xlsx.
 /// Se usa en las importaciones/exportaciones de notas y anotaciones.
 /// </summary>
 public static class Csv
@@ -42,6 +42,12 @@ public static class Csv
         {
             await archivo.CopyToAsync(ms);
             bytes = ms.ToArray();
+        }
+        // Excel de verdad (.xlsx): se lee la primera hoja
+        if (Planillas.EsExcel(bytes))
+        {
+            var (enc, filas) = Planillas.LeerXlsx(bytes);
+            return new Planilla { Cabecera = enc.Select(Clave).ToList(), Filas = filas };
         }
         string texto;
         try { texto = new UTF8Encoding(false, true).GetString(bytes); }

@@ -133,7 +133,12 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+// Tipos extra para el visor de libros (PDF.js) y la lectura de texto escaneado (Tesseract.js), servidos desde wwwroot/lib
+var tiposExtra = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+tiposExtra.Mappings[".mjs"] = "text/javascript";
+tiposExtra.Mappings[".pfb"] = "application/x-font-type1";
+tiposExtra.Mappings[".wasm"] = "application/wasm";
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = tiposExtra });
 
 app.UseRouting();
 

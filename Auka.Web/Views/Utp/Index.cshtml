@@ -28,6 +28,7 @@
     var riesgoPorCurso = Model.Riesgo.GroupBy(r => r.Curso).Select(g => (g.Key, g.Count(), "linear-gradient(180deg,#ef8f6c,#d64545)")).OrderByDescending(x => x.Item2).Take(8).ToList();
 }
 
+@await Html.PartialAsync("_DatosPorCompletar")
 <div class="au-head compacto" style="background:linear-gradient(120deg,#2459b0,#1fb5c5)">
     <div class="ico">📈</div>
     <div class="txt">

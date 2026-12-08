@@ -1,0 +1,83 @@
+@* Auka.Web/Views/Importar/Revisar.cshtml — vista previa: columnas reconocidas, filas con error y recomendación, antes de guardar *@
+@model Auka.Web.Controllers.ImportarController.RevisionVm
+@{
+    ViewData["Title"] = "Revisar " + Model.Tipo.Titulo;
+    var rev = Model.Rev;
+    var conError = rev.FilasConError.Count;
+}
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
+    <div class="ico">@Model.Tipo.Emoji</div>
+    <div class="txt"><h2>Revisar: @Model.Tipo.Titulo</h2><p>@Model.Archivo · Nada se ha guardado todavía.</p></div>
+    <div class="acc"><a href="/Importar">‹ Cancelar</a></div>
+</div>
+@if (rev.FaltanObligatorias.Count > 0)
+{
+    <div class="alert alert-danger"><b>No se puede importar:</b> faltan columnas obligatorias: @string.Join(", ", rev.FaltanObligatorias). Usa la <a href="/Importar/Plantilla/@Model.Tipo.Clave">plantilla</a> o agrega esas columnas a tu Excel.</div>
+}
+else
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <span class="au-chip verde" style="font-size:.95rem">✅ @rev.Validas fila(s) bien</span>
+        @if (conError > 0) { <span class="au-chip coral" style="font-size:.95rem">❌ @conError con error</span> }
+        <span class="au-chip">de @Model.Total en total</span>
+    </div>
+    @if (conError > 0 && conError <= 5)
+    {
+        <div class="au-card p-3 mb-3" style="border-left:4px solid #f59e0b">
+            <h6 class="fw-bold">Estas filas no se agregarán. Te recomiendo agregarlas a mano:</h6>
+            @foreach (var e in Model.ConError)
+            {
+                <div class="border-top py-2 small d-flex flex-wrap gap-2 align-items-center">
+                    <span><b>@e.Quien</b> (fila @e.Fila): @string.Join(" · ", e.Problemas)</span>
+                    <a class="btn btn-sm btn-outline-primary ms-auto" href="@Model.Mano">➕ Agregar a mano</a>
+                </div>
+            }
+        </div>
+    }
+    else if (conError > 5)
+    {
+        <div class="au-card p-3 mb-3" style="border-left:4px solid #dc2626">
+            <h6 class="fw-bold">@conError filas tienen error.</h6>
+            <p class="small mb-2">Te recomiendo descargar las filas con error (vienen con la columna «Problema»), corregirlas en Excel y volver a importarlas.</p>
+            <a class="btn btn-sm btn-outline-danger" href="/Importar/Errores?tipo=@Model.Tipo.Clave&token=@Model.Token">⬇️ Descargar las filas con error</a>
+            <details class="mt-2"><summary class="small">Ver los primeros errores</summary>
+                @foreach (var e in Model.ConError.Take(30)) { <div class="small border-top py-1"><b>Fila @e.Fila</b> · @e.Quien: @string.Join(" · ", e.Problemas)</div> }
+            </details>
+        </div>
+    }
+    <div class="au-card p-3 mb-3">
+        <h6 class="fw-bold">Tus columnas → columnas de AUKA</h6>
+        <div class="table-responsive"><table class="table table-sm small m-0">
+            <thead><tr><th>Columna de AUKA</th><th>Viene de tu archivo</th></tr></thead>
+            @foreach (var m in rev.Mapeos)
+            {
+                <tr><td>@m.Columna.Nombre@(m.Columna.Obligatoria ? " *" : "")</td><td>@if (m.Origen != null) { <span>✅ @m.Origen@(m.Como == "unida" ? " (se juntan)" : "")</span> } else { <span class="text-muted">— no viene</span> }</td></tr>
+            }
+        </table></div>
+        @if (rev.Ignoradas.Count > 0) { <div class="small text-muted mt-2">No se usarán: @string.Join(", ", rev.Ignoradas)</div> }
+    </div>
+    <form method="post" action="@Model.Destino" enctype="multipart/form-data" id="ixEnviar" class="d-flex flex-wrap gap-2 align-items-center">
+        @Html.AntiForgeryToken()
+        <input type="file" name="archivo" id="ixArchivo" class="d-none" />
+        <button type="button" class="btn btn-primary" id="ixImportar" @(rev.Validas == 0 ? "disabled" : "")>⬆️ Importar solo las correctas (@rev.Validas)</button>
+        <a class="btn btn-outline-secondary" href="/Importar">Cancelar</a>
+        <span class="small text-muted" id="ixEstado"></span>
+    </form>
+    <script>
+    (function () {
+        var b = document.getElementById('ixImportar');
+        b.addEventListener('click', async function () {
+            b.disabled = true; document.getElementById('ixEstado').textContent = 'Importando… no cierres esta página.';
+            try {
+                var tok = document.querySelector('#ixEnviar input[name=__RequestVerificationToken]').value;
+                var fd = new FormData(); fd.append('tipo', '@Model.Tipo.Clave'); fd.append('token', '@Model.Token'); fd.append('__RequestVerificationToken', tok);
+                await fetch('/Importar/Registrar', { method: 'POST', body: fd, credentials: 'same-origin' });
+                var bytes = Uint8Array.from(atob('@Html.Raw(Model.CsvBase64)'), function (c) { return c.charCodeAt(0); });
+                var dt = new DataTransfer(); dt.items.add(new File([bytes], '@(Model.Tipo.Clave).csv', { type: 'text/csv' }));
+                document.getElementById('ixArchivo').files = dt.files;
+                document.getElementById('ixEnviar').submit();
+            } catch (e) { b.disabled = false; document.getElementById('ixEstado').textContent = 'No se pudo enviar. Intenta de nuevo.'; }
+        });
+    })();
+    </script>
+}

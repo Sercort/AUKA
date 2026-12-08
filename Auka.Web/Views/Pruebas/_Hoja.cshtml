@@ -1,0 +1,41 @@
+@* Auka.Web/Views/Pruebas/_Hoja.cshtml — hoja de la prueba: encabezado del colegio (solo su logo), instrucciones e ítems *@
+@model (Auka.Web.Controllers.PruebasController.EditorVm Vm, bool Probar)
+@using Auka.Web.Services
+@{
+    var vm = Model.Vm;
+    var p = vm.Prueba;
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    string Romano(int n) { var v = new[] { 10, 9, 5, 4, 1 }; var s = new[] { "X", "IX", "V", "IV", "I" }; var r = ""; for (var i = 0; i < v.Length; i++) while (n >= v[i]) { r += s[i]; n -= v[i]; } return r; }
+    var corte = vm.Total * p.Exigencia / 100m;
+    var n = 0;
+}
+<div class="pr-hoja">
+    <div class="pr-cab">
+        <div class="d-flex align-items-center gap-3 mb-1">
+            @if (vm.Colegio.LogoRuta != null) { <img src="/Documentos/Logo/@vm.Colegio.Id" alt="" style="height:54px" /> }
+            <div style="font-size:10pt"><b>@vm.Colegio.Nombre</b><br />@vm.Ramo.Nombre · @vm.Curso · Profesor/a: @vm.Profesor</div>
+        </div>
+        <div class="pr-tit">@p.Titulo</div>
+        <table>
+            <tr><td colspan="3">Nombre: <span class="ln" style="width:72%"></span></td><td>Curso: <span class="ln" style="width:60%">@vm.Curso</span></td></tr>
+            <tr><td>RUT: <span class="ln" style="width:60%"></span></td><td>Fecha: <span class="ln">@(p.Fecha?.ToString("dd-MM-yyyy"))</span></td><td>@if (p.MinutosDuracion != null) { <text>Tiempo: @p.MinutosDuracion min</text> }</td><td></td></tr>
+            <tr><td>Puntaje total: <b>@PruebaDatos.Num(vm.Total)</b></td><td>Puntaje obtenido: <span class="ln"></span></td><td>Nota: <span class="ln" style="min-width:60px"></span></td><td style="font-size:9pt">Exigencia @p.Exigencia% · 4,0 con @PruebaDatos.Num(Math.Round(corte, 1)) ptos.</td></tr>
+        </table>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(p.Instrucciones)) { <div class="pr-inst"><b>Instrucciones:</b> <span style="white-space:pre-line">@p.Instrucciones</span></div> }
+    @for (var k = 0; k < vm.Items.Count; k++)
+    {
+        var it = vm.Items[k];
+        var qs = vm.Preguntas.Where(q => q.ItemId == it.Id).ToList();
+        if (qs.Count == 0) { continue; }
+        <div class="pr-item">
+            <h4>Ítem @Romano(k + 1). @it.Titulo <span style="font-weight:500;font-size:10pt">(@PruebaDatos.Num(qs.Sum(q => q.Puntaje)) ptos.)</span></h4>
+            @if (!string.IsNullOrWhiteSpace(it.Instrucciones)) { <div class="pr-ii">@it.Instrucciones</div> }
+            @foreach (var q in qs)
+            {
+                n++;
+                @await Html.PartialAsync("_Pregunta", (q, n, Model.Probar))
+            }
+        </div>
+    }
+</div>

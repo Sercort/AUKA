@@ -1,0 +1,1 @@
+Datos de idioma español de Tesseract (tessdata_best int, Apache 2.0), paquete @tesseract.js-data/spa (MIT).

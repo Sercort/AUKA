@@ -1,0 +1,47 @@
+@* Auka.Web/Views/Pruebas/Index.cshtml — pruebas escritas de una asignatura (desde el aula) *@
+@model List<Auka.Web.Controllers.PruebasController.FilaPrueba>
+@using Auka.Web.Services
+@{
+    var a = (Auka.Application.Entities.Asignatura)ViewBag.Ramo;
+    ViewData["Title"] = "Pruebas · " + a.Nombre;
+    bool edita = ViewBag.Edita == true;
+    var evs = (List<Auka.Application.Entities.Evaluacion>)ViewBag.Evaluaciones;
+    var otros = (List<Auka.Web.Controllers.OpcionVm>)ViewBag.Otros;
+    var hoyUtc = Auka.Web.Controllers.AsistenciaController.DiaUtc(Auka.Web.Controllers.AsistenciaController.Hoy);
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#4c1d95,#7c3aed 60%,#c4b5fd)">
+    <div class="ico">📝</div>
+    <div class="txt"><h2>Pruebas de @a.Nombre</h2><p>@ViewBag.Curso · Arma tus pruebas por ítems, pruébalas en pantalla e imprímelas con su pauta y escala de notas.</p></div>
+    <div class="acc"><a href="/Aula/Ramo/@a.Id">‹ Aula</a>@if (edita) { <a href="/Pruebas/Biblioteca">📚 Mi biblioteca</a> }</div>
+</div>
+@if (edita)
+{
+    <form method="post" action="/Pruebas/Crear" class="au-card p-3 mb-3 row g-2 align-items-end" id="prNueva">@Html.AntiForgeryToken()
+        <input type="hidden" name="asignaturaId" value="@a.Id" />
+        <div class="col-md-5"><label class="form-label small fw-bold" for="nt">Nueva prueba</label><input id="nt" name="titulo" class="form-control" maxlength="200" placeholder="Prueba Unidad 2: La Independencia" /></div>
+        <div class="col-md-5"><label class="form-label small fw-bold" for="ne">Evaluación del calendario (opcional)</label>
+            <select id="ne" name="evaluacionId" class="form-select"><option value="">— Sin enlazar —</option>@foreach (var e in evs.Where(e => e.Fecha >= hoyUtc)) { <option value="@e.Id">@HoraChile.ALocal(e.Fecha).ToString("dd-MM") · @e.Titulo</option> }</select></div>
+        <div class="col-md-2"><button class="btn btn-primary w-100">➕ Crear</button></div>
+    </form>
+}
+@if (Model.Count == 0) { <div class="au-card p-3 text-muted">Aún no hay pruebas en esta asignatura.</div> }
+@foreach (var f in Model)
+{
+    <div class="au-card p-3 mb-2 d-flex flex-wrap gap-2 align-items-center">
+        <div class="me-auto">
+            <a href="/Pruebas/Editar/@f.P.Id" class="fw-bold">@f.P.Titulo</a>
+            <div class="small text-muted">@f.Preguntas pregunta(s) · @PruebaDatos.Num(f.Puntaje) ptos. · exigencia @f.P.Exigencia%@(f.P.Fecha != null ? " · " + f.P.Fecha.Value.ToString("dd-MM-yyyy") : "")@(f.Evaluacion != null ? " · 📅 " + f.Evaluacion : "") · editada @HoraChile.Texto(f.P.ModificadoUtc)</div>
+        </div>
+        <a class="btn btn-sm btn-outline-primary" href="/Pruebas/Probar/@f.P.Id">🧪 Probar</a>
+        <a class="btn btn-sm btn-outline-primary" href="/Pruebas/Imprimir/@f.P.Id">🖨️ Imprimir</a>
+        @if (edita && otros.Count > 0)
+        {
+            <form method="post" action="/Pruebas/Duplicar" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@f.P.Id" />
+                <select name="asignaturaId" class="form-select form-select-sm" style="max-width:220px" aria-label="Copiar a">@foreach (var o in otros) { <option value="@o.Id" selected="@(o.Id == a.Id)">@o.Nombre</option> }</select>
+                <button class="btn btn-sm btn-outline-secondary" title="Copiar la prueba a otro curso o como copia aquí">📄 Copiar</button>
+            </form>
+        }
+    </div>
+}

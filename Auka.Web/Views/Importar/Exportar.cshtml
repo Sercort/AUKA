@@ -1,0 +1,43 @@
+@* Auka.Web/Views/Importar/Exportar.cshtml — exportar con la clave de ingreso, motivo e historial *@
+@{
+    ViewData["Title"] = "Exportar datos";
+    var tipos = (List<Auka.Web.Controllers.ImportarController.OpcionExportar>)ViewBag.Tipos;
+    var cursos = (List<Auka.Web.Controllers.OpcionVm>)ViewBag.Cursos;
+    bool todo = ViewBag.Todo == true;
+    var mesActual = Auka.Web.Controllers.AsistenciaController.Hoy.ToString("yyyy-MM");
+}
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
+    <div class="ico">📤</div>
+    <div class="txt"><h2>Exportar datos</h2><p>Descarga en Excel con los mismos encabezados que para importar: sirve de respaldo, para el cambio de año o para llevar los datos a otro sistema.</p></div>
+    <div class="acc">@if (User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP")) { <a href="/Importar">‹ Importar</a> } <a href="/Importar/Historial">🕓 @(User.IsInRole("SuperAdmin") || User.IsInRole("Director") ? "Historial" : "Mis descargas")</a></div>
+</div>
+<form method="post" action="/Importar/Exportar" class="au-card p-3" style="max-width:760px" id="exForm">@Html.AntiForgeryToken()
+    <div class="fw-bold mb-2">1. ¿Qué quieres descargar?</div>
+    @foreach (var t in tipos)
+    {
+        <div class="form-check mb-1"><input class="form-check-input ex-tipo" type="radio" name="tipo" value="@t.Clave" id="t@(t.Clave)" data-curso="@(t.PideCurso ? 1 : 0)" data-mes="@(t.PideMes ? 1 : 0)" required />
+            <label class="form-check-label" for="t@(t.Clave)">@t.Emoji <b>@t.Titulo</b> <span class="small text-muted">— @t.Descripcion</span></label></div>
+    }
+    <div class="row g-2 mt-1">
+        <div class="col-md-6 ex-c d-none"><label class="form-label small fw-bold" for="exCurso">Curso</label>
+            <select id="exCurso" name="cursoId" class="form-select form-select-sm">@if (todo) { <option value="">Todo el colegio</option> }@foreach (var c in cursos) { <option value="@c.Id">@c.Nombre</option> }</select></div>
+        <div class="col-md-6 ex-m d-none"><label class="form-label small fw-bold" for="exMes">Mes</label><input id="exMes" type="month" name="mes" value="@mesActual" class="form-control form-control-sm" /></div>
+    </div>
+    <div class="fw-bold mt-3 mb-2">2. ¿Para qué es?</div>
+    <input name="motivo" maxlength="300" class="form-control form-control-sm" required placeholder="Ej.: respaldo de fin de año, informe para la Superintendencia" aria-label="Motivo" />
+    <div class="fw-bold mt-3 mb-2">3. Confirma con tu clave de ingreso</div>
+    <input name="clave" type="password" autocomplete="current-password" class="form-control form-control-sm" required aria-label="Tu clave de ingreso" style="max-width:320px" />
+    <div class="small text-muted mt-1">Los datos de alumnos/as son datos personales de menores de edad. La descarga queda en el historial@(User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP") ? " y se avisa al resto del equipo directivo" : "").</div>
+    <button class="btn btn-primary mt-3">📤 Descargar Excel</button>
+</form>
+<script>
+    document.querySelectorAll('.ex-tipo').forEach(function (r) {
+        r.addEventListener('change', function () {
+            document.querySelector('.ex-c').classList.toggle('d-none', r.dataset.curso !== '1');
+            document.querySelector('.ex-m').classList.toggle('d-none', r.dataset.mes !== '1');
+            var todo = document.querySelector('#exCurso option[value=""]');
+            if (todo) { todo.disabled = r.dataset.mes === '1'; if (todo.disabled && document.getElementById('exCurso').value === '') document.getElementById('exCurso').selectedIndex = 1; }
+        });
+    });
+</script>

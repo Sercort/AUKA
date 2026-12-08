@@ -1,0 +1,47 @@
+@* Auka.Web/Views/Importar/Faltan.cshtml — ⚠️ Datos por completar: se completa aquí mismo y cada fila desaparece sola *@
+@model List<Auka.Web.Services.DatosPorCompletar.Fila>
+@{
+    ViewData["Title"] = "Datos por completar";
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#9a3412,#f59e0b 60%,#fde68a)">
+    <div class="ico">⚠️</div>
+    <div class="txt"><h2>Datos por completar</h2><p>Personas a las que les falta un dato importante. Complétalo aquí: la fila desaparece sola. Mientras quede alguna, el aviso sigue en tu inicio.</p></div>
+    <div class="acc"><a href="/Importar">‹ Importar y exportar</a></div>
+</div>
+@if (Model.Count == 0) { <div class="au-card p-4 text-center">✅ No falta ningún dato importante. ¡Todo en orden!</div> }
+@foreach (var g in Model.GroupBy(f => f.Falta))
+{
+    <div class="au-card p-3 mb-3">
+        <h6 class="fw-bold">Falta: @g.Key (@g.Count())</h6>
+        @foreach (var f in g)
+        {
+            <div class="border-top py-2">
+                <div class="small"><b>@f.Persona</b> <span class="text-muted">· @f.Rut · @f.Detalle</span></div>
+                <form method="post" action="/Importar/Completar" class="row g-1 mt-1 align-items-end">@Html.AntiForgeryToken()<input type="hidden" name="tipo" value="@f.Tipo" /><input type="hidden" name="id" value="@f.Id" />
+                    @switch (f.Tipo)
+                    {
+                        case "nacimiento":
+                            <div class="col-md-4"><input type="date" name="nacimiento" class="form-control form-control-sm" required aria-label="Fecha de nacimiento de @f.Persona" /></div>
+                            break;
+                        case "contacto":
+                            <div class="col-md-4"><input name="telefono" class="form-control form-control-sm" placeholder="+569…" aria-label="Teléfono de @f.Persona" /></div>
+                            <div class="col-md-4"><input name="correo" type="email" class="form-control form-control-sm" placeholder="correo@ejemplo.cl" aria-label="Correo de @f.Persona" /></div>
+                            break;
+                        case "apoderado":
+                            <div class="col-md-2"><input name="rutApo" class="form-control form-control-sm" placeholder="RUT" required aria-label="RUT del apoderado/a" /></div>
+                            <div class="col-md-2"><input name="nombresApo" class="form-control form-control-sm" placeholder="Nombres" aria-label="Nombres del apoderado/a" /></div>
+                            <div class="col-md-2"><input name="apellidosApo" class="form-control form-control-sm" placeholder="Apellidos" aria-label="Apellidos del apoderado/a" /></div>
+                            <div class="col-md-2"><input name="telApo" class="form-control form-control-sm" placeholder="Teléfono" aria-label="Teléfono del apoderado/a" /></div>
+                            <div class="col-md-2"><input name="correoApo" type="email" class="form-control form-control-sm" placeholder="Correo" aria-label="Correo del apoderado/a" /></div>
+                            <div class="col-md-1"><input name="parentesco" class="form-control form-control-sm" placeholder="Madre" aria-label="Parentesco" /></div>
+                            break;
+                    }
+                    <div class="col-md-auto"><button class="btn btn-sm btn-primary">Guardar</button></div>
+                </form>
+                @if (f.Tipo == "apoderado") { <div class="small text-muted mt-1">Si el apoderado/a ya está en AUKA (por ejemplo, de un hermano/a), basta con su RUT.</div> }
+            </div>
+        }
+    </div>
+}

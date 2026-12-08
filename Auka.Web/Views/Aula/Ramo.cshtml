@@ -170,6 +170,7 @@
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
         <h5 class="fw-bold m-0">📝 Evaluaciones y cómo se evalúa</h5>
         <span class="au-chip" title="Decreto 67/2018, art. 3: los alumnos/as tienen derecho a ser informados de los criterios de evaluación.">📘 Decreto 67</span>
+        @if (!alumno) { <a class="btn btn-sm btn-primary ms-auto" href="/Pruebas?asignaturaId=@Model.Ramo.Id">📝 @(edita ? "Armar pruebas" : "Ver pruebas")</a> }
     </div>
     @if (Model.Evaluaciones.Count == 0) { <div class="text-muted small">Aún no hay evaluaciones en el calendario.</div> }
     @{

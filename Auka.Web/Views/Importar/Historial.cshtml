@@ -1,0 +1,31 @@
+@* Auka.Web/Views/Importar/Historial.cshtml — historial de importaciones y exportaciones (dirección ve todo; cada persona, lo suyo) *@
+@model List<Auka.Application.Entities.MovimientoDatos>
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Historial de datos";
+    var nombres = (Dictionary<int, string>)ViewBag.Nombres;
+    bool todo = ViewBag.Todo == true, direccion = ViewBag.Direccion == true;
+}
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
+    <div class="ico">🕓</div>
+    <div class="txt"><h2>@(todo ? "Historial de importaciones y descargas" : "Mis importaciones y descargas")</h2><p>Quién, qué, cuándo, cuántos registros y para qué. Es parte del resguardo de los datos personales (Ley 19.628 y 21.719).</p></div>
+    <div class="acc">@if (direccion) { <a href="/Importar/Historial@(todo ? "?mias=true" : "")">@(todo ? "👤 Solo las mías" : "🏫 Todo el colegio")</a> } <a href="/Importar/Exportar">📤 Exportar</a></div>
+</div>
+<div class="au-card p-3">
+    @if (Model.Count == 0) { <div class="text-muted small">Aún no hay movimientos.</div> }
+    else
+    {
+        <div class="table-responsive"><table class="table table-sm small align-middle m-0">
+            <thead><tr><th>Fecha</th><th>Quién</th><th></th><th>Qué</th><th>Alcance</th><th class="text-end">Registros</th><th>Motivo / archivo</th></tr></thead>
+            @foreach (var m in Model)
+            {
+                <tr>
+                    <td class="text-nowrap">@HoraChile.Texto(m.FechaUtc)</td><td>@nombres.GetValueOrDefault(m.UsuarioId, "—")</td>
+                    <td>@(m.Accion == "Importación" ? "⬆️ Importó" : "📤 Exportó")</td><td>@m.Que</td><td>@m.Alcance</td>
+                    <td class="text-end">@m.Registros@(m.ConError > 0 ? $" (+{m.ConError} con error)" : "")</td>
+                    <td>@(m.Motivo ?? m.Archivo)@if (m.Detalle != null) { <details><summary class="small">Errores</summary><div style="white-space:pre-line" class="small text-muted">@m.Detalle</div></details> }</td>
+                </tr>
+            }
+        </table></div>
+    }
+</div>

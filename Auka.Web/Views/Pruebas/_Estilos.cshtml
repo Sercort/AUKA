@@ -1,0 +1,34 @@
+@* Auka.Web/Views/Pruebas/_Estilos.cshtml — estilos de la hoja de prueba (pantalla e impresión) *@
+<style>
+    .pr-hoja { background: #fff; color: #111; font-size: 11.5pt; line-height: 1.45; }
+    .pr-cab { border: 1.5px solid #222; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
+    .pr-cab table { width: 100%; font-size: 10.5pt; }
+    .pr-cab td { padding: 3px 4px; vertical-align: bottom; }
+    .pr-cab .ln { border-bottom: 1px solid #333; min-width: 90px; display: inline-block; }
+    .pr-tit { text-align: center; font-weight: 800; font-size: 14pt; margin: 4px 0 2px; }
+    .pr-inst { border-left: 3px solid #999; padding: 4px 10px; margin: 8px 0 12px; font-size: 10.5pt; }
+    .pr-item { margin-top: 14px; }
+    .pr-item h4 { font-size: 12pt; font-weight: 800; margin: 0 0 2px; }
+    .pr-item .pr-ii { font-size: 10.5pt; font-style: italic; margin-bottom: 6px; }
+    .pr-q { margin: 8px 0 10px; break-inside: avoid; page-break-inside: avoid; }
+    .pr-q .pr-pts { font-size: 9.5pt; color: #444; white-space: nowrap; }
+    .pr-alt { margin: 4px 0 0 1.2rem; padding-left: 0; list-style: none; counter-reset: alt; }
+    .pr-alt li { margin: 2px 0; counter-increment: alt; }
+    .pr-alt li::before { content: counter(alt, lower-alpha) ") "; font-weight: 600; }
+    .pr-pauta table th, .pr-pauta table td { padding: 2px 6px !important; text-transform: none !important; letter-spacing: 0 !important; font-size: inherit; vertical-align: top; }
+    .pr-alt label { cursor: pointer; }
+    .pr-linea { border-bottom: 1px solid #555; height: 1.6em; }
+    .pr-just { font-size: 10.5pt; margin-top: 4px; }
+    .pr-just .pr-linea { display: inline-block; width: 70%; vertical-align: bottom; }
+    .pr-banco { border: 1px dashed #666; border-radius: 6px; padding: 4px 10px; margin: 6px 0; font-size: 10.5pt; }
+    .pr-ord, .pr-par ul { list-style: none; padding-left: .4rem; margin: 4px 0; }
+    .pr-par ol { margin: 4px 0; padding-left: 1.3rem; }
+    .pr-img img { max-width: 100%; max-height: 320px; margin: 6px 0; border: 1px solid #ddd; border-radius: 4px; }
+    @@media print {
+        .pr-pauta { padding: 0 !important; }
+        header, nav, footer, .d-print-none, .gu-btn, .au-idea, .au-matricula { display: none !important; }
+        .au-main { padding: 0 !important; }
+        .pr-hoja { box-shadow: none !important; border: 0 !important; padding: 0 !important; }
+        @@page { margin: 1.4cm 1.5cm; }
+    }
+</style>

@@ -49,7 +49,7 @@ public class SituacionFinalController : Controller
         public bool PuedeCerrar { get; set; }
     }
 
-    private async Task<bool> PuedeVerAsync(Curso c) => VeTodo || (User.IsInRole("Docente") && c.ProfesorJefeId == UsuarioId());
+    private Task<bool> PuedeVerAsync(Curso c) => Task.FromResult(VeTodo || (User.IsInRole("Docente") && c.ProfesorJefeId == UsuarioId()));
 
     // ---------------------------------------------------------------- Cursos (resumen) y un curso
     [HttpGet]

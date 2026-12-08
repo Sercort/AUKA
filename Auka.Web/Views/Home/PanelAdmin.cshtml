@@ -99,6 +99,7 @@
     @@media (max-width: 760px) { .pa-kpis { grid-template-columns: repeat(2, 1fr); } .pa-dos { grid-template-columns: 1fr; } .pa-acc { margin-left: 0; } }
 </style>
 
+@await Html.PartialAsync("_DatosPorCompletar")
 <div class="pa">
     @if (TempData["PanelOk"] != null)
     {

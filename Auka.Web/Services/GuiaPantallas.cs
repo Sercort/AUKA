@@ -445,6 +445,53 @@ public static class GuiaPantallas
             S(".ip-kpis", "📊 Hoy", "Toca un número para ir al detalle."),
             S(".ip-acc", "🧭 Tu trabajo", "Atrasos, retiros, cursos, hoja de vida, convivencia, citaciones y salidas pedagógicas."),
         },
+        ["Pruebas/Index"] = new[]
+        {
+            I("📝 Pruebas de la asignatura", "Aquí armas tus pruebas escritas, sin IA. Se imprimen con su pauta y la escala de notas."),
+            S("#prNueva", "➕ Nueva prueba", "Ponle nombre y, si quieres, enlázala a una evaluación del calendario.", "Docente"),
+            S("Probar@a", "🧪 Probar", "Respóndela como un alumno/a para revisar que esté bien."),
+            S("Copiar@button", "📄 Copiar", "Copia la prueba a otro curso donde haces la misma asignatura.", "Docente"),
+        },
+        ["Pruebas/Editar"] = new[]
+        {
+            I("📝 Constructor de pruebas", "La prueba se arma por ítems (I, II, III…). Cada pregunta tiene su tipo y su puntaje; el total se suma solo."),
+            S("#peDatos", "⚙️ Datos", "Título, fecha, duración, exigencia (60% por defecto) e instrucciones generales.", "Docente"),
+            S(".pe-nueva>summary", "➕ Agregar pregunta", "Elige el tipo: alternativas, verdadero o falso, respuesta corta, desarrollo, completar, ordenar o términos pareados.", "Docente"),
+            S(".pe-clave", "🔑 Respuesta correcta", "Así queda en la pauta. La dificultad que marques no se imprime."),
+            S("Sacar del libro@a", "📚 Sacar del libro", "Recorta un texto o una imagen de tus PDF y pégalo como pregunta.", "Docente"),
+            S("Imprimir@a", "🖨️ Imprimir", "La hoja del alumno/a con el logo del colegio, y aparte la pauta con la escala en 1 hoja."),
+        },
+        ["Pruebas/Probar"] = new[] { I("🧪 Probar la prueba", "Respóndela como un alumno/a y toca Corregir: ves el puntaje, la nota y dónde hay errores. No se guarda nada.") },
+        ["Pruebas/Biblioteca"] = new[]
+        {
+            I("📚 Tu biblioteca", "Tus libros y guías en PDF, solo para ti (hasta 150 MB). Sirven para sacar textos e imágenes a tus pruebas."),
+            S("#bbSubir", "⬆️ Subir un PDF", "También sirven los escaneados: el texto se lee en tu navegador, sin enviarlo a nadie."),
+        },
+        ["Pruebas/Libro"] = new[]
+        {
+            I("✂️ Sacar del libro", "Arrastra sobre la página para marcar un texto, una imagen o un ejercicio."),
+            S("#lbLeer", "🔤 Leer el texto", "Toma el texto del PDF o, si es escaneado, lo lee de la imagen. Revísalo antes de pegarlo."),
+            S("#lbForm", "📌 Pegar en la prueba", "Elige el ítem y el tipo de pregunta. Después la completas en el editor."),
+        },
+        ["Importar/Index"] = new[]
+        {
+            I("📦 Importar y exportar", "Trae datos desde Excel, el SIGE u otra plataforma. AUKA revisa cada fila antes de guardar."),
+            S(".ix-card", "📄 Plantilla y ⬆️ Subir", "Descarga la plantilla o sube tu propio Excel: AUKA reconoce las columnas aunque tengan otro nombre."),
+            S("Exportar@a", "📤 Exportar", "Descarga con tu clave y un motivo. Queda en el historial."),
+        },
+        ["Importar/Revisar"] = new[]
+        {
+            I("🔎 Vista previa", "Todavía no se guarda nada. Revisa cuántas filas están bien y cuáles tienen error."),
+            S("Tus columnas → columnas de AUKA", "🔗 Columnas", "Cómo se leyó cada columna de tu archivo."),
+            S("#ixImportar", "⬆️ Importar", "Se guardan solo las filas correctas. Nunca queda una fila a medias."),
+        },
+        ["Importar/Exportar"] = new[]
+        {
+            I("📤 Exportar", "Elige qué descargar, escribe para qué es y confirma con tu clave de ingreso."),
+            S("#exForm", "🔐 Resguardo", "Son datos personales de menores: la descarga queda en el historial y se avisa a la dirección."),
+        },
+        ["Importar/Historial"] = new[] { I("🕓 Historial", "Quién importó o descargó qué, cuándo, cuántos registros y para qué.") },
+        ["Importar/Faltan"] = new[] { I("⚠️ Datos por completar", "Personas a las que les falta un dato importante. Escríbelo aquí y la fila desaparece sola.") },
         ["Salidas/Index"] = new[]
         {
             I("🚌 Salidas pedagógicas", "Actividades fuera del colegio con la autorización de los apoderados/as en AUKA, sin papel."),
