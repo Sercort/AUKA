@@ -1,0 +1,26 @@
+@* Auka.Web/Views/Revision/Nueva.cshtml — iniciar una revisión excepcional e individual *@
+@using Auka.Web.Controllers
+@{
+    ViewData["Title"] = "Revisión excepcional";
+    var alumnos = (List<RevisionController.OpcionAlumno>)ViewBag.Alumnos;
+    var aut = (List<(int Id, string Nombre, bool Convivencia)>)ViewBag.Autorizados;
+}
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
+    <div class="ico">🔎</div><div class="txt"><h2>Revisión excepcional</h2><p>Solo con motivos fundados y antecedentes objetivos. Un registro por cada alumno/a, en un lugar privado y con 2 adultos presentes todo el tiempo (uno del equipo de convivencia).</p></div>
+    <div class="acc"><a href="/Revision">‹ Revisión de mochilas</a></div>
+</div>
+<form method="post" action="/Revision/Nueva" class="au-card p-3">@Html.AntiForgeryToken()
+    <div class="row g-2">
+        <div class="col-md-6"><label class="form-label fw-bold" for="al">Alumno/a</label>
+            <select id="al" name="estudianteId" class="form-select">@foreach (var g in alumnos.GroupBy(a => a.Curso)) { <optgroup label="@g.Key">@foreach (var a in g) { <option value="@a.Id">@a.Nombre</option> }</optgroup> }</select></div>
+        <div class="col-md-6"><label class="form-label fw-bold" for="lu">Lugar privado</label><input id="lu" name="lugar" class="form-control" maxlength="150" required placeholder="Oficina de convivencia" /></div>
+        <div class="col-md-6"><label class="form-label fw-bold" for="a1">Adulto 1</label><select id="a1" name="adulto1Id" class="form-select">@foreach (var a in aut) { <option value="@a.Id">@a.Nombre@(a.Convivencia ? " (convivencia)" : "")</option> }</select></div>
+        <div class="col-md-6"><label class="form-label fw-bold" for="a2">Adulto 2</label><select id="a2" name="adulto2Id" class="form-select">@foreach (var a in aut.AsEnumerable().Reverse()) { <option value="@a.Id">@a.Nombre@(a.Convivencia ? " (convivencia)" : "")</option> }</select></div>
+        <div class="col-12"><label class="form-label fw-bold" for="mo">Motivos fundados y antecedentes objetivos</label><textarea id="mo" name="motivos" class="form-control" rows="4" maxlength="3000" required></textarea></div>
+        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="nee" value="true" id="ne" /><label class="form-check-label" for="ne">El alumno/a tiene discapacidad, NEE, TEA, neurodivergencia o sensibilidad sensorial acreditada</label></div>
+            <input name="profesional" class="form-control mt-1" maxlength="150" placeholder="Profesional PIE o de convivencia que lo acompaña desde antes y todo el tiempo" aria-label="Profesional de apoyo" /></div>
+    </div>
+    <div class="alert alert-info small mt-3 mb-2">Prohibido pedir que se desvista, revisar su cuerpo o la ropa que lleva puesta. Los bolsillos solo los muestra o vacía el alumno/a, sin contacto físico.</div>
+    <button class="btn btn-primary">Iniciar la revisión (queda la hora de inicio)</button>
+</form>

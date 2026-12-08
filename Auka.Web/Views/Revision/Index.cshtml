@@ -1,0 +1,103 @@
+@* Auka.Web/Views/Revision/Index.cshtml — Escuelas Protegidas: revisión de mochilas (Ley 21.827, Res. Ex. 808): activación, personal autorizado y registros *@
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Revisión de mochilas";
+    var col = (Colegio)ViewBag.Colegio;
+    bool dir = ViewBag.EsDireccion == true;
+    bool puede = ViewBag.PuedeRegistrar == true;
+    var aut = (List<(AutorizadoRevision A, string Nombre)>)ViewBag.Autorizados;
+    var personal = (List<OpcionVm>)ViewBag.Personal;
+    var generales = (List<RevisionGeneral>)ViewBag.Generales;
+    var exc = (List<(RevisionExcepcional R, string Alumno)>)ViewBag.Excepcionales;
+    var mia = (AutorizadoRevision?)ViewBag.MiAutorizacion;
+    string F(DateTime u) => HoraChile.ALocal(u).ToString("dd-MM-yyyy HH:mm");
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
+    <div class="ico">🎒</div>
+    <div class="txt"><h2>Revisión de mochilas</h2><p>Ley 21.827 (Escuelas Protegidas) y circular de la Superintendencia (Res. Ex. 808/2026). Sin revisión corporal ni de la ropa; nunca en educación parvularia.</p></div>
+    <div class="acc"><a href="/Revision/Reporte">📊 Reporte semestral</a></div>
+</div>
+
+<div class="au-card p-3 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <h5 class="fw-bold m-0">Estado</h5>
+        @if (col.RevisionMochilasActiva) { <span class="au-chip verde">Activa · reglamento interno del @col.RevisionReglamentoFecha?.ToString("dd-MM-yyyy")@(col.RevisionReglamentoDetalle != null ? " · " + col.RevisionReglamentoDetalle : "")</span> }
+        else { <span class="au-chip sol">No activa: el colegio no puede revisar hasta incorporarla al reglamento interno</span> }
+        @if (col.RevisionMochilasActiva && col.RevisionInformadoMineducFecha == null) { <span class="au-chip coral">Falta informar al Mineduc</span> }
+    </div>
+    @if (dir)
+    {
+        <details class="mt-2" @(col.RevisionMochilasActiva ? "" : "open")><summary class="small fw-bold">⚙️ Activación según el reglamento interno</summary>
+            <form method="post" action="/Revision/Activar" class="row g-2 mt-1">@Html.AntiForgeryToken()
+                <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="activa" value="true" id="ac" checked="@col.RevisionMochilasActiva" /><label class="form-check-label" for="ac">El reglamento interno incorpora la revisión de mochilas y efectos personales, y ya se difundió a la comunidad</label></div></div>
+                <div class="col-md-3"><label class="form-label small" for="fr">Fecha del reglamento</label><input id="fr" type="date" name="fechaReglamento" class="form-control" value="@col.RevisionReglamentoFecha?.ToString("yyyy-MM-dd")" /></div>
+                <div class="col-md-5"><label class="form-label small" for="dr">Artículo o sección</label><input id="dr" name="detalle" class="form-control" maxlength="300" value="@col.RevisionReglamentoDetalle" placeholder="Título IX, artículos 80 a 86" /></div>
+                <div class="col-md-4"><label class="form-label small" for="im">Informado al Mineduc el</label><input id="im" type="date" name="informadoMineduc" class="form-control" value="@col.RevisionInformadoMineducFecha?.ToString("yyyy-MM-dd")" /></div>
+                <div class="col-12"><label class="form-label small" for="cr">Cómo reclamar (va en la copia a la familia)</label><textarea id="cr" name="canalReclamo" class="form-control" rows="2" maxlength="600">@col.RevisionCanalReclamo</textarea></div>
+                <div class="col-12"><button class="btn btn-sm btn-primary">Guardar</button></div>
+            </form>
+        </details>
+    }
+</div>
+
+<div class="au-card p-3 mb-3">
+    <h5 class="fw-bold">👥 Personal autorizado y capacitado</h5>
+    <div class="small text-muted mb-2">Solo revisa quien el reglamento interno autoriza, con su capacitación acreditada (alcances, límites, qué hacer ante hallazgos o negativa, riesgos y PISE).</div>
+    @if (aut.Count == 0) { <div class="small text-muted">Nadie autorizado todavía.</div> }
+    @foreach (var (a, n) in aut)
+    {
+        <div class="d-flex flex-wrap align-items-center gap-2 border-top py-1 small">
+            <b>@n</b> <span class="text-muted">@a.Cargo</span>
+            @if (a.EquipoConvivencia) { <span class="au-chip teal">Convivencia</span> }
+            @if (a.CapacitacionFecha != null) { <span class="au-chip verde">Capacitado/a el @a.CapacitacionFecha.Value.ToString("dd-MM-yyyy")</span> } else { <span class="au-chip coral">Sin capacitación: no puede registrar</span> }
+            @if (dir) { <form method="post" action="/Revision/QuitarAutorizacion" class="ms-auto">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-link text-danger p-0">Quitar</button></form> }
+        </div>
+    }
+    @if (dir)
+    {
+        <form method="post" action="/Revision/Autorizar" class="row g-2 mt-2">@Html.AntiForgeryToken()
+            <div class="col-md-3"><select name="usuarioId" class="form-select form-select-sm" aria-label="Persona">@foreach (var p in personal) { <option value="@p.Id">@p.Nombre</option> }</select></div>
+            <div class="col-md-2"><input name="cargo" class="form-control form-control-sm" maxlength="100" placeholder="Cargo" aria-label="Cargo" /></div>
+            <div class="col-md-2"><input type="date" name="capacitacion" class="form-control form-control-sm" aria-label="Fecha de la capacitación" /></div>
+            <div class="col-md-3"><input name="capacitacionDetalle" class="form-control form-control-sm" maxlength="300" placeholder="Capacitación (quién la dio)" aria-label="Detalle de la capacitación" /></div>
+            <div class="col-md-2 d-flex align-items-center gap-2"><div class="form-check"><input class="form-check-input" type="checkbox" name="convivencia" value="true" id="cv" /><label class="form-check-label small" for="cv">Convivencia</label></div><button class="btn btn-sm btn-outline-primary">Autorizar</button></div>
+        </form>
+    }
+</div>
+
+@if (col.RevisionMochilasActiva)
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @if (puede)
+        {
+            <a class="btn btn-primary" href="/Revision/General">📋 Registrar revisión general</a>
+            <a class="btn btn-outline-primary" href="/Revision/Nueva">🔎 Revisión excepcional (un alumno/a)</a>
+        }
+        else if (mia != null) { <div class="alert alert-warning m-0 small">Estás autorizado/a, pero falta anotar tu capacitación para registrar.</div> }
+    </div>
+}
+
+<div class="au-card p-3 mb-3">
+    <h5 class="fw-bold">Revisiones excepcionales</h5>
+    @if (exc.Count == 0) { <div class="small text-muted">No hay registros.</div> }
+    @foreach (var (r, alumno) in exc)
+    {
+        <div class="d-flex flex-wrap gap-2 align-items-center border-top py-1 small">
+            <a href="/Revision/Ver/@r.Id" class="fw-bold">@alumno</a><span class="text-muted">@F(r.InicioUtc)</span>
+            <span class="au-chip @(r.Resultado == ResultadoRevision.ConHallazgo ? "coral" : r.Resultado == ResultadoRevision.EnCurso ? "sol" : "")">@RevisionController.ResultadoTexto(r.Resultado)</span>
+            @if (r.CopiaUtc != null) { <span class="au-chip verde">Copia entregada</span> }
+        </div>
+    }
+</div>
+<div class="au-card p-3 mb-3">
+    <h5 class="fw-bold">Revisiones generales</h5>
+    @if (generales.Count == 0) { <div class="small text-muted">No hay registros.</div> }
+    @foreach (var g in generales)
+    {
+        <div class="border-top py-1 small"><b>@F(g.FechaUtc)</b> · @g.Cursos · <span class="text-muted">Criterio: @g.Criterio · Personal: @g.Personal</span> · @(g.HuboHallazgos ? "⚠️ Con hallazgos" : "Sin hallazgos")@(g.Resultado != null ? " · " + g.Resultado : "")</div>
+    }
+</div>

@@ -76,6 +76,10 @@
                             <td><a href="/Cursos/Ficha/@r.EstudianteId">@r.Alumno</a><small class="d-block text-muted">@r.Curso</small></td>
                             <td>@r.RetiradoPor<small class="d-block text-muted">@r.Calidad</small></td>
                             <td>@r.Motivo@(string.IsNullOrEmpty(r.Detalle) ? "" : ": " + r.Detalle)</td>
+                            <td class="text-nowrap">
+                                @if (r.Regreso != null) { <span class="au-chip verde">Volvió @r.Regreso.Value.ToString(@"hh\:mm")</span> }
+                                else { <form method="post" action="/Inspectoria/Regreso" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@r.Id" /><input type="time" name="hora" class="form-control form-control-sm" style="width:100px" aria-label="Hora de regreso" /><button class="btn btn-sm btn-outline-secondary">Volvió</button></form> }
+                            </td>
                         </tr>
                     }
                     @if (Model.Count == 0) { <tr><td class="text-muted p-3">Aún no hay retiros hoy.</td></tr> }
@@ -85,6 +89,27 @@
     </div>
 
     <div class="col-xl-5">
+        @{ var salidasCurso = (List<(Auka.Application.Entities.SalidaCurso S, string Curso)>)ViewBag.Salidas; var cursosSal = (List<OpcionVm>)ViewBag.Cursos; }
+        <div class="au-card p-3 mb-3">
+            <b class="d-block mb-2">🚌 Salidas de cursos completos hoy (@salidasCurso.Count)</b>
+            @foreach (var x in salidasCurso)
+            {
+                <div class="small py-1 border-top"><b>@x.Curso</b> · @x.S.TotalAlumnos alumnos/as · a cargo: @x.S.ACargo · @x.S.Destino · salió @x.S.HoraSalida.ToString(@"hh\:mm")
+                    @if (x.S.HoraRegreso != null) { <span> · volvió @x.S.HoraRegreso.Value.ToString(@"hh\:mm")</span> }
+                    else { <form method="post" action="/Inspectoria/RegresoCurso" class="d-inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@x.S.Id" /><button class="btn btn-sm btn-link p-0 ms-1">Marcar regreso</button></form> }
+                </div>
+            }
+            <details class="mt-1"><summary class="small">➕ Registrar la salida de un curso</summary>
+                <form method="post" action="/Inspectoria/SalidaCurso" class="row g-1 mt-1">@Html.AntiForgeryToken()
+                    <div class="col-6"><select name="cursoId" class="form-select form-select-sm" aria-label="Curso">@foreach (var c in cursosSal) { <option value="@c.Id">@c.Nombre</option> }</select></div>
+                    <div class="col-3"><input type="number" name="total" min="1" max="200" class="form-control form-control-sm" placeholder="Total" aria-label="Total de alumnos/as" /></div>
+                    <div class="col-3"><input type="time" name="hora" class="form-control form-control-sm" aria-label="Hora de salida" /></div>
+                    <div class="col-6"><input name="aCargo" class="form-control form-control-sm" maxlength="150" placeholder="Profesor/a o persona a cargo" aria-label="A cargo" /></div>
+                    <div class="col-6"><input name="destino" class="form-control form-control-sm" maxlength="200" placeholder="Adónde (salida pedagógica…)" aria-label="Destino" /></div>
+                    <div class="col-12"><button class="btn btn-sm btn-outline-primary">Registrar salida</button></div>
+                </form>
+            </details>
+        </div>
         <div class="au-card p-3 mb-3">
             <b class="d-block mb-2">📣 Avisos del titular para hoy (@avisos.Count)</b>
             @if (avisos.Count == 0) { <p class="small text-muted mb-0">No hay avisos para hoy.</p> }

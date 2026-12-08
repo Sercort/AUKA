@@ -69,6 +69,7 @@ public class AvisoAsistenciaService : BackgroundService
         }
         total += await RecordatoriosCitacionAsync(db, hoy, ct);
         total += await RecordatoriosReunionAsync(db, hoy, ct);
+        await Auka.Web.Controllers.KarinController.RecordatoriosAsync(db);
         reg.UltimaEjecucionUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         if (total > 0) _log.LogInformation("Avisos de asistencia enviados: {Total}", total);

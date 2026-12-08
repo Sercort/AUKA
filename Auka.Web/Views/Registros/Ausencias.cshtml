@@ -1,0 +1,30 @@
+@* Auka.Web/Views/Registros/Ausencias.cshtml — alumnos/as con ausencia continua sin justificar (Res. Ex. 432/2023) *@
+@model List<Auka.Web.Controllers.RegistrosController.AusenteVm>
+@{ ViewData["Title"] = "Ausencias continuas"; }
+<div class="au-head" style="background:linear-gradient(120deg,#9a3412,#ea580c 60%,#fdba74)">
+    <div class="ico">🕒</div><div class="txt"><h2>Ausencias continuas</h2><p>Alumnos/as con 15 o más días con clase seguidos ausentes sin justificar. Con más de 20 días hábiles empieza el seguimiento que pide la Res. Ex. 432: llamada, correo o carta certificada y visita domiciliaria.</p></div>
+    <div class="acc"><a href="/Registros/Matricula">📒 Registro de matrícula</a></div>
+</div>
+<div class="au-card p-3">
+    @if (Model.Count == 0) { <div class="text-muted">No hay alumnos/as con ausencia continua. 🙌</div> }
+    else
+    {
+        <table class="table table-sm align-middle m-0">
+            <thead><tr><th>Alumno/a</th><th>Curso</th><th>Días seguidos</th><th>Desde</th><th>Seguimiento</th></tr></thead>
+            <tbody>
+            @foreach (var a in Model)
+            {
+                <tr>
+                    <td>@a.Nombre</td><td>@a.Curso</td>
+                    <td><span class="au-chip @(a.Dias >= 40 ? "coral" : a.Dias > 20 ? "sol" : "")">@a.Dias</span></td>
+                    <td>@a.Desde.ToString("dd-MM-yyyy")</td>
+                    <td>
+                        @if (a.S != null) { <a href="/Registros/Seguimiento/@a.S.Id">Ver seguimiento · @a.S.Estado</a> }
+                        else { <form method="post" action="/Registros/AbrirSeguimiento">@Html.AntiForgeryToken()<input type="hidden" name="estudianteId" value="@a.EstudianteId" /><button class="btn btn-sm btn-outline-primary">Iniciar seguimiento</button></form> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>

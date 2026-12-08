@@ -1,0 +1,28 @@
+@* Auka.Web/Views/Revision/General.cshtml — registrar una revisión general (preventiva, aleatoria o universal) *@
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@{
+    ViewData["Title"] = "Revisión general";
+    var cursos = (List<(int Id, string Nombre)>)ViewBag.Cursos;
+    var aut = (List<(int Id, string Nombre, bool Convivencia)>)ViewBag.Autorizados;
+}
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
+    <div class="ico">📋</div><div class="txt"><h2>Revisión general</h2><p>Preventiva, aleatoria o universal, con un criterio fijado antes y que no discrimine (por ejemplo: cursos, número de lista u orden alfabético).</p></div>
+    <div class="acc"><a href="/Revision">‹ Revisión de mochilas</a></div>
+</div>
+<form method="post" action="/Revision/General" class="au-card p-3">@Html.AntiForgeryToken()
+    <h6 class="fw-bold">Cursos</h6>
+    <div class="d-flex flex-wrap gap-3 mb-3">@foreach (var c in cursos) { <div class="form-check"><input class="form-check-input" type="checkbox" name="cursos" value="@c.Id" id="c@c.Id" /><label class="form-check-label" for="c@c.Id">@c.Nombre</label></div> }</div>
+    <label class="form-label fw-bold" for="cr">Criterio</label>
+    <input id="cr" name="criterio" class="form-control mb-3" maxlength="500" required placeholder="Todos los alumnos/as de los cursos elegidos, al ingreso de la jornada" />
+    <h6 class="fw-bold">Personal que intervino</h6>
+    <div class="d-flex flex-wrap gap-3 mb-3">@foreach (var a in aut) { <div class="form-check"><input class="form-check-input" type="checkbox" name="personal" value="@a.Id" id="p@a.Id" /><label class="form-check-label" for="p@a.Id">@a.Nombre</label></div> }</div>
+    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="hubo" value="true" id="hu" onchange="document.getElementById('hz').classList.toggle('d-none', !this.checked)" /><label class="form-check-label fw-bold" for="hu">Hubo hallazgos</label></div>
+    <div id="hz" class="row g-2 mb-2 d-none">
+        @foreach (var c in Enum.GetValues<CategoriaHallazgo>()) { <div class="col-md-4"><label class="form-label small" for="k@((int)c)">@RevisionController.CategoriaTexto(c)</label><input id="k@((int)c)" type="number" min="0" max="500" name="cantidad" value="0" class="form-control form-control-sm" /></div> }
+    </div>
+    <label class="form-label small" for="re">Resultado u observaciones</label>
+    <textarea id="re" name="resultado" class="form-control mb-3" rows="2" maxlength="2000"></textarea>
+    <button class="btn btn-primary">Registrar</button>
+</form>

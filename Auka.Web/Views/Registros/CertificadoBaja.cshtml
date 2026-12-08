@@ -1,0 +1,25 @@
+@* Auka.Web/Views/Registros/CertificadoBaja.cshtml — certificado de baja de matrícula (circular 5.4): acredita el retiro y su fecha *@
+@model Auka.Application.Entities.Estudiante
+@{
+    ViewData["Title"] = "Certificado de baja de matrícula";
+    var col = (Auka.Application.Entities.Colegio)ViewBag.Colegio;
+    var cl = new System.Globalization.CultureInfo("es-CL");
+}
+<style>@@media print { header, nav, footer, .d-print-none, .gu-btn, .au-idea { display: none !important; } .au-card { box-shadow: none !important; } }</style>
+<div class="d-print-none mb-2"><a href="#" class="btn btn-outline-primary btn-sm" onclick="window.print();return false;">🖨️ Imprimir</a></div>
+<div class="au-card p-4" style="max-width:780px;margin:auto">
+    <div class="d-flex align-items-center gap-3 mb-4">
+        @if (col.LogoRuta != null) { <img src="/Documentos/Logo/@col.Id" alt="" style="height:70px" /> }
+        <div><b>@col.Nombre</b>@if (col.Rbd != null) { <div class="small">RBD @col.Rbd</div> }<div class="small">@col.Direccion</div></div>
+    </div>
+    <h4 class="text-center fw-bold mb-4">CERTIFICADO DE BAJA DE MATRÍCULA</h4>
+    <p style="text-align:justify;line-height:1.8">
+        La dirección del establecimiento certifica que <b>@Model.Usuario?.Nombre @Model.Usuario?.Apellido</b>, RUN <b>@Model.Usuario?.Rut</b>,
+        alumno/a regular de <b>@Model.Curso?.Nombre @Model.Curso?.Letra</b> del año escolar @Model.Curso?.AnioAcademico, registrado/a con el N° de matrícula @Model.NumeroMatricula,
+        fue dado/a de baja del registro general de matrícula con fecha <b>@Model.FechaBaja?.ToString("d 'de' MMMM 'de' yyyy", cl)</b>.
+    </p>
+    <p>Se extiende el presente certificado a petición del interesado/a, para los fines que estime conveniente.</p>
+    <p class="small text-muted">Este certificado es gratuito y su entrega no puede condicionarse a pago alguno (Ley General de Educación, art. 11).</p>
+    <div style="margin-top:90px;text-align:center"><div style="border-top:1px solid #000;width:280px;margin:auto;padding-top:4px">@(ViewBag.Director ?? "Director/a")<br />Director/a</div></div>
+    <div class="small text-muted text-end mt-4">@DateTime.Now.ToString("d 'de' MMMM 'de' yyyy", cl)</div>
+</div>

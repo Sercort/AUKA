@@ -1,0 +1,40 @@
+@* Auka.Web/Views/Registros/Matricula.cshtml — Registro general de matrícula (circular de registros, Res. Ex. 30/2021, punto 5) *@
+@model List<Auka.Web.Controllers.RegistrosController.FilaMatricula>
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Registro general de matrícula";
+    int anio = ViewBag.Anio;
+    var bajas = Model.Count(f => f.FechaBaja != null);
+    var incompletos = Model.Count(f => f.FechaBaja == null && f.Faltan.Count > 0);
+}
+<div class="au-head" style="background:linear-gradient(120deg,#1e3a8a,#2563eb 60%,#93c5fd)">
+    <div class="ico">📒</div>
+    <div class="txt"><h2>Registro general de matrícula @anio</h2><p>Único para el colegio, separado por nivel, correlativo y cronológico. Matrícula efectiva: <b>@(Model.Count - bajas)</b> (@Model.Count matriculados − @bajas bajas).</p></div>
+    <div class="acc"><a href="/Registros/Matricula?anio=@anio&descargar=true">📤 Descargar</a> <a href="/Registros/Ausencias">🕒 Ausencias continuas</a> <a href="/Registros/Cambios">🕓 Trazabilidad</a></div>
+</div>
+@if (incompletos > 0) { <div class="alert alert-warning small">⚠️ @incompletos alumno/a(s) con datos que pide la circular sin completar. Toca ✏️ para completarlos.</div> }
+@foreach (var g in Model.GroupBy(f => f.Nivel))
+{
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">@g.Key <small class="text-muted">· @g.Count() matriculados</small></h5>
+        <div class="table-responsive"><table class="table table-sm align-middle m-0 small">
+            <thead><tr><th>N°</th><th>RUN / IPE</th><th>Nombre</th><th>Sexo</th><th>Nacimiento</th><th>Curso</th><th>Matrícula</th><th>Domicilio</th><th>Apoderado/a y contacto</th><th>Baja</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var f in g)
+            {
+                <tr class="@(f.FechaBaja != null ? "text-muted" : "")" style="@(f.FechaBaja != null ? "text-decoration:line-through" : "")">
+                    <td>@f.Numero</td><td>@f.Run</td><td>@f.Nombre</td><td>@(f.Sexo?.Substring(0, 1))</td><td>@f.Nacimiento?.ToString("dd-MM-yyyy")</td><td>@f.Curso</td>
+                    <td>@HoraChile.ALocal(f.FechaMatricula).ToString("dd-MM-yyyy")</td><td>@f.Domicilio</td>
+                    <td>@f.Apoderados<div class="text-muted">@f.TelefonoApo @f.CorreoApo @f.DomicilioApo</div></td>
+                    <td>@(f.FechaBaja?.ToString("dd-MM-yyyy"))<div class="text-muted">@f.MotivoBaja</div></td>
+                    <td class="text-nowrap" style="text-decoration:none">
+                        <a href="/Registros/Editar/@f.EstudianteId" title="Completar o corregir">✏️</a>
+                        @if (f.FechaBaja == null) { <a href="/Registros/Baja/@f.EstudianteId" title="Registrar baja">📤</a> } else { <a href="/Registros/CertificadoBaja/@f.EstudianteId" title="Certificado de baja">📜</a> }
+                        @if (f.FechaBaja == null && f.Faltan.Count > 0) { <span class="au-chip sol" title="Falta: @string.Join(", ", f.Faltan)">falta @f.Faltan.Count</span> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    </div>
+}

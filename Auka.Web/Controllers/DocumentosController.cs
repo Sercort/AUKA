@@ -24,13 +24,16 @@ public class DocumentosController : Controller
     private int ColegioId() { _ = int.TryParse(User.FindFirst("ColegioId")?.Value, out var id); return id; }
     private bool PuedeSubir => User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP");
 
-    public static readonly string[] Tipos = { "Reglamento de evaluación", "Reglamento interno", "Protocolo", "Otro" };
+    public const string TipoKarin = "Ley Karin (solo personal)";
+    public static readonly string[] Tipos = { "Reglamento de evaluación", "Reglamento interno", "Proyecto Educativo (PEI)", "Plan de Seguridad Escolar (PISE)", "Protocolo", TipoKarin, "Otro" };
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
         if (ColegioId() == 0) return RedirectToAction("Index", "Home");
-        var docs = await _context.DocumentosColegio.AsNoTracking().OrderBy(d => d.Tipo).ThenBy(d => d.Titulo).ToListAsync();
+        // El protocolo Ley Karin es del personal: las familias y los alumnos/as no lo ven
+        var personal = Acceso.EsPersonal(User);
+        var docs = await _context.DocumentosColegio.AsNoTracking().Where(d => personal || d.Tipo != TipoKarin).OrderBy(d => d.Tipo).ThenBy(d => d.Titulo).ToListAsync();
         ViewBag.PuedeSubir = PuedeSubir;
         return View(docs);
     }
@@ -53,7 +56,7 @@ public class DocumentosController : Controller
         };
         _context.DocumentosColegio.Add(d);
         await _context.SaveChangesAsync();
-        TempData["SuccessMessage"] = $"📄 «{d.Titulo}» publicado. Ya lo ven el personal, los alumnos/as y los apoderados/as.";
+        TempData["SuccessMessage"] = d.Tipo == TipoKarin ? $"📄 «{d.Titulo}» publicado. Lo ve solo el personal del colegio." : $"📄 «{d.Titulo}» publicado. Ya lo ven el personal, los alumnos/as y los apoderados/as.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -61,7 +64,7 @@ public class DocumentosController : Controller
     public async Task<IActionResult> Descargar(int id)
     {
         var d = await _context.DocumentosColegio.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
-        if (d == null || ArchivosAula.Ruta(_env, d.ArchivoRuta) is not string abs) return NotFound();
+        if (d == null || (d.Tipo == TipoKarin && !Acceso.EsPersonal(User)) || ArchivosAula.Ruta(_env, d.ArchivoRuta) is not string abs) return NotFound();
         return PhysicalFile(abs, ArchivosAula.Tipo(d.ArchivoNombre), d.ArchivoNombre);
     }
 

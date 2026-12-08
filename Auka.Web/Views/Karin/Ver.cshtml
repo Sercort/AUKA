@@ -1,0 +1,203 @@
+@* Auka.Web/Views/Karin/Ver.cshtml — una denuncia Ley Karin: plazos, pasos, bitácora reservada y acta imprimible *@
+@model Auka.Application.Entities.DenunciaKarin
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Denuncia " + Model.Folio;
+    bool receptor = ViewBag.EsReceptor == true;
+    var plazos = (List<KarinController.Plazo>)ViewBag.Plazos;
+    var hoy = KarinController.Hoy;
+    bool abierta = Model.Estado != EstadoKarin.Cerrada;
+    var medidas = (Model.Medidas ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    string F(DateTime? u) => u == null ? "—" : HoraChile.ALocal(u.Value).ToString("dd-MM-yyyy HH:mm");
+    var hoyTxt = hoy.ToString("yyyy-MM-dd");
+}
+<style>
+    .lk-paso { border-left: 4px solid #e5e7eb; padding: .4rem .8rem; margin-bottom: .4rem; }
+    .lk-paso.ok { border-color: #16a34a; } .lk-paso.pend { border-color: #f59e0b; } .lk-paso.venc { border-color: #dc2626; }
+    .lk-acta-logo { display: none; }
+    @@media print {
+        .au-topbar, header, nav, footer, .d-print-none, .gu-btn, .au-idea, .au-xmas { display: none !important; }
+        .lk-acta-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+        .au-card { box-shadow: none !important; border: 1px solid #ccc; }
+        .lk-firmas { display: flex !important; }
+    }
+    .lk-firmas { display: none; gap: 40px; margin-top: 60px; } .lk-firmas div { flex: 1; border-top: 1px solid #000; text-align: center; padding-top: 4px; font-size: .85rem; }
+</style>
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3 d-print-none">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3 d-print-none">@TempData["Error"]</div> }
+
+<div class="lk-acta-logo">
+    @if (ViewBag.TieneLogo == true) { <img src="/Documentos/Logo/@Model.ColegioId" alt="" style="height:60px" /> }
+    <div><b>@ViewBag.Colegio</b><br />Acta de denuncia Ley N° 21.643 (Ley Karin) · Folio @Model.Folio · Reservada</div>
+</div>
+<div class="au-head d-print-none" style="background:linear-gradient(120deg,#4c1d95,#7c3aed 60%,#c4b5fd)">
+    <div class="ico">⚖️</div>
+    <div class="txt"><h2>Denuncia @Model.Folio</h2><p>@KarinController.TipoTexto(Model.Tipo) · @KarinController.EstadoTexto(Model.Estado) · Recibida el @F(Model.RecibidaUtc)</p></div>
+    <div class="acc"><a href="/Karin">‹ Ley Karin</a> @if (receptor) { <a href="#" onclick="window.print();return false;">🖨️ Imprimir acta</a> }</div>
+</div>
+
+<div class="au-card p-3 mb-3">
+    <h5 class="fw-bold">Plazos</h5>
+    @foreach (var p in plazos)
+    {
+        var clase = p.Hecho != null ? "ok" : p.Vence != null && p.Vence < hoy ? "venc" : "pend";
+        <div class="lk-paso @clase">
+            <b>@p.Que</b>
+            <div class="small text-muted">
+                @if (p.Hecho != null) { <span>✅ Hecho el @p.Hecho.Value.ToString("dd-MM-yyyy")</span> }
+                else if (p.Vence != null) { <span>@(p.Vence < hoy ? "⛔ Venció" : "⏳ Vence") el @p.Vence.Value.ToString("dd-MM-yyyy")</span> }
+                else { <span>Empieza cuando termine la etapa anterior</span> }
+            </div>
+        </div>
+    }
+</div>
+
+<div class="au-card p-3 mb-3">
+    <h5 class="fw-bold">La denuncia</h5>
+    <div class="row g-2 small">
+        <div class="col-md-6"><b>Denuncia:</b> @Model.DenuncianteNombre @(Model.DenuncianteCargo != null ? "(" + Model.DenuncianteCargo + ")" : "")@(Model.EnPersona ? " · recibida en persona" : " · en AUKA")</div>
+        <div class="col-md-6"><b>Persona afectada:</b> @(Model.DenuncianteEsAfectado ? "la misma persona que denuncia" : Model.AfectadoNombre)</div>
+        <div class="col-md-6"><b>Contra:</b> @Model.DenunciadoNombre @(Model.DenunciadoCargo != null ? "(" + Model.DenunciadoCargo + ")" : "") · @KarinController.OrigenTexto(Model.Origen)</div>
+        <div class="col-md-6"><b>Cuándo y dónde:</b> @(Model.FechasHechos ?? "—") · @(Model.Lugar ?? "—")</div>
+        @if (receptor || Model.DenuncianteId != null)
+        {
+            <div class="col-12"><b>Hechos:</b><div style="white-space:pre-line">@Model.Hechos</div></div>
+            @if (Model.Testigos != null) { <div class="col-12"><b>Testigos:</b> @Model.Testigos</div> }
+        }
+    </div>
+    <div class="lk-firmas"><div>Firma de quien denuncia</div><div>Firma de quien recibe</div></div>
+</div>
+
+@* Medidas de resguardo: las ve también quien denuncia *@
+<div class="au-card p-3 mb-3">
+    <h5 class="fw-bold">1. Medidas de resguardo</h5>
+    @if (Model.MedidasUtc != null)
+    {
+        <ul class="small mb-1">@foreach (var m in medidas) { <li>@(KarinController.MedidasResguardo.FirstOrDefault(x => x.Clave == m).Texto ?? m)</li> }</ul>
+        @if (Model.MedidasDetalle != null) { <div class="small" style="white-space:pre-line">@Model.MedidasDetalle</div> }
+        <div class="small text-muted">Adoptadas el @F(Model.MedidasUtc)</div>
+    }
+    else if (!receptor) { <div class="small text-muted">Todavía no se registran.</div> }
+    @if (receptor && abierta)
+    {
+        <form method="post" action="/Karin/Medidas" class="d-print-none mt-2">
+            @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+            @foreach (var m in KarinController.MedidasResguardo)
+            {
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="medidas" value="@m.Clave" id="m_@m.Clave" checked="@medidas.Contains(m.Clave)" /><label class="form-check-label small" for="m_@m.Clave">@m.Texto</label></div>
+            }
+            <textarea name="detalle" class="form-control form-control-sm mt-1" rows="2" maxlength="2000" placeholder="Detalle de las medidas" aria-label="Detalle de las medidas">@Model.MedidasDetalle</textarea>
+            <button class="btn btn-sm btn-primary mt-2">Guardar medidas</button>
+        </form>
+    }
+</div>
+
+@if (receptor)
+{
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">2. ¿Quién investiga?</h5>
+        @if (Model.DecisionUtc != null)
+        {
+            <div class="small">@(Model.InvestigaColegio == true ? "Investiga el colegio" + (Model.Investigador != null ? " (" + Model.Investigador + ")" : "") + $". Aviso de inicio a la DT el {Model.AvisoDtFecha:dd-MM-yyyy}." : $"Derivada a la Dirección del Trabajo el {Model.AvisoDtFecha:dd-MM-yyyy}.")</div>
+        }
+        else if (abierta)
+        {
+            <form method="post" action="/Karin/Decision" class="row g-2 d-print-none">
+                @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+                <div class="col-12 small text-muted">Haz el trámite en el portal MiDT de la <a href="https://www.dt.gob.cl" target="_blank" rel="noopener noreferrer">Dirección del Trabajo</a> (aviso de inicio con las medidas de resguardo, o derivación) y anota aquí la fecha.</div>
+                <div class="col-md-4"><select name="investigaColegio" class="form-select form-select-sm" aria-label="Quién investiga"><option value="true">Investiga el colegio</option><option value="false">Se deriva a la DT</option></select></div>
+                <div class="col-md-3"><input type="date" name="fechaAviso" class="form-control form-control-sm" max="@hoyTxt" value="@hoyTxt" aria-label="Fecha del trámite en MiDT" /></div>
+                <div class="col-md-5"><input name="investigador" class="form-control form-control-sm" maxlength="150" placeholder="Quién investiga (si es el colegio)" aria-label="Quién investiga" /></div>
+                <div class="col-12"><button class="btn btn-sm btn-primary">Guardar</button></div>
+            </form>
+        }
+    </div>
+
+    @if (Model.InvestigaColegio == true)
+    {
+        <div class="au-card p-3 mb-3">
+            <h5 class="fw-bold">3. Informe de la investigación</h5>
+            <div class="small text-muted mb-1">Por escrito, con reserva y escuchando a ambas partes. Incluye las medidas correctivas.</div>
+            @if (abierta && Model.EnvioDtFecha == null)
+            {
+                <form method="post" action="/Karin/Informe" class="d-print-none">
+                    @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+                    <textarea name="conclusiones" class="form-control form-control-sm mb-1" rows="5" maxlength="8000" placeholder="Conclusiones" aria-label="Conclusiones">@Model.Conclusiones</textarea>
+                    <textarea name="correctivas" class="form-control form-control-sm mb-1" rows="3" maxlength="3000" placeholder="Medidas correctivas que propone el informe" aria-label="Medidas correctivas">@Model.MedidasCorrectivas</textarea>
+                    <button class="btn btn-sm btn-primary">Guardar informe</button>
+                </form>
+            }
+            else if (Model.Conclusiones != null)
+            {
+                <div class="small" style="white-space:pre-line"><b>Conclusiones:</b> @Model.Conclusiones</div>
+                @if (Model.MedidasCorrectivas != null) { <div class="small" style="white-space:pre-line"><b>Medidas correctivas:</b> @Model.MedidasCorrectivas</div> }
+            }
+            @if (Model.InformeUtc != null)
+            {
+                <hr />
+                <div class="small"><b>Envío a la DT:</b> @(Model.EnvioDtFecha?.ToString("dd-MM-yyyy") ?? "pendiente")</div>
+                @if (abierta && Model.EnvioDtFecha == null)
+                {
+                    <form method="post" action="/Karin/EnvioDt" class="d-flex gap-2 mt-1 d-print-none">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+                        <input type="date" name="fecha" class="form-control form-control-sm" style="max-width:180px" max="@hoyTxt" value="@hoyTxt" aria-label="Fecha del envío" /><button class="btn btn-sm btn-outline-primary">Registrar envío</button></form>
+                }
+            }
+        </div>
+    }
+
+    @if (Model.DecisionUtc != null)
+    {
+        <div class="au-card p-3 mb-3">
+            <h5 class="fw-bold">@(Model.InvestigaColegio == true ? "4" : "3"). Dirección del Trabajo y medidas finales</h5>
+            <div class="small"><b>Pronunciamiento o resultado de la DT:</b> @(Model.PronunciamientoDtFecha?.ToString("dd-MM-yyyy") ?? "pendiente")</div>
+            @if (abierta && Model.PronunciamientoDtFecha == null && (Model.InvestigaColegio == false || Model.EnvioDtFecha != null))
+            {
+                <form method="post" action="/Karin/Pronunciamiento" class="d-flex gap-2 mt-1 d-print-none">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+                    <input type="date" name="fecha" class="form-control form-control-sm" style="max-width:180px" max="@hoyTxt" value="@hoyTxt" aria-label="Fecha del pronunciamiento" /><button class="btn btn-sm btn-outline-primary">Registrar</button></form>
+            }
+            <hr />
+            @if (Model.MedidasFinales != null)
+            {
+                <div class="small" style="white-space:pre-line"><b>Medidas o sanciones:</b> @Model.MedidasFinales</div>
+                <div class="small text-muted">Aplicadas el @Model.MedidasFinalesFecha?.ToString("dd-MM-yyyy") · informadas a ambas partes el @Model.InformadoPartesFecha?.ToString("dd-MM-yyyy")</div>
+            }
+            @if (abierta && Model.Estado != EstadoKarin.MedidasAplicadas && (Model.PronunciamientoDtFecha != null || plazos.Last().Vence != null))
+            {
+                <form method="post" action="/Karin/MedidasFinales" class="row g-2 mt-1 d-print-none">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+                    <div class="col-12"><textarea name="medidas" class="form-control form-control-sm" rows="3" maxlength="3000" placeholder="Medidas o sanciones aplicadas" aria-label="Medidas o sanciones aplicadas"></textarea></div>
+                    <div class="col-md-4"><label class="form-label small" for="ff">Aplicadas el</label><input id="ff" type="date" name="fecha" class="form-control form-control-sm" max="@hoyTxt" value="@hoyTxt" /></div>
+                    <div class="col-md-4"><label class="form-label small" for="fi">Informadas a ambas partes el</label><input id="fi" type="date" name="fechaInformado" class="form-control form-control-sm" max="@hoyTxt" value="@hoyTxt" /></div>
+                    <div class="col-md-4 d-flex align-items-end"><button class="btn btn-sm btn-primary">Guardar</button></div>
+                </form>
+            }
+            @if (Model.Estado == EstadoKarin.MedidasAplicadas)
+            {
+                <form method="post" action="/Karin/Cerrar" class="mt-2 d-print-none">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-sm btn-outline-secondary">🔒 Cerrar la denuncia</button></form>
+            }
+        </div>
+    }
+
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">📎 Archivos</h5>
+        @foreach (var a in (List<DenunciaKarinArchivo>)ViewBag.Archivos) { <div class="small"><a href="/Karin/Archivo/@a.Id">@a.Nombre</a> <span class="text-muted">· @F(a.Utc)</span></div> }
+        <form method="post" action="/Karin/SubirArchivo" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 mt-2 d-print-none">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+            <input type="file" name="archivo" class="form-control form-control-sm" style="max-width:340px" aria-label="Archivo" /><button class="btn btn-sm btn-outline-primary">Adjuntar</button></form>
+        <div class="small text-muted mt-1">Actas firmadas, antecedentes o comprobantes de la DT. Hasta 20 MB.</div>
+    </div>
+
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">🗒️ Bitácora reservada</h5>
+        @foreach (var n in (List<(DateTime Utc, string Autor, string Texto)>)ViewBag.Notas)
+        {
+            <div class="small border-top py-1"><span class="text-muted">@F(n.Utc) · @n.Autor</span><div style="white-space:pre-line">@n.Texto</div></div>
+        }
+        <form method="post" action="/Karin/AgregarNota" class="d-flex gap-2 mt-2 d-print-none">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+            <input name="texto" class="form-control form-control-sm" maxlength="3000" placeholder="Anotar una gestión (entrevista, citación, etc.)" aria-label="Nueva anotación" /><button class="btn btn-sm btn-outline-primary">Anotar</button></form>
+    </div>
+}
+else if (Model.MedidasFinales != null && Model.InformadoPartesFecha != null)
+{
+    <div class="au-card p-3 mb-3"><h5 class="fw-bold">Resultado</h5><div class="small" style="white-space:pre-line">@Model.MedidasFinales</div></div>
+}

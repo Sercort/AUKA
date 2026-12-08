@@ -54,4 +54,16 @@ public class Estudiante
     // Campos para el registro de reasignación
     public bool FueCambiadoPorExcepcion { get; set; } = false;
     public string? MotivoCambioExcepcion { get; set; }
+
+    // Registro general de matrícula (circular de registros, Res. Ex. 30/2021, punto 5.2)
+    public int? NumeroMatricula { get; set; }            // correlativo por nivel y año
+    public string? Sexo { get; set; }                    // Femenino | Masculino (según la Ley 21.120 si hubo rectificación)
+    public string? DocumentoExtranjero { get; set; }     // IPE y documento del país de origen, si no tiene RUN
+    public string? ObservacionesMatricula { get; set; }  // cambio de apoderado/a, de curso, nombre social, excedente, intercambio, etc.
+    public DateOnly? FechaBaja { get; set; }
+    public string? TipoBaja { get; set; }
+    public string? MotivoBaja { get; set; }
+    public string? BajaRespaldoRuta { get; set; }        // declaración jurada simple escaneada o informe ratificado
+    public string? BajaRespaldoNombre { get; set; }
+    public int? BajaRegistradaPorId { get; set; }
 }

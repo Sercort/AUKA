@@ -1,0 +1,58 @@
+@* Auka.Web/Views/Karin/Nueva.cshtml — hacer una denuncia Ley Karin (o registrar la recibida en persona) *@
+@using Auka.Application.Entities
+@{
+    ViewData["Title"] = "Hacer una denuncia";
+    bool enPersona = ViewBag.EnPersona == true;
+    var personal = (List<(int Id, string Nombre)>)ViewBag.Personal;
+}
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#4c1d95,#7c3aed 60%,#c4b5fd)">
+    <div class="ico">⚖️</div>
+    <div class="txt"><h2>@(enPersona ? "Registrar una denuncia recibida en persona" : "Hacer una denuncia")</h2>
+        <p>@(enPersona ? "Escribe lo que te contaron, imprime el acta y pide que la firme." : "Con reserva: la ven solo el encargado/a Ley Karin y el director/a, nunca la persona denunciada.")</p></div>
+    <div class="acc"><a href="/Karin">‹ Ley Karin</a></div>
+</div>
+<form method="post" action="/Karin/Nueva" class="au-card p-3">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="enPersona" value="@(enPersona ? "true" : "false")" />
+    <h5 class="fw-bold">1. Quién denuncia</h5>
+    <div class="row g-2 mb-3">
+        @if (enPersona)
+        {
+            <div class="col-md-6"><label class="form-label small" for="dn">Persona que denuncia (si trabaja en el colegio)</label>
+                <select id="dn" name="denuncianteId" class="form-select"><option value="">— Escribir el nombre —</option>@foreach (var p in personal) { <option value="@p.Id">@p.Nombre</option> }</select></div>
+            <div class="col-md-6"><label class="form-label small" for="dnn">O su nombre completo</label><input id="dnn" name="denuncianteNombre" class="form-control" maxlength="150" /></div>
+        }
+        else { <div class="col-md-6"><div class="form-control-plaintext"><b>@ViewBag.Yo</b></div></div> }
+        <div class="col-md-6"><label class="form-label small" for="dc">Cargo</label><input id="dc" name="denuncianteCargo" class="form-control" maxlength="100" placeholder="Profesora de Lenguaje" /></div>
+        <div class="col-12">
+            <div class="form-check"><input class="form-check-input" type="radio" name="esAfectado" id="af1" value="true" checked /><label class="form-check-label" for="af1">Es la persona afectada</label></div>
+            <div class="form-check"><input class="form-check-input" type="radio" name="esAfectado" id="af2" value="false" /><label class="form-check-label" for="af2">Denuncia lo que le pasó a otra persona</label></div>
+            <input name="afectadoNombre" class="form-control mt-1" maxlength="150" placeholder="Nombre de la persona afectada (si es otra)" aria-label="Nombre de la persona afectada" />
+        </div>
+    </div>
+
+    <h5 class="fw-bold">2. Contra quién</h5>
+    <div class="row g-2 mb-3">
+        <div class="col-md-4"><label class="form-label small" for="or">La persona es</label>
+            <select id="or" name="origen" class="form-select" onchange="document.getElementById('lstPer').classList.toggle('d-none', this.value !== '0')">
+                <option value="0">Alguien del colegio (personal)</option><option value="1">Un apoderado/a</option><option value="2">Un alumno/a</option><option value="3">Otra persona externa</option>
+            </select></div>
+        <div class="col-md-4" id="lstPer"><label class="form-label small" for="dd">Elige a la persona</label>
+            <select id="dd" name="denunciadoId" class="form-select"><option value="">— Escribir el nombre —</option>@foreach (var p in personal) { <option value="@p.Id">@p.Nombre</option> }</select></div>
+        <div class="col-md-4"><label class="form-label small" for="ddn">O su nombre</label><input id="ddn" name="denunciadoNombre" class="form-control" maxlength="150" /></div>
+        <div class="col-md-4"><label class="form-label small" for="ddc">Cargo o relación</label><input id="ddc" name="denunciadoCargo" class="form-control" maxlength="100" placeholder="Apoderado/a del 3° C" /></div>
+    </div>
+
+    <h5 class="fw-bold">3. Qué pasó</h5>
+    <div class="row g-2 mb-3">
+        <div class="col-md-4"><label class="form-label small" for="tp">Tipo</label>
+            <select id="tp" name="tipo" class="form-select"><option value="0">Acoso laboral</option><option value="1">Acoso sexual</option><option value="2">Violencia en el trabajo</option></select></div>
+        <div class="col-md-4"><label class="form-label small" for="fe">Cuándo (fechas)</label><input id="fe" name="fechas" class="form-control" maxlength="500" placeholder="3 de diciembre, en la tarde" /></div>
+        <div class="col-md-4"><label class="form-label small" for="lu">Dónde</label><input id="lu" name="lugar" class="form-control" maxlength="200" placeholder="Sala de profesores" /></div>
+        <div class="col-12"><label class="form-label small" for="he">Los hechos</label><textarea id="he" name="hechos" class="form-control" rows="6" maxlength="8000" required placeholder="Cuenta lo que pasó, con el mayor detalle posible."></textarea></div>
+        <div class="col-12"><label class="form-label small" for="te">Testigos (si hay)</label><input id="te" name="testigos" class="form-control" maxlength="1000" /></div>
+    </div>
+    <button class="btn btn-primary">@(enPersona ? "Registrar la denuncia" : "Enviar mi denuncia")</button>
+    <small class="text-muted ms-2">El colegio tiene 3 días hábiles para adoptar medidas de resguardo y decidir si investiga o deriva a la Dirección del Trabajo.</small>
+</form>

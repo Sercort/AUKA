@@ -1,0 +1,21 @@
+@* Auka.Web/Views/Registros/Antecedentes.cshtml — antecedentes generales de los alumnos/as por curso (libro de clases, circular 6.2.a) *@
+@model List<Auka.Web.Controllers.RegistrosController.FilaMatricula>
+@{ ViewData["Title"] = "Antecedentes generales · " + ViewBag.Curso; var n = 0; }
+<div class="au-head" style="background:linear-gradient(120deg,#1e3a8a,#2563eb 60%,#93c5fd)">
+    <div class="ico">📋</div><div class="txt"><h2>Antecedentes generales · @ViewBag.Curso</h2><p>Los mismos datos del registro de matrícula. Los alumnos/as dados de baja quedan al final, tarjados.</p></div>
+    <div class="acc"><a href="/Registros/Antecedentes?cursoId=@ViewBag.CursoId&descargar=true">📤 Descargar</a> <a href="/Registros/Mensual?cursoId=@ViewBag.CursoId">📅 Control mensual de asistencia</a></div>
+</div>
+@await Html.PartialAsync("_LibroTabs", ((int)ViewBag.CursoId, "antecedentes"))
+<div class="au-card p-3"><div class="table-responsive"><table class="table table-sm align-middle m-0 small">
+    <thead><tr><th>N° lista</th><th>N° matrícula</th><th>Nombre</th><th>RUN / IPE</th><th>Nacimiento</th><th>Sexo</th><th>Domicilio</th><th>Apoderado/a</th><th>Domicilio</th><th>Teléfono</th><th>Correo</th></tr></thead>
+    <tbody>
+    @foreach (var f in Model)
+    {
+        n++;
+        <tr style="@(f.FechaBaja != null ? "text-decoration:line-through;color:#64748b" : "")">
+            <td>@n</td><td>@f.Numero</td><td>@f.Nombre @(f.FechaBaja != null ? $"(baja {f.FechaBaja:dd-MM})" : "")</td><td>@f.Run</td><td>@f.Nacimiento?.ToString("dd-MM-yyyy")</td><td>@(f.Sexo?.Substring(0, 1))</td>
+            <td>@f.Domicilio</td><td>@f.Apoderados</td><td>@f.DomicilioApo</td><td>@f.TelefonoApo</td><td>@f.CorreoApo</td>
+        </tr>
+    }
+    </tbody>
+</table></div></div>

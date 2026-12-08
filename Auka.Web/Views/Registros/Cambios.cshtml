@@ -1,0 +1,36 @@
+@* Auka.Web/Views/Registros/Cambios.cshtml — trazabilidad de los registros oficiales: quién, cuándo y qué cambió (circular 5.1 y 6.1.b) *@
+@model List<Auka.Application.Entities.RegistroCambio>
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Trazabilidad de registros";
+    var nombres = (Dictionary<int, string>)ViewBag.Nombres;
+    int pagina = ViewBag.Pagina;
+    var tipos = new[] { "Estudiante", "MatriculaAnual", "EstudianteApoderado", "Apoderado", "Curso", "Asistencia", "AtrasoLlegada", "RetiroEstudiante", "AutorizadoRetiro", "SalidaCurso", "Anotacion", "RegistroLeccionario", "Calificacion", "Evaluacion" };
+}
+<div class="au-head" style="background:linear-gradient(120deg,#334155,#475569 60%,#94a3b8)">
+    <div class="ico">🕓</div><div class="txt"><h2>Trazabilidad de los registros</h2><p>Cada creación, cambio o eliminación en matrícula, libro de clases, asistencia, notas, anotaciones y retiros, con quién la hizo y cuándo.</p></div>
+    <div class="acc"><a href="/Registros/Matricula">📒 Registro de matrícula</a></div>
+</div>
+<form method="get" class="d-flex flex-wrap gap-2 mb-3">
+    <select name="entidad" class="form-select" style="max-width:240px" aria-label="Registro"><option value="">Todos los registros</option>@foreach (var t in tipos) { <option selected="@(t == (string?)ViewBag.Entidad)">@t</option> }</select>
+    <input name="id" class="form-control" style="max-width:140px" placeholder="Id" value="@ViewBag.Id" aria-label="Id" />
+    <button class="btn btn-outline-primary">Filtrar</button>
+</form>
+<div class="au-card p-3"><div class="table-responsive"><table class="table table-sm align-middle m-0 small">
+    <thead><tr><th>Fecha y hora</th><th>Quién</th><th>Registro</th><th>Acción</th><th>Qué cambió</th><th>Motivo</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        <tr><td class="text-nowrap">@HoraChile.ALocal(r.Utc).ToString("dd-MM-yyyy HH:mm:ss")</td><td>@(r.UsuarioId != null && nombres.TryGetValue(r.UsuarioId.Value, out var n) ? n : "Sistema")</td>
+            <td>@r.Entidad #@r.EntidadId</td><td>@r.Accion</td><td style="max-width:520px;word-break:break-word">@r.Cambios</td><td>@r.Motivo</td></tr>
+    }
+    </tbody>
+</table></div>
+@if (pagina > 1 || ViewBag.HayMas == true)
+{
+    <div class="d-flex gap-2 mt-2">
+        @if (pagina > 1) { <a class="btn btn-sm btn-outline-secondary" href="?entidad=@ViewBag.Entidad&id=@ViewBag.Id&pagina=@(pagina - 1)">‹ Más recientes</a> }
+        @if (ViewBag.HayMas == true) { <a class="btn btn-sm btn-outline-secondary" href="?entidad=@ViewBag.Entidad&id=@ViewBag.Id&pagina=@(pagina + 1)">Anteriores ›</a> }
+    </div>
+}
+</div>

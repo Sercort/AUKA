@@ -37,6 +37,7 @@
     .al-c small{display:block;color:var(--a-mut)}
 </style>
 
+@await Html.PartialAsync("_ActasRevision")
 @if (!Model.TieneFicha)
 {
     <div class="au-card al-card"><h3>Aún no tienes tu ficha de alumno/a</h3><p class="mb-0 text-muted">Pide al colegio que te vincule a tu curso.</p></div>

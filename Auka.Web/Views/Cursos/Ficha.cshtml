@@ -77,6 +77,11 @@
             <a href="/Horarios/Curso/@Model.CursoId">🗓️ Horario</a>
         }
         <a href="/Anotaciones?estudianteId=@Model.Id" class="blanco">📒 Hoja de vida</a>
+        @if (User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP"))
+        {
+            <a href="/Registros/Editar/@Model.Id" class="blanco">✏️ Datos de matrícula</a>
+            <a href="/Registros/Baja/@Model.Id" class="blanco">📤 Baja</a>
+        }
     </div>
 </div>
 

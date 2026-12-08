@@ -90,6 +90,17 @@ public class ApplicationDbContext : DbContext
     public DbSet<ForoTema> ForoTemas { get; set; } = null!;
     public DbSet<ForoMensaje> ForoMensajes { get; set; } = null!;
     public DbSet<ForoReporte> ForoReportes { get; set; } = null!;
+    public DbSet<DenunciaKarin> DenunciasKarin { get; set; } = null!;
+    public DbSet<DenunciaKarinNota> DenunciasKarinNotas { get; set; } = null!;
+    public DbSet<DenunciaKarinArchivo> DenunciasKarinArchivos { get; set; } = null!;
+    public DbSet<AutorizadoRevision> AutorizadosRevision { get; set; } = null!;
+    public DbSet<RevisionGeneral> RevisionesGenerales { get; set; } = null!;
+    public DbSet<RevisionExcepcional> RevisionesExcepcionales { get; set; } = null!;
+    public DbSet<HallazgoRevision> HallazgosRevision { get; set; } = null!;
+    public DbSet<RegistroCambio> RegistrosCambio { get; set; } = null!;
+    public DbSet<SalidaCurso> SalidasCurso { get; set; } = null!;
+    public DbSet<SeguimientoAusencia> SeguimientosAusencia { get; set; } = null!;
+    public DbSet<GestionAusencia> GestionesAusencia { get; set; } = null!;
     public DbSet<ApoyoRegistrado> ApoyosRegistrados { get; set; } = null!;
     public DbSet<SolicitudAyuda> SolicitudesAyuda { get; set; } = null!;
     public DbSet<SenalPreocupacion> SenalesPreocupacion { get; set; } = null!;
@@ -384,6 +395,41 @@ public class ApplicationDbContext : DbContext
             e.HasIndex(x => new { x.Resuelto, x.CreadoUtc });
             e.Property(x => x.Motivo).HasMaxLength(300);
         });
+        modelBuilder.Entity<DenunciaKarin>(e =>
+        {
+            e.ToTable("DenunciasKarin");
+            e.HasIndex(x => new { x.ColegioId, x.Folio }).IsUnique();
+            e.HasIndex(x => new { x.Estado, x.RecibidaUtc });
+            e.Property(x => x.Folio).HasMaxLength(20);
+            e.Property(x => x.DenuncianteNombre).HasMaxLength(150); e.Property(x => x.DenuncianteCargo).HasMaxLength(100); e.Property(x => x.AfectadoNombre).HasMaxLength(150);
+            e.Property(x => x.DenunciadoNombre).HasMaxLength(150); e.Property(x => x.DenunciadoCargo).HasMaxLength(100);
+            e.Property(x => x.Hechos).HasMaxLength(8000); e.Property(x => x.FechasHechos).HasMaxLength(500); e.Property(x => x.Lugar).HasMaxLength(200); e.Property(x => x.Testigos).HasMaxLength(1000);
+            e.Property(x => x.Medidas).HasMaxLength(300); e.Property(x => x.MedidasDetalle).HasMaxLength(2000); e.Property(x => x.Investigador).HasMaxLength(150);
+            e.Property(x => x.Conclusiones).HasMaxLength(8000); e.Property(x => x.MedidasCorrectivas).HasMaxLength(3000); e.Property(x => x.MedidasFinales).HasMaxLength(3000);
+        });
+        modelBuilder.Entity<DenunciaKarinNota>(e => { e.ToTable("DenunciasKarinNotas"); e.HasIndex(x => x.DenunciaId); e.Property(x => x.Texto).HasMaxLength(3000); });
+        modelBuilder.Entity<DenunciaKarinArchivo>(e => { e.ToTable("DenunciasKarinArchivos"); e.HasIndex(x => x.DenunciaId); e.Property(x => x.Ruta).HasMaxLength(300); e.Property(x => x.Nombre).HasMaxLength(200); });
+        modelBuilder.Entity<AutorizadoRevision>(e => { e.ToTable("AutorizadosRevision"); e.HasIndex(x => new { x.ColegioId, x.UsuarioId }).IsUnique(); e.Property(x => x.Cargo).HasMaxLength(100); e.Property(x => x.CapacitacionDetalle).HasMaxLength(300); });
+        modelBuilder.Entity<RevisionGeneral>(e => { e.ToTable("RevisionesGenerales"); e.HasIndex(x => x.FechaUtc); e.Property(x => x.Cursos).HasMaxLength(1000); e.Property(x => x.Criterio).HasMaxLength(500); e.Property(x => x.Personal).HasMaxLength(500); e.Property(x => x.Resultado).HasMaxLength(2000); });
+        modelBuilder.Entity<RevisionExcepcional>(e =>
+        {
+            e.ToTable("RevisionesExcepcionales");
+            e.HasIndex(x => x.InicioUtc); e.HasIndex(x => x.EstudianteId);
+            e.Property(x => x.Lugar).HasMaxLength(150); e.Property(x => x.Motivos).HasMaxLength(3000); e.Property(x => x.ProfesionalApoyo).HasMaxLength(150);
+            e.Property(x => x.OposicionProfesional).HasMaxLength(1000); e.Property(x => x.Descripcion).HasMaxLength(3000);
+            e.Property(x => x.DenunciaInstitucion).HasMaxLength(20); e.Property(x => x.DenunciaDetalle).HasMaxLength(500); e.Property(x => x.OtroAdulto).HasMaxLength(300);
+        });
+        modelBuilder.Entity<RegistroCambio>(e =>
+        {
+            e.ToTable("RegistrosCambio");
+            e.HasIndex(x => new { x.Entidad, x.EntidadId }); e.HasIndex(x => x.Utc);
+            e.Property(x => x.Entidad).HasMaxLength(60); e.Property(x => x.EntidadId).HasMaxLength(40); e.Property(x => x.Accion).HasMaxLength(12);
+            e.Property(x => x.Cambios).HasMaxLength(4000); e.Property(x => x.Motivo).HasMaxLength(300);
+        });
+        modelBuilder.Entity<SalidaCurso>(e => { e.ToTable("SalidasCurso"); e.HasIndex(x => x.Fecha); e.Property(x => x.ACargo).HasMaxLength(150); e.Property(x => x.Destino).HasMaxLength(200); e.Property(x => x.Observaciones).HasMaxLength(500); });
+        modelBuilder.Entity<SeguimientoAusencia>(e => { e.ToTable("SeguimientosAusencia"); e.HasIndex(x => x.EstudianteId); e.Property(x => x.Estado).HasMaxLength(40); e.Property(x => x.Informe).HasMaxLength(4000); });
+        modelBuilder.Entity<GestionAusencia>(e => { e.ToTable("GestionesAusencia"); e.HasIndex(x => x.SeguimientoId); e.Property(x => x.Tipo).HasMaxLength(30); e.Property(x => x.MedioUsado).HasMaxLength(200); e.Property(x => x.Resultado).HasMaxLength(1000); e.Property(x => x.RespaldoRuta).HasMaxLength(300); e.Property(x => x.RespaldoNombre).HasMaxLength(200); });
+        modelBuilder.Entity<HallazgoRevision>(e => { e.ToTable("HallazgosRevision"); e.HasIndex(x => x.Utc); e.Property(x => x.Descripcion).HasMaxLength(500); });
         modelBuilder.Entity<Justificativo>(e =>
         {
             e.ToTable("Justificativos");
@@ -446,9 +492,43 @@ public class ApplicationDbContext : DbContext
         }
     }
 
+    /// <summary>Motivo opcional que el controlador fija antes de guardar una corrección (queda en la trazabilidad).</summary>
+    public string? MotivoCambio { get; set; }
+
+    // Registros oficiales con trazabilidad (circular de registros, Res. Ex. 30/2021). La asistencia nueva ya queda con quién la registró;
+    // de ella se guardan las modificaciones y eliminaciones.
+    private static readonly HashSet<string> Auditadas = new()
+    {
+        nameof(Estudiante), nameof(MatriculaAnual), nameof(EstudianteApoderado), nameof(Apoderado), nameof(Curso),
+        nameof(Asistencia), nameof(AtrasoLlegada), nameof(RetiroEstudiante), nameof(AutorizadoRetiro), nameof(SalidaCurso),
+        nameof(Anotacion), nameof(RegistroLeccionario), nameof(Calificacion), nameof(Evaluacion)
+    };
+
+    private static string Valor(object? v)
+    {
+        var s = v switch { null => "∅", DateTime d => d.ToString("yyyy-MM-dd HH:mm"), _ => v.ToString() ?? "∅" };
+        return s.Length > 120 ? s[..120] + "…" : s;
+    }
+
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         var tenantId = CurrentTenantId;
+
+        // Trazabilidad: se mira antes de guardar (valores anteriores) y se escribe después (ids nuevos)
+        var porAuditar = new List<(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry Entry, string Accion, string? Cambios)>();
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            var nombre = entry.Metadata.ClrType.Name;
+            if (!Auditadas.Contains(nombre)) continue;
+            if (entry.State == EntityState.Added && nombre != nameof(Asistencia)) porAuditar.Add((entry, "Creado", null));
+            else if (entry.State == EntityState.Modified)
+            {
+                var cambios = entry.Properties.Where(p => p.IsModified && !Equals(p.OriginalValue, p.CurrentValue))
+                    .Select(p => $"{p.Metadata.Name}: {Valor(p.OriginalValue)} → {Valor(p.CurrentValue)}").ToList();
+                if (cambios.Count > 0) porAuditar.Add((entry, "Modificado", string.Join("; ", cambios)));
+            }
+            else if (entry.State == EntityState.Deleted) porAuditar.Add((entry, "Eliminado", null));
+        }
 
         foreach (var entry in ChangeTracker.Entries())
         {
@@ -485,6 +565,25 @@ public class ApplicationDbContext : DbContext
             }
         }
 
-        return await base.SaveChangesAsync(cancellationToken);
+        var n = await base.SaveChangesAsync(cancellationToken);
+        if (porAuditar.Count > 0)
+        {
+            var usuario = _tenantProvider.UsuarioId;
+            foreach (var (entry, accion, cambios) in porAuditar)
+            {
+                var key = entry.Metadata.FindPrimaryKey();
+                var id = key == null ? "" : string.Join(",", key.Properties.Select(p => entry.Property(p.Name).CurrentValue?.ToString()));
+                var colegio = entry.Metadata.FindProperty("ColegioId") != null && entry.Property("ColegioId").CurrentValue is int c && c > 0 ? c : tenantId;
+                var t = cambios != null && cambios.Length > 4000 ? cambios[..4000] : cambios;
+                RegistrosCambio.Add(new RegistroCambio
+                {
+                    ColegioId = colegio, Utc = DateTime.UtcNow, UsuarioId = usuario, Entidad = entry.Metadata.ClrType.Name, EntidadId = id,
+                    Accion = accion, Cambios = t, Motivo = MotivoCambio is { Length: > 300 } m ? m[..300] : MotivoCambio
+                });
+            }
+            await base.SaveChangesAsync(cancellationToken);
+        }
+        MotivoCambio = null;
+        return n;
     }
 }

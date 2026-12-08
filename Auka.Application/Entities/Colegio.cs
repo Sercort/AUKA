@@ -70,6 +70,14 @@ public class Colegio
     public int DiasJustificativo { get; set; } = 5;   // días hábiles que tiene el apoderado/a para justificar
     public string? CorreoContacto { get; set; }          // aparece en los certificados
     public string? PalabrasFiltro { get; set; }          // palabras extra que el foro no deja publicar (separadas por coma)
+    // Ley Karin: encargado/a de recibir e investigar las denuncias (lo nombra el director/a)
+    public int? EncargadoKarinId { get; set; }
+    // Escuelas Protegidas (Ley 21.827, Res. Ex. 808): revisión de mochilas solo si el reglamento interno la incorpora
+    public bool RevisionMochilasActiva { get; set; }
+    public DateOnly? RevisionReglamentoFecha { get; set; }
+    public string? RevisionReglamentoDetalle { get; set; }   // artículo o sección del reglamento interno
+    public DateOnly? RevisionInformadoMineducFecha { get; set; }
+    public string? RevisionCanalReclamo { get; set; }        // cómo reclamar, según el reglamento interno (va en la copia a la familia)
     // Metas del año que fija la dirección (JSON: asistencia %, promedio, matrícula, anotaciones negativas por mes). Ver Services/MetasDireccion.cs
     public string? MetasDireccion { get; set; }
 

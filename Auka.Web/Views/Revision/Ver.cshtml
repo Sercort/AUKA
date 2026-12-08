@@ -1,0 +1,91 @@
+@* Auka.Web/Views/Revision/Ver.cshtml — acta de una revisión excepcional (personal) y copia para el alumno/a y su apoderado/a *@
+@model Auka.Application.Entities.RevisionExcepcional
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Acta de revisión";
+    bool copia = ViewBag.EsCopia == true;
+    bool puede = !copia && ViewBag.PuedeRegistrar == true;
+    var hallazgos = (List<HallazgoRevision>)ViewBag.Hallazgos;
+    string F(DateTime? u) => u == null ? "—" : HoraChile.ALocal(u.Value).ToString("dd-MM-yyyy HH:mm");
+    var fin2Horas = HoraChile.ALocal(DateTime.UtcNow).AddMinutes(90).ToString("HH:mm");
+}
+<style>
+    .rv-logo { display: none; }
+    @@media print { header, nav, footer, .d-print-none, .gu-btn, .au-idea { display: none !important; } .rv-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; } .au-card { box-shadow: none !important; border: 1px solid #ccc; } .rv-firmas { display: flex !important; } }
+    .rv-firmas { display: none; gap: 30px; margin-top: 60px; } .rv-firmas div { flex: 1; border-top: 1px solid #000; text-align: center; padding-top: 4px; font-size: .8rem; }
+</style>
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3 d-print-none">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3 d-print-none">@TempData["Error"]</div> }
+<div class="rv-logo">@if (ViewBag.TieneLogo == true) { <img src="/Documentos/Logo/@Model.ColegioId" alt="" style="height:56px" /> }<div><b>@ViewBag.ColegioNombre</b><br />Registro de revisión excepcional e individual · Ley 21.827 · Res. Ex. 808/2026</div></div>
+<div class="au-head d-print-none" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
+    <div class="ico">🎒</div><div class="txt"><h2>Acta de revisión · @ViewBag.Alumno</h2><p>@RevisionController.ResultadoTexto(Model.Resultado) · inicio @F(Model.InicioUtc)</p></div>
+    <div class="acc">@if (!copia) { <a href="/Revision">‹ Revisión de mochilas</a> } <a href="#" onclick="window.print();return false;">🖨️ Imprimir</a></div>
+</div>
+<div class="au-card p-3 mb-3 small">
+    <div class="row g-2">
+        <div class="col-md-6"><b>Alumno/a:</b> @ViewBag.Alumno · RUN @ViewBag.Rut · @ViewBag.Curso</div>
+        <div class="col-md-6"><b>Lugar:</b> @Model.Lugar</div>
+        <div class="col-md-6"><b>Adultos presentes:</b> @ViewBag.Adulto1 y @ViewBag.Adulto2</div>
+        <div class="col-md-6"><b>Inicio:</b> @F(Model.InicioUtc) · <b>Término:</b> @F(Model.TerminoUtc)</div>
+        @if (Model.NeeAcreditada) { <div class="col-12"><b>Acompañamiento (NEE/TEA acreditada):</b> @Model.ProfesionalApoyo</div> }
+        <div class="col-12"><b>Motivos y antecedentes:</b><div style="white-space:pre-line">@Model.Motivos</div></div>
+        <div class="col-12"><b>Resultado:</b> @RevisionController.ResultadoTexto(Model.Resultado)@(Model.Descripcion != null ? ". " + Model.Descripcion : "")</div>
+        @foreach (var h in hallazgos) { <div class="col-12">• @RevisionController.CategoriaTexto(h.Categoria): @h.Cantidad @(h.Descripcion)</div> }
+        @if (Model.ApoderadoAvisadoUtc != null) { <div class="col-md-6"><b>Aviso al apoderado/a:</b> @F(Model.ApoderadoAvisadoUtc)</div> }
+        @if (Model.DenunciaInstitucion != null) { <div class="col-md-6"><b>Denuncia:</b> @Model.DenunciaInstitucion · @F(Model.DenunciaUtc) @Model.DenunciaDetalle</div> }
+        @if (Model.Resultado == ResultadoRevision.Negativa) { <div class="col-12"><b>Después de la negativa:</b> @RevisionController.CaminoTexto(Model.Camino)@(Model.OtroAdulto != null ? ". Adulto autorizado por el apoderado/a: " + Model.OtroAdulto : "")@(Model.InformadoOlnUtc != null ? ". Informado a la Oficina Local de la Niñez: " + F(Model.InformadoOlnUtc) : "")</div> }
+        @if (Model.OposicionProfesional != null) { <div class="col-12"><b>Oposición del profesional de apoyo:</b> @Model.OposicionProfesional</div> }
+    </div>
+    <div class="mt-2 p-2" style="background:#f1f5f9;border-radius:8px"><b>Cómo reclamar:</b> @ViewBag.Canal</div>
+    <div class="rv-firmas"><div>@ViewBag.Adulto1</div><div>@ViewBag.Adulto2</div>@if (Model.NeeAcreditada) { <div>@Model.ProfesionalApoyo</div> }</div>
+</div>
+
+@if (puede && Model.TerminoUtc == null)
+{
+    <form method="post" action="/Revision/Resultado" class="au-card p-3 mb-3 d-print-none">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+        <h5 class="fw-bold">Resultado y término</h5>
+        <div class="mb-2">
+            <div class="form-check"><input class="form-check-input rv-r" type="radio" name="resultado" value="1" id="r1" /><label class="form-check-label" for="r1">Accedió y no se encontró nada: se le devuelve todo y vuelve a clases</label></div>
+            <div class="form-check"><input class="form-check-input rv-r" type="radio" name="resultado" value="2" id="r2" /><label class="form-check-label" for="r2">Accedió y se encontró algo</label></div>
+            <div class="form-check"><input class="form-check-input rv-r" type="radio" name="resultado" value="3" id="r3" /><label class="form-check-label" for="r3">Se negó (no autoriza revisar su ropa)</label></div>
+            @if (Model.NeeAcreditada) { <div class="form-check"><input class="form-check-input rv-r" type="radio" name="resultado" value="4" id="r4" /><label class="form-check-label" for="r4">El profesional de apoyo se opuso: la revisión termina</label></div> }
+        </div>
+        <div class="rv-b" data-r="2 3"><div class="form-check"><input class="form-check-input" type="checkbox" name="apoderadoAvisado" value="true" id="ap" /><label class="form-check-label" for="ap">Avisé de inmediato al apoderado/a</label></div></div>
+        <div class="rv-b row g-2" data-r="2">
+            <div class="col-12 small text-muted">El alumno/a espera acompañado, fuera de la sala y sin exposición; no se le pide declarar. Los objetos se custodian sin manipularlos.</div>
+            @foreach (var c in Enum.GetValues<CategoriaHallazgo>()) { <div class="col-md-4"><label class="form-label small" for="k@((int)c)">@RevisionController.CategoriaTexto(c)</label><input id="k@((int)c)" type="number" min="0" max="50" name="cantidad" value="0" class="form-control form-control-sm" /></div> }
+            <div class="col-md-4"><label class="form-label small" for="in">Se denunció a</label><select id="in" name="institucion" class="form-select form-select-sm"><option value="">—</option><option>Carabineros</option><option>PDI</option></select></div>
+            <div class="col-md-8"><label class="form-label small" for="dd">N° de parte o detalle</label><input id="dd" name="denunciaDetalle" class="form-control form-control-sm" maxlength="500" /></div>
+        </div>
+        <div class="rv-b" data-r="3">
+            <div class="small text-muted my-1">El apoderado/a puede autorizar a otro adulto. No se sanciona al apoderado/a si no viene o llega tarde. Si viene, el alumno/a puede esperar hasta las <b>@fin2Horas</b> (2 horas lectivas).</div>
+            @foreach (var c in new[] { CaminoNegativa.EsperaApoderado, CaminoNegativa.CustodiaSinAbrir, CaminoNegativa.RetiroPorAdulto })
+            { <div class="form-check"><input class="form-check-input" type="radio" name="camino" value="@((int)c)" id="c@((int)c)" /><label class="form-check-label small" for="c@((int)c)">@RevisionController.CaminoTexto(c)</label></div> }
+            <input name="otroAdulto" class="form-control form-control-sm mt-1" maxlength="300" placeholder="Otro adulto autorizado por el apoderado/a: nombre, RUT y vínculo" aria-label="Otro adulto autorizado" />
+            <div class="form-check mt-1"><input class="form-check-input" type="checkbox" name="informadoOln" value="true" id="ol" /><label class="form-check-label small" for="ol">Informado a la Oficina Local de la Niñez (u OPD) — obligatorio en el caso c)</label></div>
+        </div>
+        <div class="rv-b" data-r="4"><textarea name="oposicion" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Fundamento de la oposición del profesional" aria-label="Fundamento de la oposición"></textarea></div>
+        <label class="form-label small mt-2" for="de">Descripción</label><textarea id="de" name="descripcion" class="form-control form-control-sm" rows="2" maxlength="3000"></textarea>
+        <button class="btn btn-primary mt-2">Guardar resultado y terminar (queda la hora de término)</button>
+    </form>
+    <script>
+        (function () {
+            function ver() { var r = (document.querySelector('.rv-r:checked') || {}).value || '';
+                document.querySelectorAll('.rv-b').forEach(function (b) { b.style.display = b.dataset.r.split(' ').indexOf(r) >= 0 ? '' : 'none'; }); }
+            document.querySelectorAll('.rv-r').forEach(function (x) { x.addEventListener('change', ver); }); ver();
+        })();
+    </script>
+}
+@if (!copia && Model.TerminoUtc != null)
+{
+    <div class="au-card p-3 mb-3 d-print-none">
+        @if (Model.CopiaUtc == null)
+        {
+            <form method="post" action="/Revision/EntregarCopia">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-outline-primary">📨 Entregar copia al alumno/a y a su apoderado/a</button></form>
+            <div class="small text-muted mt-1">Imprime el acta para las firmas. La copia queda en AUKA con el canal para reclamar.</div>
+        }
+        else { <span class="au-chip verde">Copia entregada el @F(Model.CopiaUtc)</span> }
+    </div>
+}

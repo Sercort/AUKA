@@ -1,0 +1,23 @@
+@* Auka.Web/Views/Revision/Reporte.cshtml — reporte semestral para la Seremi (Res. Ex. 808, IV.4) *@
+@{
+    ViewData["Title"] = "Reporte semestral de revisiones";
+    var filas = (List<(string Categoria, int N)>)ViewBag.Filas;
+    int a = ViewBag.Anio, s = ViewBag.Semestre;
+}
+<div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
+    <div class="ico">📊</div><div class="txt"><h2>Reporte semestral para la Seremi</h2><p>Número de registros (generales y excepcionales) y armas o elementos de riesgo detectados, por categoría.</p></div>
+    <div class="acc"><a href="/Revision">‹ Revisión de mochilas</a></div>
+</div>
+<form method="get" class="d-flex gap-2 mb-3">
+    <select name="anio" class="form-select" style="max-width:120px" aria-label="Año">@for (var y = DateTime.Now.Year; y >= 2026; y--) { <option selected="@(y == a)">@y</option> }</select>
+    <select name="semestre" class="form-select" style="max-width:200px" aria-label="Semestre"><option value="1" selected="@(s == 1)">Primer semestre</option><option value="2" selected="@(s == 2)">Segundo semestre</option></select>
+    <button class="btn btn-outline-primary">Ver</button>
+    <a class="btn btn-primary" href="/Revision/Reporte?anio=@a&semestre=@s&descargar=true">📤 Descargar</a>
+</form>
+<div class="au-card p-3">
+    <table class="table table-sm m-0">
+        <tr><th>Registros de revisión general</th><td class="text-end">@ViewBag.Generales</td></tr>
+        <tr><th>Registros de revisión excepcional</th><td class="text-end">@ViewBag.Excepcionales</td></tr>
+        @foreach (var f in filas) { <tr><td>@f.Categoria</td><td class="text-end">@f.N</td></tr> }
+    </table>
+</div>

@@ -35,6 +35,7 @@
     @@media (max-width:640px){.fa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
+@await Html.PartialAsync("_ActasRevision")
 <div class="au-head compacto">
     <div class="txt">
         <h2>¡Hola, @Model.NombreApoderado!</h2>

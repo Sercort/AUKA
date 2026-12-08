@@ -86,7 +86,7 @@ public class InspectoriaController : Controller
     public static readonly string[] MotivosRetiro = { "Hora médica o dental", "Se sintió mal", "Trámite o asunto familiar", "Otro" };
 
     public sealed record Persona(string Clave, string Nombre, string Rut, string Calidad, string? Detalle);
-    public sealed record FilaRetiro(int Id, int EstudianteId, string Alumno, string Curso, DateTime Hora, string RetiradoPor, string Calidad, string Motivo, string? Detalle);
+    public sealed record FilaRetiro(int Id, int EstudianteId, string Alumno, string Curso, DateTime Hora, string RetiradoPor, string Calidad, string Motivo, string? Detalle, TimeSpan? Regreso = null);
 
     [HttpGet]
     public async Task<IActionResult> Retiros(string? alumno)
@@ -111,6 +111,11 @@ public class InspectoriaController : Controller
             .ToListAsync();
         ViewBag.Permite = await _context.Colegios.AsNoTracking().Where(c => c.Id == ColegioId()).Select(c => c.PermiteAvisoRetiroTercero).FirstOrDefaultAsync();
         ViewBag.PuedeConfigurar = User.IsInRole("SuperAdmin") || User.IsInRole("Director");
+        // Salidas de cursos completos (salidas pedagógicas o actividades) — circular de registros, punto 7
+        var salidas = await _context.SalidasCurso.AsNoTracking().Where(s => s.Fecha == hoy).OrderBy(s => s.HoraSalida).ToListAsync();
+        var cursosHoy = await _context.Cursos.AsNoTracking().Where(c => c.AnioAcademico == hoy.Year && c.Nombre != "Pacientes").Select(c => new { c.Id, c.Nombre, c.Letra }).ToListAsync();
+        ViewBag.Cursos = cursosHoy.OrderBy(c => Niveles.Orden(c.Nombre)).ThenBy(c => c.Letra).Select(c => new OpcionVm(c.Id, (c.Nombre + " " + c.Letra).Trim())).ToList();
+        ViewBag.Salidas = salidas.Select(s => (S: s, Curso: cursosHoy.Where(c => c.Id == s.CursoId).Select(c => (c.Nombre + " " + c.Letra).Trim()).FirstOrDefault() ?? "")).ToList();
 
         // Alumno/a elegido: quién puede retirarlo hoy
         if (!string.IsNullOrWhiteSpace(alumno))
@@ -124,7 +129,7 @@ public class InspectoriaController : Controller
             }
         }
         return View(deHoy.Select(r => new FilaRetiro(r.Id, r.EstudianteId, info.GetValueOrDefault(r.EstudianteId).N ?? "—", info.GetValueOrDefault(r.EstudianteId).C ?? "",
-            r.FechaUtc.ToLocalTime(), r.RetiradoPor, r.Calidad, r.Motivo, r.Detalle)).ToList());
+            r.FechaUtc.ToLocalTime(), r.RetiradoPor, r.Calidad, r.Motivo, r.Detalle, r.HoraRegreso)).ToList());
     }
 
     private async Task<Estudiante?> BuscarAlumnoAsync(string alumno)
@@ -185,6 +190,50 @@ public class InspectoriaController : Controller
             _context.Notificaciones.Add(new Notificacion { ColegioId = est.ColegioId, UsuarioId = jefe, Titulo = "🚸 Retiro de un alumno/a de tu jefatura", Mensaje = texto, Enlace = "/Libro/Retiros?cursoId=" + est.CursoId, CreadaEnUtc = DateTime.UtcNow, EstadoCorreo = EstadoEnvioCorreo.SinCorreo });
         await _context.SaveChangesAsync();
         TempData["SuccessMessage"] = $"🚸 Retiro de {est.Usuario.Nombre} {est.Usuario.Apellido} registrado a las {h:hh\\:mm}. Se avisó a su familia y a su profesor/a jefe.";
+        return RedirectToAction(nameof(Retiros));
+    }
+
+    /// <summary>El alumno/a volvió el mismo día: hora de regreso (circular de registros, punto 7).</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Regreso(int id, TimeSpan? hora)
+    {
+        var r = await _context.RetirosEstudiante.FirstOrDefaultAsync(x => x.Id == id);
+        if (r == null) return NotFound();
+        r.HoraRegreso = hora ?? new TimeSpan(DateTime.Now.Hour, DateTime.Now.Minute, 0);
+        await _context.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"Regreso registrado a las {r.HoraRegreso:hh\\:mm}.";
+        return RedirectToAction(nameof(Retiros));
+    }
+
+    /// <summary>Salida de un curso completo: curso, total de alumnos/as fuera y adulto a cargo (circular de registros, punto 7).</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SalidaCurso(int cursoId, int total, string? aCargo, string? destino, TimeSpan? hora, string? observaciones)
+    {
+        var curso = await _context.Cursos.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cursoId);
+        aCargo = (aCargo ?? "").Trim(); destino = (destino ?? "").Trim();
+        if (curso == null || total <= 0 || aCargo.Length == 0 || destino.Length == 0)
+        { TempData["Error"] = "Para la salida de un curso indica el curso, cuántos alumnos/as salen, quién va a cargo y adónde."; return RedirectToAction(nameof(Retiros)); }
+        _context.SalidasCurso.Add(new SalidaCurso
+        {
+            CursoId = cursoId, Fecha = AsistenciaController.Hoy, HoraSalida = hora ?? new TimeSpan(DateTime.Now.Hour, DateTime.Now.Minute, 0), TotalAlumnos = Math.Min(total, 200),
+            ACargo = aCargo.Length > 150 ? aCargo[..150] : aCargo, Destino = destino.Length > 200 ? destino[..200] : destino,
+            Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim()[..Math.Min(observaciones.Trim().Length, 500)], RegistradoPorId = UsuarioId()
+        });
+        await _context.SaveChangesAsync();
+        TempData["SuccessMessage"] = "Salida del curso registrada.";
+        return RedirectToAction(nameof(Retiros));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegresoCurso(int id, TimeSpan? hora)
+    {
+        var s = await _context.SalidasCurso.FirstOrDefaultAsync(x => x.Id == id);
+        if (s == null) return NotFound();
+        s.HoraRegreso = hora ?? new TimeSpan(DateTime.Now.Hour, DateTime.Now.Minute, 0);
+        await _context.SaveChangesAsync();
         return RedirectToAction(nameof(Retiros));
     }
 

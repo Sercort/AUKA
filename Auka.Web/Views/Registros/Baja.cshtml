@@ -1,0 +1,37 @@
+@* Auka.Web/Views/Registros/Baja.cshtml — baja en el registro de matrícula: fecha, motivo y respaldo (circular 5.4 y Res. Ex. 432) *@
+@model Auka.Application.Entities.Estudiante
+@using Auka.Web.Controllers
+@{
+    ViewData["Title"] = "Baja de matrícula";
+    var seg = (Auka.Application.Entities.SeguimientoAusencia?)ViewBag.Seguimiento;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#7f1d1d,#dc2626 60%,#fca5a5)">
+    <div class="ico">📤</div><div class="txt"><h2>Baja · @Model.Usuario?.Nombre @Model.Usuario?.Apellido</h2><p>@Model.Curso?.Nombre @Model.Curso?.Letra · N° de matrícula @Model.NumeroMatricula</p></div>
+    <div class="acc"><a href="/Registros/Matricula">‹ Registro de matrícula</a></div>
+</div>
+@if (Model.FechaBaja != null)
+{
+    <div class="au-card p-3">
+        <div><b>Baja registrada el @Model.FechaBaja.Value.ToString("dd-MM-yyyy")</b> · @Model.TipoBaja</div>
+        <div class="small">@Model.MotivoBaja</div>
+        @if (Model.BajaRespaldoRuta != null) { <div class="small"><a href="/Registros/Respaldo/@Model.Id">📎 @Model.BajaRespaldoNombre</a></div> }
+        <a class="btn btn-outline-primary btn-sm mt-2" href="/Registros/CertificadoBaja/@Model.Id">📜 Certificado de baja de matrícula</a>
+        <div class="small text-muted mt-2">Entrega también los documentos originales (certificado de promoción, informes, carpeta PIE). Nunca se condiciona a un pago. Informa la baja en el SIGE.</div>
+    </div>
+}
+else
+{
+    <form method="post" enctype="multipart/form-data" class="au-card p-3">@Html.AntiForgeryToken()
+        <div class="row g-2">
+            <div class="col-md-3"><label class="form-label small" for="fe">Fecha de la baja</label><input id="fe" type="date" name="fecha" class="form-control" required /></div>
+            <div class="col-md-9"><label class="form-label small" for="ti">Tipo</label><select id="ti" name="tipo" class="form-select">@foreach (var t in RegistrosController.TiposBaja) { <option>@t</option> }</select></div>
+            <div class="col-12"><label class="form-label small" for="mo">Motivo</label><input id="mo" name="motivo" class="form-control" maxlength="500" required /></div>
+            <div class="col-12"><label class="form-label small" for="re">Declaración jurada simple del padre, madre o apoderado/a (escaneada)</label><input id="re" type="file" name="respaldo" class="form-control" />
+                <small class="text-muted">En la baja por ausencia continua no se pide: se usa el informe ratificado por la dirección@(seg != null ? " (listo)" : " (todavía no hay)").</small></div>
+        </div>
+        <div class="alert alert-info small mt-3 mb-2">Al registrar la baja, el alumno/a deja de aparecer en las listas y no entra a AUKA. Toda su historia se conserva.</div>
+        <button class="btn btn-danger">Registrar la baja</button>
+    </form>
+}

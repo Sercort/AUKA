@@ -1,0 +1,38 @@
+@* Auka.Web/Views/Registros/Mensual.cshtml — control mensual de asistencia o de subvenciones (circular 6.2.c): · presente, x ausente, totales por día y por alumno/a *@
+@model List<Auka.Web.Controllers.RegistrosController.FilaMatricula>
+@{
+    ViewData["Title"] = "Control mensual de asistencia";
+    int anio = ViewBag.Anio, mes = ViewBag.Mes, dias = ViewBag.Dias;
+    var con = (List<int>)ViewBag.ConClase;
+    var est = (Dictionary<(int, int), bool>)ViewBag.Estado;
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    var nombreMes = cl.DateTimeFormat.GetMonthName(mes);
+    var ant = new DateOnly(anio, mes, 1).AddMonths(-1); var sig = new DateOnly(anio, mes, 1).AddMonths(1);
+}
+<style>.cm td, .cm th { padding: 2px 4px !important; text-align: center; font-size: .75rem; } .cm td.n { text-align: left; white-space: nowrap; } .cm .x { color: #b91c1c; font-weight: 800; }</style>
+<div class="au-head" style="background:linear-gradient(120deg,#065f46,#10b981 60%,#a7f3d0)">
+    <div class="ico">📅</div><div class="txt"><h2>Control mensual · @ViewBag.Curso · @nombreMes @anio</h2><p>La asistencia del día es la de la segunda hora de clases. · presente, x ausente.</p></div>
+    <div class="acc"><a href="?cursoId=@ViewBag.CursoId&anio=@ant.Year&mes=@ant.Month">‹ @cl.DateTimeFormat.GetMonthName(ant.Month)</a> <a href="?cursoId=@ViewBag.CursoId&anio=@sig.Year&mes=@sig.Month">@cl.DateTimeFormat.GetMonthName(sig.Month) ›</a> <a href="?cursoId=@ViewBag.CursoId&anio=@anio&mes=@mes&descargar=true">📤 Descargar</a></div>
+</div>
+@await Html.PartialAsync("_LibroTabs", ((int)ViewBag.CursoId, "mensual"))
+<div class="au-card p-2"><div class="table-responsive"><table class="table table-sm table-bordered m-0 cm">
+    <thead><tr><th>N°</th><th>Alumno/a</th>@for (var d = 1; d <= dias; d++) { <th>@d</th> }<th>Asist.</th><th>Inasist.</th></tr></thead>
+    <tbody>
+    @{ var n = 0; }
+    @foreach (var f in Model)
+    {
+        n++; int si = 0, no = 0;
+        <tr style="@(f.FechaBaja != null ? "text-decoration:line-through;color:#94a3b8" : "")"><td>@n</td><td class="n">@f.Nombre</td>
+            @for (var d = 1; d <= dias; d++)
+            {
+                if (est.TryGetValue((f.EstudianteId, d), out var p)) { if (p) si++; else no++; <td class="@(p ? "" : "x")">@(p ? "·" : "x")</td> } else { <td></td> }
+            }
+            <td><b>@si</b></td><td><b>@no</b></td></tr>
+    }
+    </tbody>
+    <tfoot>
+        <tr><th></th><th class="text-start">Asistentes</th>@for (var d = 1; d <= dias; d++) { var dd = d; <td>@(con.Contains(dd) ? Model.Count(f => est.TryGetValue((f.EstudianteId, dd), out var p) && p) : "")</td> }<td></td><td></td></tr>
+        <tr><th></th><th class="text-start">Inasistentes</th>@for (var d = 1; d <= dias; d++) { var dd = d; <td>@(con.Contains(dd) ? Model.Count(f => est.TryGetValue((f.EstudianteId, dd), out var p) && !p) : "")</td> }<td></td><td></td></tr>
+        <tr><th></th><th class="text-start">Matrícula</th>@for (var d = 1; d <= dias; d++) { var dia = new DateOnly(anio, mes, d); <td>@(con.Contains(d) ? Model.Count(f => f.FechaBaja == null || f.FechaBaja > dia) : "")</td> }<td></td><td></td></tr>
+    </tfoot>
+</table></div></div>

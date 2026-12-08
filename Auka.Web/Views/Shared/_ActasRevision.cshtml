@@ -1,0 +1,13 @@
+@* Auka.Web/Views/Shared/_ActasRevision.cshtml — copias de actas de revisión de pertenencias para el alumno/a y su apoderado/a (Res. Ex. 808) *@
+@inject Auka.Infrastructure.Data.ApplicationDbContext Db
+@{
+    _ = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var yoActas);
+    var actas = await Auka.Web.Controllers.RevisionController.CopiasFamiliaAsync(Db, yoActas);
+}
+@if (actas.Count > 0)
+{
+    <div class="au-card p-3 mb-3">
+        <b>🎒 Actas de revisión de pertenencias</b>
+        @foreach (var a in actas) { <div class="small"><a href="/Revision/Copia/@a.Id">@a.Alumno · @Auka.Web.Services.HoraChile.ALocal(a.Inicio).ToString("dd-MM-yyyy HH:mm")</a></div> }
+    </div>
+}

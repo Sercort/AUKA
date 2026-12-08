@@ -535,6 +535,65 @@ public static class GuiaPantallas
             S("Agregar una fecha", "➕ Agregar", "Agrega una actividad. Puedes dejarla solo para el personal.", Gestion),
             S("Región y aniversario", "⚙️ Región y aniversario", "Tu región (para sus feriados) y la fecha de fundación del colegio.", Gestion),
         },
+        // ======================================================== Ley Karin, Escuelas Protegidas y registros oficiales
+        ["Karin/Index"] = new[]
+        {
+            I("🛡️ Ley Karin", "Para denunciar acoso laboral, acoso sexual o violencia en el trabajo, también si viene de un apoderado/a o de un alumno/a. Todo con reserva."),
+            S("Hacer una denuncia", "➕ Denunciar", "Cuenta lo que pasó. La ven solo el encargado/a Ley Karin y el director/a, nunca la persona denunciada."),
+            S("Protocolo del colegio", "📄 Protocolo", "El protocolo de prevención del colegio. Lo sube la dirección en Documentos."),
+            S("Encargado/a Ley Karin@label", "👤 Encargado/a", "La dirección nombra a quien recibe e investiga las denuncias.", "SuperAdmin,Director"),
+            S("Denuncias recibidas", "📥 Recibidas", "Cada denuncia con su próximo plazo. En rojo, lo vencido.", "SuperAdmin,Director,UTP,Inspector,Orientadora,Psicologo,TrabajadorSocial,Psicopedagogo,Docente"),
+            S("Mis denuncias", "📋 Mis denuncias", "Aquí sigues tus denuncias: en qué etapa van y las medidas adoptadas."),
+        },
+        ["Karin/Nueva"] = new[] { I("➕ Denuncia Ley Karin", "Completa los 3 pasos: quién denuncia, contra quién y qué pasó. Mientras más detalle, mejor. Desde ese momento corren los plazos.") },
+        ["Karin/Ver"] = new[]
+        {
+            I("⚖️ Denuncia", "Todo el proceso en una página: plazos, medidas, investigación y resultado."),
+            S("Plazos@h5", "⏳ Plazos", "Cada etapa con su fecha límite. AUKA avisa cuando vence hoy o mañana."),
+            S("1. Medidas de resguardo", "🛡️ Medidas", "Protegen a quien denuncia desde el primer momento (separar espacios, cambiar jornada, atención psicológica)."),
+            S("2. ¿Quién investiga?", "🔎 Quién investiga", "El colegio investiga (avisando a la DT) o deriva la denuncia a la Dirección del Trabajo. Haz el trámite en el portal de la DT y anota la fecha."),
+            S("Bitácora reservada", "🗒️ Bitácora", "Cada paso queda por escrito con fecha y autor/a."),
+            S("Imprimir acta", "🖨️ Acta", "Imprime el acta con el logo del colegio para las firmas."),
+        },
+        ["Revision/Index"] = new[]
+        {
+            I("🎒 Revisión de mochilas", "Ley Escuelas Protegidas: solo si el reglamento interno lo incorpora, con personal autorizado y capacitado, y nunca en parvularia."),
+            S("Estado@h5", "⚙️ Estado", "Muestra si el colegio puede revisar. La dirección la activa con la fecha del reglamento interno."),
+            S("Personal autorizado y capacitado", "👥 Autorizados", "Quién puede revisar. Sin la fecha de capacitación no puede registrar."),
+            S("Registrar revisión general", "📋 General", "Revisión preventiva de cursos completos con un criterio fijado antes."),
+            S("Revisión excepcional", "🔎 Excepcional", "Un alumno/a, con motivos fundados, 2 adultos (uno de convivencia) y lugar privado."),
+            S("Reporte semestral", "📊 Reporte", "Lo que el colegio informa cada semestre a la Seremi."),
+        },
+        ["Revision/General"] = new[] { I("📋 Revisión general", "Marca los cursos, escribe el criterio (por ejemplo: todos al ingreso) y quiénes revisaron. Si hubo hallazgos, indica cuántos de cada tipo.") },
+        ["Revision/Nueva"] = new[] { I("🔎 Revisión excepcional", "Elige al alumno/a, los 2 adultos y el lugar privado, y escribe los motivos. Al iniciar queda la hora de inicio. Nunca se revisa el cuerpo ni la ropa.") },
+        ["Revision/Ver"] = new[]
+        {
+            I("🎒 Acta de revisión", "El registro de la revisión: quiénes estuvieron, a qué hora, por qué y qué pasó."),
+            S("Resultado y término", "✅ Resultado", "Elige qué pasó: sin hallazgos, con hallazgo (aviso al apoderado/a y denuncia), o negativa (caminos a, b o c)."),
+            S("Entregar copia al alumno/a y a su apoderado/a", "📨 Copia", "La familia la ve en AUKA con el canal para reclamar."),
+            S("Imprimir", "🖨️ Imprimir", "Imprime el acta para las firmas."),
+        },
+        ["Revision/Reporte"] = new[] { I("📊 Reporte semestral", "Cantidad de revisiones generales y excepcionales, y elementos encontrados por categoría. Descárgalo para enviarlo a la Seremi.") },
+        ["Registros/Matricula"] = new[]
+        {
+            I("📒 Registro general de matrícula", "El registro oficial que pide la Superintendencia: uno solo para el colegio, separado por nivel, correlativo y cronológico."),
+            S("Descargar@a", "📤 Descargar", "Para entregarlo en una fiscalización."),
+            S("Ausencias continuas@a", "🕒 Ausencias", "Alumnos/as que llevan muchos días seguidos sin venir (Res. Ex. 432)."),
+            S("Trazabilidad@a", "🕓 Trazabilidad", "Quién cambió qué y cuándo en los registros."),
+            S("css:a[title='Completar o corregir']", "✏️ Completar", "Completa los datos que faltan (sexo, domicilio, contacto del apoderado/a) o registra una baja."),
+        },
+        ["Registros/Antecedentes"] = Libro.Concat(new[] { I("📋 Antecedentes generales", "Los datos de cada alumno/a del curso, iguales al registro de matrícula, como pide la circular para el libro de clases.") }).ToArray(),
+        ["Registros/Mensual"] = Libro.Concat(new[] { I("📅 Control mensual de asistencia", "La asistencia de cada día del mes: · presente, x ausente. Cuenta la segunda hora de clases, como pide la circular. Abajo, los totales por día.") }).ToArray(),
+        ["Registros/Editar"] = new[] { I("✏️ Datos del registro de matrícula", "Completa o corrige los datos. Escribe el motivo: cada cambio queda registrado con tu nombre.") },
+        ["Registros/Baja"] = new[] { I("📤 Baja de matrícula", "Registra la fecha, el tipo y el motivo, y adjunta la declaración jurada simple del apoderado/a. Después entrega el certificado de baja y los documentos originales, sin cobrar nada.") },
+        ["Registros/Ausencias"] = new[] { I("🕒 Ausencias continuas", "Con más de 20 días hábiles de ausencia sin justificar empieza el seguimiento: llamada, correo o carta certificada y visita domiciliaria. Inicia el seguimiento de cada alumno/a.") },
+        ["Registros/Seguimiento"] = new[]
+        {
+            I("🕒 Seguimiento", "Los pasos que pide la Res. Ex. 432, con sus fechas."),
+            S("Gestiones@h5", "📞 Gestiones", "Registra cada llamada, correo, carta o visita, con el dato de contacto usado."),
+            S("Resultado@h5", "✅ Resultado", "Si vuelve, se cierra. Si la familia no justifica, protocolo y denuncia a Tribunales de Familia (sin baja). Si es inubicable, informe ratificado por la dirección."),
+        },
+        ["Registros/Cambios"] = new[] { I("🕓 Trazabilidad", "Cada creación, cambio o eliminación en los registros oficiales, con quién lo hizo y cuándo. Filtra por tipo de registro.") },
         ["Busqueda/Index"] = new[] { I("🔍 Resultados de búsqueda", "Lo que AUKA encontró con lo que escribiste. Toca un resultado para abrirlo.") },
         ["Account/CambiarPassword"] = new[] { I("🔑 Cambiar contraseña", "Escribe tu contraseña actual y la nueva dos veces. Usa una que no uses en otra parte.") },
         ["Administracion/Index"] = new[] { I("🏫 Primeros pasos", "Sigue los pasos para dejar listo el colegio: agrega a tu equipo y revisa la privacidad.") },

@@ -1,0 +1,30 @@
+@* Auka.Web/Views/Registros/Editar.cshtml — completar o corregir los datos del registro de matrícula (cada cambio queda en la trazabilidad) *@
+@model Auka.Application.Entities.Estudiante
+@{
+    ViewData["Title"] = "Datos del registro de matrícula";
+    var apos = ((IEnumerable<dynamic>)ViewBag.Apoderados).ToList();
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#1e3a8a,#2563eb 60%,#93c5fd)">
+    <div class="ico">✏️</div><div class="txt"><h2>@Model.Usuario?.Nombre @Model.Usuario?.Apellido</h2><p>@Model.Curso?.Nombre @Model.Curso?.Letra · RUN @Model.Usuario?.Rut · N° de matrícula @Model.NumeroMatricula</p></div>
+    <div class="acc"><a href="/Registros/Matricula">‹ Registro de matrícula</a> <a href="/Registros/Cambios?entidad=Estudiante&id=@Model.Id">🕓 Cambios</a></div>
+</div>
+<form method="post" class="au-card p-3">@Html.AntiForgeryToken()
+    <div class="row g-2">
+        <div class="col-md-3"><label class="form-label small" for="sx">Sexo</label><select id="sx" name="sexo" class="form-select"><option value="">—</option><option selected="@(Model.Sexo == "Femenino")">Femenino</option><option selected="@(Model.Sexo == "Masculino")">Masculino</option></select>
+            <small class="text-muted">Según la Ley 21.120 si hubo rectificación.</small></div>
+        <div class="col-md-3"><label class="form-label small" for="fn">Fecha de nacimiento</label><input id="fn" type="date" name="nacimiento" class="form-control" value="@Model.FechaNacimiento?.ToString("yyyy-MM-dd")" /></div>
+        <div class="col-md-6"><label class="form-label small" for="dm">Domicilio del alumno/a</label><input id="dm" name="domicilio" class="form-control" maxlength="200" value="@Model.Direccion" /></div>
+        <div class="col-md-6"><label class="form-label small" for="ip">IPE y documento del país de origen (si no tiene RUN)</label><input id="ip" name="documento" class="form-control" maxlength="100" value="@Model.DocumentoExtranjero" /></div>
+        <div class="col-md-6"><label class="form-label small" for="ob">Observaciones</label><input id="ob" name="observaciones" class="form-control" maxlength="1000" value="@Model.ObservacionesMatricula" placeholder="Cambio de apoderado/a, de curso, nombre social, excedente…" /></div>
+        @for (var i = 0; i < apos.Count; i++)
+        {
+            <input type="hidden" name="apoderadoId" value="@apos[i].ApoderadoId" />
+            <div class="col-md-4"><div class="form-control-plaintext small"><b>@apos[i].N</b></div></div>
+            <div class="col-md-5"><input name="apoDireccion" class="form-control" maxlength="200" value="@apos[i].Direccion" placeholder="Domicilio del apoderado/a" aria-label="Domicilio del apoderado/a" /></div>
+            <div class="col-md-3"><input name="apoTelefono" class="form-control" maxlength="40" value="@apos[i].TelefonoContacto" placeholder="Teléfono" aria-label="Teléfono del apoderado/a" /></div>
+        }
+        <div class="col-12"><label class="form-label small" for="mo">Motivo del cambio (queda registrado)</label><input id="mo" name="motivo" class="form-control" maxlength="300" placeholder="Actualización de datos solicitada por el apoderado/a" /></div>
+    </div>
+    <button class="btn btn-primary mt-3">Guardar</button>
+</form>

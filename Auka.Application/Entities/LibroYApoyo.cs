@@ -119,5 +119,6 @@ public class RetiroEstudiante
     public string Motivo { get; set; } = "Otro";        // Médico, Familiar, Malestar, Otro
     public string? Detalle { get; set; }
     public int? AvisoRetiroId { get; set; }
+    public TimeSpan? HoraRegreso { get; set; }           // si vuelve el mismo día (circular de registros, punto 7)
     public int RegistradoPorId { get; set; }
 }
