@@ -78,12 +78,13 @@ public class LibroController : Controller
 
         var filas = new List<FilaNomina>();
         var n = 0;
+        var sinNotas = Acceso.SoloInspectoria(User);   // inspectoría no ve notas
         foreach (var a in alumnos.OrderBy(a => a.Apellido).ThenBy(a => a.Nombre))
         {
             n++;
             var e = estados.GetValueOrDefault(a.Id);
             filas.Add(new FilaNomina(a.Id, n, $"{a.Apellido}, {a.Nombre}", a.Rut, a.Titular?.N, a.Titular?.T,
-                LuzAsistencia(e, reglas), LuzNotas(e, reglas), LuzConducta(negativas.GetValueOrDefault(a.Id)), apoyos.GetValueOrDefault(a.Id) ?? new()));
+                LuzAsistencia(e, reglas), sinNotas ? new Luz("gris", "—") : LuzNotas(e, reglas), LuzConducta(negativas.GetValueOrDefault(a.Id)), apoyos.GetValueOrDefault(a.Id) ?? new()));
         }
         ViewBag.Curso = curso;
         ViewBag.EsJefe = curso.ProfesorJefeId == UsuarioId();
@@ -172,6 +173,8 @@ public class LibroController : Controller
     [HttpGet]
     public async Task<IActionResult> Leccionario(int cursoId, DateOnly? semana)
     {
+        // Inspector/a de patio: no ve el leccionario (el general sí, para controlar que esté al día)
+        if (Acceso.SoloInspectoria(User) && !await Acceso.EsInspectorGeneralAsync(_context, User)) return RedirectToAction("AccesoDenegado", "Account");
         var curso = await CursoVisibleAsync(cursoId);
         if (curso == null) return RedirectToAction("AccesoDenegado", "Account");
         var dia = semana ?? AsistenciaController.Hoy;

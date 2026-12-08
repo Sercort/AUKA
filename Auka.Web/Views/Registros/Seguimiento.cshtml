@@ -8,7 +8,7 @@
     var etapas = (List<RegistrosController.EtapaAusencia>)ViewBag.Etapas;
     var gestiones = (List<GestionAusencia>)ViewBag.Gestiones;
     var contactos = (List<string>)ViewBag.Contactos;
-    bool abierto = Model.CerradoUtc == null && Model.Estado == "Abierto";
+    bool abierto = Model.CerradoUtc == null && Model.Estado == "Abierto" && ViewBag.PuedeSeguir == true;
     var hoy = AsistenciaController.Hoy;
 }
 @if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }

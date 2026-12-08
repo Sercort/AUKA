@@ -20,7 +20,13 @@
     <div class="d-flex flex-wrap gap-3 mb-3">@foreach (var a in aut) { <div class="form-check"><input class="form-check-input" type="checkbox" name="personal" value="@a.Id" id="p@a.Id" /><label class="form-check-label" for="p@a.Id">@a.Nombre</label></div> }</div>
     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="hubo" value="true" id="hu" onchange="document.getElementById('hz').classList.toggle('d-none', !this.checked)" /><label class="form-check-label fw-bold" for="hu">Hubo hallazgos</label></div>
     <div id="hz" class="row g-2 mb-2 d-none">
-        @foreach (var c in Enum.GetValues<CategoriaHallazgo>()) { <div class="col-md-4"><label class="form-label small" for="k@((int)c)">@RevisionController.CategoriaTexto(c)</label><input id="k@((int)c)" type="number" min="0" max="500" name="cantidad" value="0" class="form-control form-control-sm" /></div> }
+        <div class="col-12 rv-hz" data-max="500">
+            <div class="small text-muted mb-1">Escribe con tus palabras qué se encontró y cuántos. No hay categorías fijas: el Ministerio aún no las publica.</div>
+            <div class="rv-hz-filas">
+                <div class="row g-2 mb-1"><div class="col-8"><input name="que" class="form-control form-control-sm" maxlength="300" placeholder="Qué se encontró" aria-label="Qué se encontró" /></div><div class="col-4"><input name="cantidad" type="number" min="1" max="500" value="1" class="form-control form-control-sm" aria-label="Cantidad" /></div></div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="var f=this.previousElementSibling,r=f.firstElementChild.cloneNode(true);r.querySelectorAll('input').forEach(function(i){i.value=i.type=='number'?1:''});if(f.children.length<20)f.appendChild(r)">+ Otro elemento</button>
+        </div>
     </div>
     <label class="form-label small" for="re">Resultado u observaciones</label>
     <textarea id="re" name="resultado" class="form-control mb-3" rows="2" maxlength="2000"></textarea>

@@ -358,7 +358,11 @@ public static class GuiaPantallas
         },
         ["CitacionFormal/Index"] = new[]
         {
-            I("📅 Citaciones al apoderado/a", "Todas las citaciones del colegio. Se cita desde la ficha del alumno/a."),
+            I("📅 Citaciones al apoderado/a", "Todas las citaciones del colegio. Se cita aquí mismo o desde la ficha del alumno/a."),
+            S("Nueva citación", "➕ Nueva citación", "Escribe el apellido del alumno/a, la fecha, la hora y el motivo. Al apoderado/a le llega el aviso."),
+            S("Avisos de inspectoría para citar", "📨 Avisos de inspectoría", "Lo que te pide inspectoría, con el motivo. Cita o ciérralo explicando por qué no."),
+            S("Pedir una citación al inspector/a general", "📨 Pedir una citación", "Tú no citas: le avisas al inspector/a general con el motivo y él o ella decide."),
+            S("Mis avisos", "📋 Mis avisos", "Aquí ves si tu aviso ya se atendió."),
             S("Por marcar si asistió", "⏰ Por marcar", "Citaciones que ya pasaron: marca si el apoderado/a asistió."),
             S("Próximas", "📅 Próximas", "Las citaciones que vienen."),
             S("Anteriores", "🕓 Anteriores", "El historial."),
@@ -434,6 +438,38 @@ public static class GuiaPantallas
             S("Trae justificativo", "3. Justificativo", "Marca si trae comunicación o certificado."),
             S("Registrar@button", "✅ Registrar", "Guarda el atraso."),
             S("Retiros@a", "🚸 Retiros", "Para registrar cuando retiran a un alumno/a."),
+        },
+        ["Inspectoria/Panel"] = new[]
+        {
+            I("🛡️ Tu inicio de inspectoría", "Lo del día de un vistazo: atrasos, retiros, avisos del titular y cursos que salieron."),
+            S(".ip-kpis", "📊 Hoy", "Toca un número para ir al detalle."),
+            S(".ip-acc", "🧭 Tu trabajo", "Atrasos, retiros, cursos, hoja de vida, convivencia, citaciones y salidas pedagógicas."),
+        },
+        ["Salidas/Index"] = new[]
+        {
+            I("🚌 Salidas pedagógicas", "Actividades fuera del colegio con la autorización de los apoderados/as en AUKA, sin papel."),
+            S("Nueva salida@a", "➕ Nueva salida", "El profesor/a la arma: cursos, lugar, horario, transporte y quiénes acompañan."),
+            S("Por revisar", "🔎 Por revisar", "UTP revisa y aprueba. Recién ahí les llega a los apoderados/as.", "UTP,SuperAdmin"),
+            S("Próximas aprobadas", "✅ Aprobadas", "Cuántos autorizan, cuántos no y cuántos faltan por responder."),
+        },
+        ["Salidas/Nueva"] = new[]
+        {
+            I("✏️ Datos de la salida", "Completa lo que pide el protocolo. Puedes guardar un borrador y terminar después."),
+            S("Qué harán los alumnos/as que no vayan", "🏫 Quienes se quedan", "Quien no tiene autorización no sale, pero tiene una actividad en el colegio."),
+            S("Plazo para responder", "📆 Plazo", "Hasta ese día los apoderados/as pueden autorizar o no."),
+            S("Enviar a UTP@button", "📨 Enviar a UTP", "UTP la revisa. Si pide cambios, te llega un aviso."),
+        },
+        ["Salidas/Ver"] = new[]
+        {
+            I("🚌 La salida", "Los datos, la revisión de UTP y la respuesta de cada apoderado/a."),
+            S("Autorizaciones", "✅ Autorizaciones", "Quién autorizó, quién no y quién falta. Si una familia respondió en papel, sube la foto del papel firmado."),
+            S("Recordar a quienes no responden@button", "🔔 Recordar", "Envía un aviso a quienes aún no responden (una vez al día)."),
+            S("Imprimir@a", "🖨️ Imprimir", "El formulario con la lista de autorizaciones, como respaldo."),
+        },
+        ["Salidas/Familia"] = new[]
+        {
+            I("🚌 Salidas pedagógicas", "Cuando el curso sale del colegio, aquí ves los datos y respondes si autorizas."),
+            S("Autorizo@button", "✅ Responde", "Toca Autorizo o No autorizo. Puedes cambiar tu respuesta hasta el plazo."),
         },
         ["Inspectoria/Retiros"] = new[]
         {
@@ -573,14 +609,15 @@ public static class GuiaPantallas
             S("Entregar copia al alumno/a y a su apoderado/a", "📨 Copia", "La familia la ve en AUKA con el canal para reclamar."),
             S("Imprimir", "🖨️ Imprimir", "Imprime el acta para las firmas."),
         },
-        ["Revision/Reporte"] = new[] { I("📊 Reporte semestral", "Cantidad de revisiones generales y excepcionales, y elementos encontrados por categoría. Descárgalo para enviarlo a la Seremi.") },
+        ["Revision/Reporte"] = new[] { I("📊 Reporte semestral", "Cantidad de revisiones generales y excepcionales, y lo que se encontró tal como lo escribió el personal. Descárgalo para enviarlo a la Seremi.") },
         ["Registros/Matricula"] = new[]
         {
             I("📒 Registro general de matrícula", "El registro oficial que pide la Superintendencia: uno solo para el colegio, separado por nivel, correlativo y cronológico."),
             S("Descargar@a", "📤 Descargar", "Para entregarlo en una fiscalización."),
             S("Ausencias continuas@a", "🕒 Ausencias", "Alumnos/as que llevan muchos días seguidos sin venir (Res. Ex. 432)."),
             S("Trazabilidad@a", "🕓 Trazabilidad", "Quién cambió qué y cuándo en los registros."),
-            S("css:a[title='Completar o corregir']", "✏️ Completar", "Completa los datos que faltan (sexo, domicilio, contacto del apoderado/a) o registra una baja."),
+            S("#rmBusca", "🔎 Buscar", "Escribe un nombre, RUN o curso (por ejemplo «3° Medio C»): se abren solo los cursos donde está."),
+            S(".rm-curso>summary", "📂 Cada curso", "Toca un curso para abrirlo. Dentro, ✏️ completa los datos que faltan y 📤 registra una baja."),
         },
         ["Registros/Antecedentes"] = Libro.Concat(new[] { I("📋 Antecedentes generales", "Los datos de cada alumno/a del curso, iguales al registro de matrícula, como pide la circular para el libro de clases.") }).ToArray(),
         ["Registros/Mensual"] = Libro.Concat(new[] { I("📅 Control mensual de asistencia", "La asistencia de cada día del mes: · presente, x ausente. Cuenta la segunda hora de clases, como pide la circular. Abajo, los totales por día.") }).ToArray(),

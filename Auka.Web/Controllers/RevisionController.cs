@@ -162,7 +162,7 @@ public class RevisionController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> General(int[]? cursos, string? criterio, int[]? personal, bool hubo, string? resultado, int[]? cantidad)
+    public async Task<IActionResult> General(int[]? cursos, string? criterio, int[]? personal, bool hubo, string? resultado, string[]? que, int[]? cantidad)
     {
         var col = await _context.Colegios.AsNoTracking().FirstAsync(c => c.Id == ColegioId());
         if (!col.RevisionMochilasActiva || !Capacitado(await MiAutorizacionAsync())) return RedirectToAction("AccesoDenegado", "Account");
@@ -172,6 +172,8 @@ public class RevisionController : Controller
         var gente = aut.Where(a => (personal ?? Array.Empty<int>()).Contains(a.Id)).Select(a => a.Nombre).ToList();
         criterio = Corta(criterio, 500);
         if (elegidos.Count == 0 || criterio == null || gente.Count == 0) { TempData["Error"] = "Marca los cursos, el criterio (previo y no discriminatorio) y el personal que intervino."; return RedirectToAction(nameof(General)); }
+        var halls = Hallazgos(que, cantidad, 500);
+        if (hubo && halls.Count == 0) { TempData["Error"] = "Escribe qué se encontró y cuántos."; return RedirectToAction(nameof(General)); }
         var r = new RevisionGeneral
         {
             FechaUtc = DateTime.UtcNow, Cursos = string.Join(", ", elegidos), Criterio = criterio, Personal = string.Join(", ", gente),
@@ -179,9 +181,9 @@ public class RevisionController : Controller
         };
         _context.RevisionesGenerales.Add(r);
         await _context.SaveChangesAsync();
-        if (hubo && cantidad != null)
-            for (var i = 0; i < cantidad.Length && i < 5; i++)
-                if (cantidad[i] > 0) _context.HallazgosRevision.Add(new HallazgoRevision { RevisionGeneralId = r.Id, Categoria = (CategoriaHallazgo)i, Cantidad = Math.Min(cantidad[i], 500), Utc = DateTime.UtcNow });
+        if (hubo)
+            foreach (var h in halls)
+                _context.HallazgosRevision.Add(new HallazgoRevision { RevisionGeneralId = r.Id, Categoria = CategoriaHallazgo.Otro, Descripcion = h.Que, Cantidad = h.N, Utc = DateTime.UtcNow });
         await _context.SaveChangesAsync();
         TempData["SuccessMessage"] = hubo ? "Revisión general registrada. Si hubo un hallazgo, sigue el protocolo: aviso al apoderado/a y a Carabineros o PDI." : "Revisión general registrada.";
         return RedirectToAction(nameof(Index));
@@ -257,7 +259,7 @@ public class RevisionController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Resultado(int id, ResultadoRevision resultado, string? descripcion, int[]? cantidad, bool apoderadoAvisado,
+    public async Task<IActionResult> Resultado(int id, ResultadoRevision resultado, string? descripcion, string[]? que, int[]? cantidad, bool apoderadoAvisado,
         string? institucion, string? denunciaDetalle, CaminoNegativa camino, string? otroAdulto, bool informadoOln, string? oposicion)
     {
         if (!Capacitado(await MiAutorizacionAsync())) return RedirectToAction("AccesoDenegado", "Account");
@@ -265,12 +267,12 @@ public class RevisionController : Controller
         if (r == null) return NotFound();
         if (r.TerminoUtc != null) { TempData["Error"] = "La revisión ya terminó."; return RedirectToAction(nameof(Ver), new { id }); }
         string? error = null;
-        var cant = (cantidad ?? Array.Empty<int>()).Take(5).ToArray();
+        var halls = Hallazgos(que, cantidad, 50);
         switch (resultado)
         {
             case ResultadoRevision.SinHallazgo: break;
             case ResultadoRevision.ConHallazgo:
-                if (!cant.Any(c => c > 0)) error = "Indica qué se encontró y cuántos.";
+                if (halls.Count == 0) error = "Escribe qué se encontró y cuántos.";
                 else if (!apoderadoAvisado) error = "Avisa de inmediato al apoderado/a y márcalo.";
                 else if (institucion is not ("Carabineros" or "PDI")) error = "Indica a quién se denunció: Carabineros o PDI.";
                 break;
@@ -294,8 +296,8 @@ public class RevisionController : Controller
         if (resultado == ResultadoRevision.Negativa) { r.Camino = camino; r.OtroAdulto = Corta(otroAdulto, 300); if (informadoOln) r.InformadoOlnUtc = ahora; }
         if (resultado == ResultadoRevision.DetenidaPorProfesional) r.OposicionProfesional = Corta(oposicion, 1000);
         if (resultado == ResultadoRevision.ConHallazgo)
-            for (var i = 0; i < cant.Length; i++)
-                if (cant[i] > 0) _context.HallazgosRevision.Add(new HallazgoRevision { RevisionExcepcionalId = r.Id, Categoria = (CategoriaHallazgo)i, Cantidad = Math.Min(cant[i], 50), Utc = ahora });
+            foreach (var h in halls)
+                _context.HallazgosRevision.Add(new HallazgoRevision { RevisionExcepcionalId = r.Id, Categoria = CategoriaHallazgo.Otro, Descripcion = h.Que, Cantidad = h.N, Utc = ahora });
         await _context.SaveChangesAsync();
         TempData["SuccessMessage"] = "Resultado registrado y revisión terminada. Imprime el acta para las firmas y entrega la copia a la familia.";
         return RedirectToAction(nameof(Ver), new { id });
@@ -364,6 +366,20 @@ public class RevisionController : Controller
         return l.Select(x => (x.Id, x.InicioUtc, x.N ?? "")).ToList();
     }
 
+    /// <summary>Lo que escribió el personal: pares "qué se encontró" + cantidad, sin categorías inventadas.</summary>
+    private static List<(string Que, int N)> Hallazgos(string[]? que, int[]? cantidad, int max)
+    {
+        var l = new List<(string, int)>();
+        if (que == null) return l;
+        for (var i = 0; i < que.Length && i < 20; i++)
+        {
+            var q = Corta(que[i], 300);
+            var n = cantidad != null && i < cantidad.Length ? cantidad[i] : 0;
+            if (q != null && n > 0) l.Add((q, Math.Min(n, max)));
+        }
+        return l;
+    }
+
     // ------------------------------------------------------------------ Reporte semestral (Seremi)
     [HttpGet]
     public async Task<IActionResult> Reporte(int? anio, int? semestre, bool descargar = false)
@@ -374,9 +390,11 @@ public class RevisionController : Controller
         var desde = HoraChile.AUtc(new DateTime(a, s == 1 ? 1 : 7, 1)); var hasta = HoraChile.AUtc(new DateTime(s == 1 ? a : a + 1, s == 1 ? 7 : 1, 1));
         var generales = await _context.RevisionesGenerales.AsNoTracking().Where(r => r.FechaUtc >= desde && r.FechaUtc < hasta).CountAsync();
         var excepcionales = await _context.RevisionesExcepcionales.AsNoTracking().Where(r => r.InicioUtc >= desde && r.InicioUtc < hasta).CountAsync();
-        var porCat = await _context.HallazgosRevision.AsNoTracking().Where(h => h.Utc >= desde && h.Utc < hasta)
-            .GroupBy(h => h.Categoria).Select(g => new { g.Key, N = g.Sum(x => x.Cantidad) }).ToListAsync();
-        var filas = Enum.GetValues<CategoriaHallazgo>().Select(c => (CategoriaTexto(c), porCat.FirstOrDefault(p => p.Key == c)?.N ?? 0)).ToList();
+        // Res. Ex. 808 IV.4: las categorías las fijará el Ministerio; mientras tanto se informa lo que escribió el personal.
+        var hall = await _context.HallazgosRevision.AsNoTracking().Where(h => h.Utc >= desde && h.Utc < hasta)
+            .OrderBy(h => h.Utc).Select(h => new { h.Utc, h.Descripcion, h.Categoria, h.Cantidad, Gen = h.RevisionGeneralId != null }).ToListAsync();
+        var filas = hall.Select(h => (HoraChile.ALocal(h.Utc).ToString("dd-MM-yyyy"), h.Gen ? "General" : "Excepcional", h.Descripcion ?? CategoriaTexto(h.Categoria), h.Cantidad)).ToList();
+        var total = hall.Sum(h => h.Cantidad);
         if (descargar)
         {
             var nombre = await _context.Colegios.AsNoTracking().Where(c => c.Id == ColegioId()).Select(c => new { c.Nombre, c.Rbd }).FirstAsync();
@@ -384,12 +402,13 @@ public class RevisionController : Controller
             {
                 new() { "Establecimiento", nombre.Nombre }, new() { "RBD", nombre.Rbd }, new() { "Período", $"{(s == 1 ? "Primer" : "Segundo")} semestre {a}" },
                 new() { "Registros de revisión general", generales.ToString() }, new() { "Registros de revisión excepcional", excepcionales.ToString() },
-                new() { "Armas o elementos de riesgo detectados, por categoría", "Cantidad" }
+                new() { "Armas o elementos prohibidos o de riesgo detectados (total)", total.ToString() },
+                new(), new() { "Fecha", "Revisión", "Qué se encontró (como lo registró el personal)", "Cantidad" }
             };
-            t.AddRange(filas.Select(f => new List<string?> { f.Item1, f.Item2.ToString() }));
+            t.AddRange(filas.Select(f => new List<string?> { f.Item1, f.Item2, f.Item3, f.Item4.ToString() }));
             return File(Csv.Escribir(t), "text/csv", $"reporte_revisiones_{a}_s{s}.csv");
         }
-        ViewBag.Anio = a; ViewBag.Semestre = s; ViewBag.Generales = generales; ViewBag.Excepcionales = excepcionales; ViewBag.Filas = filas;
+        ViewBag.Anio = a; ViewBag.Semestre = s; ViewBag.Generales = generales; ViewBag.Excepcionales = excepcionales; ViewBag.Filas = filas; ViewBag.Total = total;
         return View();
     }
 }

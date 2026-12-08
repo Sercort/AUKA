@@ -6,35 +6,86 @@
     int anio = ViewBag.Anio;
     var bajas = Model.Count(f => f.FechaBaja != null);
     var incompletos = Model.Count(f => f.FechaBaja == null && f.Faltan.Count > 0);
+    bool soloLectura = ViewBag.SoloLectura == true;
 }
 <div class="au-head" style="background:linear-gradient(120deg,#1e3a8a,#2563eb 60%,#93c5fd)">
     <div class="ico">📒</div>
     <div class="txt"><h2>Registro general de matrícula @anio</h2><p>Único para el colegio, separado por nivel, correlativo y cronológico. Matrícula efectiva: <b>@(Model.Count - bajas)</b> (@Model.Count matriculados − @bajas bajas).</p></div>
-    <div class="acc"><a href="/Registros/Matricula?anio=@anio&descargar=true">📤 Descargar</a> <a href="/Registros/Ausencias">🕒 Ausencias continuas</a> <a href="/Registros/Cambios">🕓 Trazabilidad</a></div>
+    <div class="acc"><a href="/Registros/Matricula?anio=@anio&descargar=true">📤 Descargar</a> <a href="/Registros/Ausencias">🕒 Ausencias continuas</a>@if (!soloLectura) { <a href="/Registros/Cambios">🕓 Trazabilidad</a> }</div>
 </div>
-@if (incompletos > 0) { <div class="alert alert-warning small">⚠️ @incompletos alumno/a(s) con datos que pide la circular sin completar. Toca ✏️ para completarlos.</div> }
+@if (soloLectura) { <div class="alert alert-info small">👀 Lo puedes mirar. Completar datos y registrar bajas lo hace la dirección o UTP.</div> }
+else if (incompletos > 0) { <div class="alert alert-warning small">⚠️ @incompletos alumno/a(s) con datos que pide la circular sin completar. Toca ✏️ para completarlos.</div> }
+<style>
+    .rm-busca{position:sticky;top:.5rem;z-index:5}
+    .rm-curso{border:1px solid var(--bs-border-color,#e5e7eb);border-radius:14px;margin-top:.6rem;background:#fff}
+    .rm-curso>summary{list-style:none;cursor:pointer;padding:.65rem .9rem;display:flex;align-items:center;gap:.6rem;font-weight:700}
+    .rm-curso>summary::-webkit-details-marker{display:none}
+    .rm-curso>summary::before{content:"▸";transition:transform .15s;color:#64748b}
+    .rm-curso[open]>summary::before{transform:rotate(90deg)}
+    .rm-curso>summary .rm-n{font-weight:500;color:#64748b;font-size:.9rem}
+    .rm-curso .table-responsive{padding:0 .6rem .6rem}
+</style>
+<div class="au-card p-2 mb-3 rm-busca">
+    <input id="rmBusca" class="form-control" type="search" placeholder="🔎 Busca por nombre, RUN o curso (ej.: 3° Medio C)" aria-label="Buscar en el registro de matrícula" autocomplete="off" />
+    <div id="rmNada" class="small text-muted px-2 pt-1 d-none">No hay coincidencias.</div>
+</div>
 @foreach (var g in Model.GroupBy(f => f.Nivel))
 {
-    <div class="au-card p-3 mb-3">
-        <h5 class="fw-bold">@g.Key <small class="text-muted">· @g.Count() matriculados</small></h5>
+    <div class="au-card p-3 mb-3 rm-nivel">
+        <h5 class="fw-bold m-0">@g.Key <small class="text-muted">· @g.Count() matriculados</small></h5>
+        @foreach (var c in g.GroupBy(f => f.Curso))
+        {
+            var faltan = soloLectura ? 0 : c.Count(f => f.FechaBaja == null && f.Faltan.Count > 0);
+            var bajasC = c.Count(f => f.FechaBaja != null);
+        <details class="rm-curso" data-curso="@c.Key">
+            <summary>@c.Key <span class="rm-n">· @c.Count() alumnos/as@(bajasC > 0 ? $" · {bajasC} baja(s)" : "")</span>@if (faltan > 0) { <span class="au-chip sol ms-auto">@faltan con datos por completar</span> }</summary>
         <div class="table-responsive"><table class="table table-sm align-middle m-0 small">
             <thead><tr><th>N°</th><th>RUN / IPE</th><th>Nombre</th><th>Sexo</th><th>Nacimiento</th><th>Curso</th><th>Matrícula</th><th>Domicilio</th><th>Apoderado/a y contacto</th><th>Baja</th><th></th></tr></thead>
             <tbody>
-            @foreach (var f in g)
+            @foreach (var f in c)
             {
-                <tr class="@(f.FechaBaja != null ? "text-muted" : "")" style="@(f.FechaBaja != null ? "text-decoration:line-through" : "")">
+                <tr class="rm-fila @(f.FechaBaja != null ? "text-muted" : "")" style="@(f.FechaBaja != null ? "text-decoration:line-through" : "")" data-b="@(f.Nombre) @(f.Run) @(f.Run.Replace(".", "")) @(f.Curso)">
                     <td>@f.Numero</td><td>@f.Run</td><td>@f.Nombre</td><td>@(f.Sexo?.Substring(0, 1))</td><td>@f.Nacimiento?.ToString("dd-MM-yyyy")</td><td>@f.Curso</td>
                     <td>@HoraChile.ALocal(f.FechaMatricula).ToString("dd-MM-yyyy")</td><td>@f.Domicilio</td>
                     <td>@f.Apoderados<div class="text-muted">@f.TelefonoApo @f.CorreoApo @f.DomicilioApo</div></td>
                     <td>@(f.FechaBaja?.ToString("dd-MM-yyyy"))<div class="text-muted">@f.MotivoBaja</div></td>
                     <td class="text-nowrap" style="text-decoration:none">
-                        <a href="/Registros/Editar/@f.EstudianteId" title="Completar o corregir">✏️</a>
-                        @if (f.FechaBaja == null) { <a href="/Registros/Baja/@f.EstudianteId" title="Registrar baja">📤</a> } else { <a href="/Registros/CertificadoBaja/@f.EstudianteId" title="Certificado de baja">📜</a> }
-                        @if (f.FechaBaja == null && f.Faltan.Count > 0) { <span class="au-chip sol" title="Falta: @string.Join(", ", f.Faltan)">falta @f.Faltan.Count</span> }
+                        @if (!soloLectura)
+                        {
+                            <a href="/Registros/Editar/@f.EstudianteId" title="Completar o corregir">✏️</a>
+                            @if (f.FechaBaja == null) { <a href="/Registros/Baja/@f.EstudianteId" title="Registrar baja">📤</a> }
+                            @if (f.FechaBaja == null && f.Faltan.Count > 0) { <span class="au-chip sol" title="Falta: @string.Join(", ", f.Faltan)">falta @f.Faltan.Count</span> }
+                        }
+                        @if (f.FechaBaja != null) { <a href="/Registros/CertificadoBaja/@f.EstudianteId" title="Certificado de baja">📜</a> }
                     </td>
                 </tr>
             }
             </tbody>
         </table></div>
+        </details>
+        }
     </div>
 }
+<script>
+(function () {
+    var q = document.getElementById('rmBusca'), nada = document.getElementById('rmNada');
+    function norm(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+    var filas = Array.prototype.map.call(document.querySelectorAll('.rm-fila'), function (tr) { return { tr: tr, t: norm(tr.dataset.b) }; });
+    var t;
+    q.addEventListener('input', function () {
+        clearTimeout(t);
+        t = setTimeout(function () {
+            var v = norm(q.value), hay = 0;
+            filas.forEach(function (f) { var ok = !v || f.t.indexOf(v) >= 0; f.tr.style.display = ok ? '' : 'none'; });
+            document.querySelectorAll('.rm-curso').forEach(function (d) {
+                var vis = Array.prototype.some.call(d.querySelectorAll('.rm-fila'), function (tr) { return tr.style.display !== 'none'; });
+                d.style.display = vis ? '' : 'none'; d.open = !!v && vis; if (vis) hay++;
+            });
+            document.querySelectorAll('.rm-nivel').forEach(function (n) {
+                n.style.display = Array.prototype.some.call(n.querySelectorAll('.rm-curso'), function (d) { return d.style.display !== 'none'; }) ? '' : 'none';
+            });
+            nada.classList.toggle('d-none', hay > 0);
+        }, 120);
+    });
+})();
+</script>

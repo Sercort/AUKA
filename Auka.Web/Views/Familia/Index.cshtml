@@ -1,6 +1,7 @@
 @* Auka.Web/Views/Familia/Index.cshtml : inicio del apoderado/a (Plan Premium). Vista "Todos" + detalle de un pupilo. *@
 @using System.Globalization
 @model Auka.Web.Controllers.FamiliaVm
+@inject Auka.Infrastructure.Data.ApplicationDbContext FaDb
 @{
     ViewData["Title"] = "Inicio";
     // Plan Psicosocial: mismo inicio, con el diseño del portafolio y solo lo contratado (citaciones y anotaciones)
@@ -36,6 +37,18 @@
 </style>
 
 @await Html.PartialAsync("_ActasRevision")
+@{
+    _ = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var faYo);
+    var salidasPend = await Auka.Web.Controllers.SalidasController.PendientesFamiliaAsync(FaDb, faYo);
+}
+@if (salidasPend > 0)
+{
+    <a href="/Salidas/Familia" class="au-card p-3 mb-3 d-flex align-items-center gap-3 text-decoration-none" style="color:inherit;border-left:4px solid #10b981">
+        <span style="font-size:1.8rem">🚌</span>
+        <span><b>@(salidasPend == 1 ? "Tienes 1 salida pedagógica por autorizar" : $"Tienes {salidasPend} salidas pedagógicas por autorizar")</b><br /><small class="text-muted">Revisa los datos y responde si autorizas o no. Reemplaza la autorización en papel.</small></span>
+        <span class="ms-auto btn btn-success btn-sm">Responder</span>
+    </a>
+}
 <div class="au-head compacto">
     <div class="txt">
         <h2>¡Hola, @Model.NombreApoderado!</h2>

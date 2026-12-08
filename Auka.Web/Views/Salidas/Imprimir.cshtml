@@ -1,0 +1,43 @@
+@* Auka.Web/Views/Salidas/Imprimir.cshtml — formulario de salida pedagógica con las autorizaciones (respaldo impreso, solo logo del colegio) *@
+@model Auka.Application.Entities.SalidaPedagogica
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Formulario de salida pedagógica";
+    var col = (Colegio)ViewBag.Colegio;
+    var aut = (List<SalidasController.FilaAutorizacion>)ViewBag.Autorizaciones;
+    var cl = new System.Globalization.CultureInfo("es-CL");
+}
+<style>@@media print { header, nav, footer, .d-print-none, .gu-btn, .au-idea { display: none !important; } .au-card { box-shadow: none !important; border: 0 !important; } .sp-datos { font-size: 11pt; } table { font-size: 10pt; } }</style>
+<div class="d-print-none mb-2 d-flex gap-2"><a href="/Salidas/Ver/@Model.Id" class="btn btn-outline-secondary btn-sm">‹ Volver</a><a href="#" class="btn btn-outline-primary btn-sm" onclick="window.print();return false;">🖨️ Imprimir</a></div>
+<div class="au-card p-4" style="max-width:900px;margin:auto">
+    <div class="d-flex align-items-center gap-3 mb-3">
+        @if (col.LogoRuta != null) { <img src="/Documentos/Logo/@col.Id" alt="" style="height:64px" /> }
+        <div><b>@col.Nombre</b>@if (col.Rbd != null) { <div class="small">RBD @col.Rbd</div> }<div class="small">@col.Direccion</div></div>
+    </div>
+    <h5 class="text-center fw-bold mb-3">FORMULARIO DE SALIDA PEDAGÓGICA</h5>
+    <div class="mb-1 small"><b>Estado:</b> @SalidasController.EstadoTexto(Model.Estado) · <b>Director/a:</b> @(ViewBag.Director ?? "—")</div>
+    @await Html.PartialAsync("_Datos", Model)
+    <h6 class="fw-bold mt-4">Autorizaciones de los apoderados/as</h6>
+    <p class="small text-muted mb-1">Respuestas registradas en AUKA por cada apoderado/a (o en papel, con su respaldo). El alumno/a sin autorización no participa y se queda en el colegio con la actividad indicada.</p>
+    <table class="table table-sm table-bordered">
+        <thead><tr><th>N°</th><th>Alumno/a</th><th>RUN</th><th>Curso</th><th>Respuesta</th><th>Apoderado/a y fecha</th></tr></thead>
+        <tbody>
+        @{ var n = 0; }
+        @foreach (var a in aut)
+        {
+            n++;
+            <tr><td>@n</td><td>@a.Alumno</td><td>@a.Rut</td><td>@a.Curso</td>
+                <td>@(a.A.Respuesta switch { RespuestaSalida.Autoriza => "Autoriza", RespuestaSalida.NoAutoriza => "No autoriza", _ => "Sin respuesta" })</td>
+                <td>@(a.Respondio ?? (a.A.PapelRuta != null ? "En papel (respaldo en AUKA)" : ""))@(a.A.RespondidoUtc != null ? " · " + HoraChile.Texto(a.A.RespondidoUtc.Value) : "")</td></tr>
+        }
+        @if (aut.Count == 0) { <tr><td colspan="6" class="text-muted">Aún no se envía a los apoderados/as (falta la aprobación de UTP).</td></tr> }
+        </tbody>
+    </table>
+    <div class="d-flex justify-content-around" style="margin-top:70px">
+        <div style="border-top:1px solid #000;width:240px;text-align:center;padding-top:4px" class="small">@ViewBag.Profesor<br />Profesor/a responsable</div>
+        <div style="border-top:1px solid #000;width:240px;text-align:center;padding-top:4px" class="small">@(ViewBag.Revisor ?? "")<br />UTP</div>
+    </div>
+    <div class="small text-muted text-end mt-4">Impreso el @DateTime.Now.ToString("d 'de' MMMM 'de' yyyy", cl)</div>
+</div>

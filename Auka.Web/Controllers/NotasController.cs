@@ -21,6 +21,7 @@ namespace Auka.Web.Controllers;
 /// Director/a, administrador/a y orientador/a solo miran; el inspector no entra; alumno/a y apoderado/a ven solo lo suyo.
 /// </summary>
 [Authorize]
+[Auka.Web.Services.NoInspectoria]
 public class NotasController : Controller
 {
     private readonly ApplicationDbContext _context;
@@ -29,7 +30,7 @@ public class NotasController : Controller
     private int UsuarioId() { _ = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id); return id; }
     private int ColegioId() { _ = int.TryParse(User.FindFirst("ColegioId")?.Value, out var id); return id; }
     // Quién ve todos los cursos (solo lectura salvo la UTP): UTP, director/a, administrador/a, orientador/a e inspector/a.
-    private bool VeTodo => User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin") || User.IsInRole("Administrador") || User.IsInRole("Orientadora") || User.IsInRole("Inspector");
+    private bool VeTodo => User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin") || User.IsInRole("Administrador") || User.IsInRole("Orientadora");
     // La nota es del profesor/a de la asignatura; la UTP es la única que además puede corregirla (rectificación, con motivo).
     // Director/a y administrador/a supervisan: ven, no editan.
     private bool EsUtp => User.IsInRole("UTP");

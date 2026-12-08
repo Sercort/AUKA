@@ -1,0 +1,52 @@
+@* Auka.Web/Views/Salidas/Nueva.cshtml — crear o corregir una salida pedagógica (profesor/a) *@
+@model Auka.Application.Entities.SalidaPedagogica
+@using Auka.Web.Controllers
+@{
+    ViewData["Title"] = Model.Id == 0 ? "Nueva salida pedagógica" : "Editar salida pedagógica";
+    var cursos = (List<SalidasController.CursoVm>)ViewBag.Cursos;
+    var elegidos = (List<int>)ViewBag.Elegidos;
+    var hoy = AsistenciaController.Hoy;
+}
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#065f46,#10b981 60%,#a7f3d0)">
+    <div class="ico">🚌</div>
+    <div class="txt"><h2>@ViewData["Title"]</h2><p>Completa los datos que pide el protocolo. Puedes guardarla como borrador y enviarla a UTP cuando esté lista.</p></div>
+    <div class="acc"><a href="/Salidas">‹ Salidas</a></div>
+</div>
+@if (!string.IsNullOrEmpty(Model.Observaciones) && Model.Estado == Auka.Application.Entities.EstadoSalida.Devuelta)
+{
+    <div class="alert alert-warning"><b>UTP pidió corregir:</b> @Model.Observaciones</div>
+}
+<form method="post" action="/Salidas/Guardar" class="au-card p-3">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" value="@Model.Id" />
+    <div class="row g-3">
+        <div class="col-md-8"><label class="form-label fw-bold" for="sT">Actividad</label><input id="sT" name="titulo" value="@Model.Titulo" class="form-control" maxlength="150" required placeholder="Visita al Museo Regional" /></div>
+        <div class="col-md-4"><label class="form-label fw-bold" for="sA">Asignatura</label><input id="sA" name="asignatura" value="@Model.Asignatura" class="form-control" maxlength="100" placeholder="Historia" /></div>
+        <div class="col-12">
+            <div class="form-label fw-bold">Cursos</div>
+            @if (cursos.Count == 0) { <div class="small text-muted">No tienes cursos asignados en el horario.</div> }
+            <div class="d-flex flex-wrap gap-3">@foreach (var c in cursos) { <div class="form-check"><input class="form-check-input" type="checkbox" name="cursos" value="@c.Id" id="c@(c.Id)" checked="@elegidos.Contains(c.Id)" /><label class="form-check-label" for="c@(c.Id)">@c.Nombre</label></div> }</div>
+        </div>
+        <div class="col-md-6"><label class="form-label fw-bold" for="sO">Objetivo pedagógico</label><textarea id="sO" name="objetivo" class="form-control" rows="2" maxlength="1000" placeholder="Qué aprenderán y cómo se conecta con la unidad">@Model.Objetivo</textarea></div>
+        <div class="col-md-6"><label class="form-label fw-bold" for="sAc">Qué harán</label><textarea id="sAc" name="actividad" class="form-control" rows="2" maxlength="2000" placeholder="Recorrido guiado, guía de trabajo, etc.">@Model.Actividad</textarea></div>
+        <div class="col-md-6"><label class="form-label fw-bold" for="sL">Lugar</label><input id="sL" name="lugar" value="@Model.Lugar" class="form-control" maxlength="200" required placeholder="Museo Regional de Antofagasta" /></div>
+        <div class="col-md-6"><label class="form-label fw-bold" for="sD">Dirección</label><input id="sD" name="direccion" value="@Model.Direccion" class="form-control" maxlength="250" /></div>
+        <div class="col-md-4"><label class="form-label fw-bold" for="sF">Fecha</label><input id="sF" type="date" name="fecha" value="@Model.Fecha.ToString("yyyy-MM-dd")" min="@hoy.AddDays(1).ToString("yyyy-MM-dd")" class="form-control" required /></div>
+        <div class="col-md-4"><label class="form-label fw-bold" for="sHs">Sale a las</label><input id="sHs" type="time" name="horaSalida" value="@Model.HoraSalida.ToString(@"hh\:mm")" class="form-control" required /></div>
+        <div class="col-md-4"><label class="form-label fw-bold" for="sHr">Vuelve a las</label><input id="sHr" type="time" name="horaRegreso" value="@Model.HoraRegreso.ToString(@"hh\:mm")" class="form-control" required /></div>
+        <div class="col-md-4"><label class="form-label fw-bold" for="sTr">Transporte</label><select id="sTr" name="transporte" class="form-select"><option value="">—</option>@foreach (var t in SalidasController.Transportes) { <option selected="@(Model.Transporte == t)">@t</option> }</select></div>
+        <div class="col-md-8"><label class="form-label fw-bold" for="sTd">Datos del transporte</label><input id="sTd" name="transporteDetalle" value="@Model.TransporteDetalle" class="form-control" maxlength="300" placeholder="Empresa, patente, conductor (si es bus contratado)" /></div>
+        <div class="col-12"><label class="form-label fw-bold" for="sAco">Adultos que acompañan</label><textarea id="sAco" name="acompanantes" class="form-control" rows="2" maxlength="1000" placeholder="Nombre y cargo de cada adulto (profesores, asistentes, apoderados/as). Todos llevan credencial con nombre y apellido.">@Model.Acompanantes</textarea></div>
+        <div class="col-md-4"><label class="form-label fw-bold" for="sC">Costo</label><input id="sC" name="costo" value="@Model.Costo" class="form-control" maxlength="150" placeholder="Sin costo" /></div>
+        <div class="col-md-8"><label class="form-label fw-bold" for="sQ">Qué deben llevar</label><input id="sQ" name="queLlevar" value="@Model.QueLlevar" class="form-control" maxlength="500" placeholder="Uniforme, colación, agua, bloqueador" /></div>
+        <div class="col-12"><label class="form-label fw-bold" for="sQq">Qué harán los alumnos/as que no vayan</label><textarea id="sQq" name="actividadQuienesQuedan" class="form-control" rows="2" maxlength="1000" placeholder="Se quedan en el colegio con una actividad de la misma unidad, a cargo de…">@Model.ActividadQuienesQuedan</textarea>
+            <div class="form-text">La circular pide asegurar la continuidad del servicio educativo de quien no tiene autorización.</div></div>
+        <div class="col-md-4"><label class="form-label fw-bold" for="sP">Plazo para responder</label><input id="sP" type="date" name="plazo" value="@Model.PlazoRespuesta.ToString("yyyy-MM-dd")" min="@hoy.ToString("yyyy-MM-dd")" class="form-control" required />
+            <div class="form-text">Hasta ese día el apoderado/a puede autorizar o no en AUKA.</div></div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button class="btn btn-outline-primary" name="enviar" value="false">💾 Guardar borrador</button>
+        <button class="btn btn-primary" name="enviar" value="true">📨 Enviar a UTP</button>
+    </div>
+</form>

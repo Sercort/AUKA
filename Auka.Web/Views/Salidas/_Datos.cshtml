@@ -1,0 +1,23 @@
+@* Auka.Web/Views/Salidas/_Datos.cshtml — datos de la salida (ver e imprimir) *@
+@model Auka.Application.Entities.SalidaPedagogica
+@{
+    var cursos = (List<string>)ViewBag.Cursos;
+    var cl = new System.Globalization.CultureInfo("es-CL");
+}
+<div class="row g-2 small sp-datos">
+    <div class="col-md-6"><b>Actividad:</b> @Model.Titulo@(Model.Asignatura != null ? " · " + Model.Asignatura : "")</div>
+    <div class="col-md-6"><b>Cursos:</b> @string.Join(", ", cursos)</div>
+    <div class="col-md-6"><b>Fecha:</b> @Model.Fecha.ToString("dddd d 'de' MMMM 'de' yyyy", cl)</div>
+    <div class="col-md-6"><b>Horario:</b> sale a las @Model.HoraSalida.ToString(@"hh\:mm") y vuelve a las @Model.HoraRegreso.ToString(@"hh\:mm")</div>
+    <div class="col-md-6"><b>Lugar:</b> @Model.Lugar@(Model.Direccion != null ? ", " + Model.Direccion : "")</div>
+    <div class="col-md-6"><b>Profesor/a responsable:</b> @ViewBag.Profesor</div>
+    <div class="col-12"><b>Objetivo pedagógico:</b> @Model.Objetivo</div>
+    <div class="col-12"><b>Qué harán:</b> @Model.Actividad</div>
+    <div class="col-md-6"><b>Transporte:</b> @Model.Transporte@(Model.TransporteDetalle != null ? " · " + Model.TransporteDetalle : "")</div>
+    <div class="col-md-6"><b>Costo:</b> @(Model.Costo ?? "Sin costo")</div>
+    <div class="col-12"><b>Adultos que acompañan</b> (con credencial de nombre y apellido): @Model.Acompanantes</div>
+    @if (Model.QueLlevar != null) { <div class="col-12"><b>Qué llevar:</b> @Model.QueLlevar</div> }
+    <div class="col-12"><b>Quienes no vayan:</b> @Model.ActividadQuienesQuedan</div>
+    <div class="col-md-6"><b>Plazo para responder:</b> @Model.PlazoRespuesta.ToString("dd-MM-yyyy")</div>
+    @if (ViewBag.Revisor != null && Model.RevisadaUtc != null) { <div class="col-md-6"><b>Revisó UTP:</b> @ViewBag.Revisor, @Auka.Web.Services.HoraChile.Texto(Model.RevisadaUtc.GetValueOrDefault())</div> }
+</div>

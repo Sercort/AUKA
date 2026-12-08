@@ -42,6 +42,10 @@ public class HomeController : Controller
         if (User.IsInRole("Director"))
             return RedirectToAction("Index", "Direccion");
 
+        // Inspectoría (general o de patio): su panel del día
+        if (User.IsInRole("Inspector") && !User.IsInRole("Orientadora"))
+            return RedirectToAction("Panel", "Inspectoria");
+
         // Apoderado/a: su inicio con todos sus pupilos (Premium y Psicosocial; cada uno ve solo lo que su colegio contrató)
         if (User.IsInRole("Apoderado"))
             return RedirectToAction("Index", "Familia");

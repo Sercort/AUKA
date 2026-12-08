@@ -18,6 +18,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Auka.Web.Controllers;
 
 [Authorize]
+[Auka.Web.Services.NoInspectoria]
 public class SituacionFinalController : Controller
 {
     private readonly ApplicationDbContext _context;
@@ -28,7 +29,7 @@ public class SituacionFinalController : Controller
     private static DateOnly Hoy() => DateOnly.FromDateTime(DateTime.Now);
 
     private bool EsAdmin => User.IsInRole("SuperAdmin");
-    private bool VeTodo => EsAdmin || User.IsInRole("Director") || User.IsInRole("UTP") || User.IsInRole("Orientadora") || User.IsInRole("Inspector");
+    private bool VeTodo => EsAdmin || User.IsInRole("Director") || User.IsInRole("UTP") || User.IsInRole("Orientadora");
     private bool HaceInforme => EsAdmin || User.IsInRole("UTP");
     private bool Decide => EsAdmin || User.IsInRole("Director");
 

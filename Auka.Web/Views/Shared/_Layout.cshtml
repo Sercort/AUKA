@@ -154,6 +154,14 @@
                     {
                         <a class="@on("Aula", "")" asp-controller="Aula" asp-action="Familia">📚 Tareas y pruebas</a>
                     }
+                    @if (esStaff && (User.IsInRole("Docente") || User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin") || User.IsInRole("Inspector")))
+                    {
+                        <a class="@on("Salidas", "")" asp-controller="Salidas" asp-action="Index">🚌 Salidas</a>
+                    }
+                    else if (User.IsInRole("Apoderado"))
+                    {
+                        <a class="@on("Salidas", "")" asp-controller="Salidas" asp-action="Familia">🚌 Salidas</a>
+                    }
                     <a class="@on("Talleres", "")" asp-controller="Talleres" asp-action="Index">🌟 Clubes</a>
                     <a class="@on("Horarios", "")" asp-controller="Horarios" asp-action="Index">🗓️ Horarios</a>
                     @if (esGestion)

@@ -16,7 +16,7 @@
 <div class="au-head" style="background:linear-gradient(120deg,#16325c,#2459b0 60%,#4a7fd6)">
     <div class="ico">📒</div>
     <div class="txt"><h2>Hoja de vida · @nombreCurso</h2><p>Anotaciones del año. Las escribe el personal del colegio; las familias las ven en su portal.</p></div>
-    <div class="acc"><a href="/Notas">📂 Todos los cursos</a></div>
+    <div class="acc"><a href="@(Auka.Web.Services.Acceso.SoloInspectoria(User) ? "/Cursos" : "/Notas")">📂 Todos los cursos</a></div>
 </div>
 
 @await Html.PartialAsync("_LibroTabs", (c.Id, "hoja"))

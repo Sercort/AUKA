@@ -92,6 +92,10 @@
         @{ var salidasCurso = (List<(Auka.Application.Entities.SalidaCurso S, string Curso)>)ViewBag.Salidas; var cursosSal = (List<OpcionVm>)ViewBag.Cursos; }
         <div class="au-card p-3 mb-3">
             <b class="d-block mb-2">🚌 Salidas de cursos completos hoy (@salidasCurso.Count)</b>
+            @foreach (var sp in (ViewBag.SalidasPed as List<Auka.Web.Controllers.OpcionVm>) ?? new())
+            {
+                <a href="/Salidas/Ver/@sp.Id" class="d-block small mb-2 p-2 rounded" style="background:#ecfdf5;text-decoration:none">🚌 Salida pedagógica aprobada: @sp.Nombre · <b>registrar solo con autorizados ›</b></a>
+            }
             @foreach (var x in salidasCurso)
             {
                 <div class="small py-1 border-top"><b>@x.Curso</b> · @x.S.TotalAlumnos alumnos/as · a cargo: @x.S.ACargo · @x.S.Destino · salió @x.S.HoraSalida.ToString(@"hh\:mm")

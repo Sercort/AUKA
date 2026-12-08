@@ -16,6 +16,28 @@ public static class Acceso
 
     public static bool EsPersonal(ClaimsPrincipal u) => Personal.Any(u.IsInRole);
 
+    /// <summary>Dirección del colegio (ve y gestiona todo lo académico).</summary>
+    public static bool EsDireccion(ClaimsPrincipal u) => u.IsInRole("SuperAdmin") || u.IsInRole("Director") || u.IsInRole("UTP") || u.IsInRole("Administrador");
+
+    /// <summary>
+    /// Inspector/a general: docente directivo a cargo de disciplina, convivencia, asistencia y puntualidad, y del equipo de inspectores.
+    /// En AUKA es un usuario con rol Inspector y la marca ⭐ de inspector/a general (Personal → "Hacer General").
+    /// </summary>
+    public static async Task<bool> EsInspectorGeneralAsync(ApplicationDbContext db, ClaimsPrincipal u)
+    {
+        if (!u.IsInRole("Inspector")) return false;
+        _ = int.TryParse(u.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var yo);
+        return await db.Usuarios.AsNoTracking().AnyAsync(x => x.Id == yo && x.Activo && x.EsInspectorGeneral);
+    }
+
+    /// <summary>Inspector/a de patio (asistente de la educación): rol Inspector sin la marca de general.</summary>
+    public static async Task<bool> EsInspectorDePatioAsync(ApplicationDbContext db, ClaimsPrincipal u)
+        => u.IsInRole("Inspector") && !EsDireccion(u) && !u.IsInRole("Docente") && !u.IsInRole("Orientadora") && !await EsInspectorGeneralAsync(db, u);
+
+    /// <summary>Solo inspectoría (sin otro rol que vea notas): no ve notas, evaluaciones ni situación final.</summary>
+    public static bool SoloInspectoria(ClaimsPrincipal u)
+        => u.IsInRole("Inspector") && !EsDireccion(u) && !u.IsInRole("Docente") && !u.IsInRole("Orientadora");
+
     /// <summary>Cursos que una familia puede mirar: el del alumno/a, o los de los hijos/as del apoderado/a.</summary>
     public static async Task<List<int>> CursosDeLaFamiliaAsync(ApplicationDbContext db, ClaimsPrincipal u)
     {

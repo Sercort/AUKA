@@ -1,0 +1,101 @@
+@* Auka.Web/Views/Salidas/Ver.cshtml — una salida pedagógica: datos, revisión de UTP y respuestas de los apoderados/as *@
+@model Auka.Application.Entities.SalidaPedagogica
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Salida pedagógica";
+    var aut = (List<SalidasController.FilaAutorizacion>)ViewBag.Autorizaciones;
+    bool duenio = ViewBag.EsDuenio == true, esUtp = ViewBag.EsUtp == true, esInsp = ViewBag.EsInspector == true;
+    var hoy = AsistenciaController.Hoy;
+    bool recibe = Model.Estado == EstadoSalida.Aprobada && Model.Fecha >= hoy;
+    int si = aut.Count(a => a.A.Respuesta == RespuestaSalida.Autoriza), no = aut.Count(a => a.A.Respuesta == RespuestaSalida.NoAutoriza), pend = aut.Count(a => a.A.Respuesta == RespuestaSalida.Pendiente);
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#065f46,#10b981 60%,#a7f3d0)">
+    <div class="ico">🚌</div>
+    <div class="txt"><h2>@Model.Titulo</h2><p>@Model.Lugar · @Model.Fecha.ToString("dd-MM-yyyy") · <span class="au-chip @SalidasController.EstadoColor(Model.Estado)">@SalidasController.EstadoTexto(Model.Estado)</span></p></div>
+    <div class="acc"><a href="/Salidas">‹ Salidas</a> <a href="/Salidas/Imprimir/@Model.Id">🖨️ Imprimir</a></div>
+</div>
+@if (Model.Observaciones != null && Model.Estado is EstadoSalida.Devuelta or EstadoSalida.Cancelada)
+{
+    <div class="alert @(Model.Estado == EstadoSalida.Devuelta ? "alert-warning" : "alert-secondary")">@(Model.Estado == EstadoSalida.Devuelta ? "UTP pidió corregir: " : "")@Model.Observaciones</div>
+}
+<div class="au-card p-3 mb-3">
+    @await Html.PartialAsync("_Datos", Model)
+    @if (duenio && Model.Estado is EstadoSalida.Borrador or EstadoSalida.Devuelta)
+    {
+        <div class="mt-3"><a class="btn btn-primary btn-sm" href="/Salidas/Nueva/@Model.Id">✏️ Corregir y enviar a UTP</a></div>
+    }
+</div>
+
+@if (esUtp && Model.Estado == EstadoSalida.EnRevision)
+{
+    <div class="au-card p-3 mb-3" style="border-left:4px solid #f59e0b">
+        <h5 class="fw-bold">Revisión de UTP</h5>
+        <p class="small text-muted">Al aprobar, les llega a los apoderados/as de los cursos para que autoricen hasta el @Model.PlazoRespuesta.ToString("dd-MM-yyyy").</p>
+        <form method="post" action="/Salidas/Revisar" class="row g-2">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+            <div class="col-12"><textarea name="observaciones" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Observaciones (obligatorias si la devuelves)" aria-label="Observaciones"></textarea></div>
+            <div class="col-12 d-flex gap-2"><button class="btn btn-success btn-sm" name="aprobar" value="true">✅ Aprobar y enviar a los apoderados/as</button><button class="btn btn-outline-danger btn-sm" name="aprobar" value="false">↩️ Devolver para corregir</button></div>
+        </form>
+    </div>
+}
+
+@if (Model.Estado == EstadoSalida.Aprobada || aut.Count > 0)
+{
+    <div class="au-card p-3 mb-3">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+            <h5 class="fw-bold m-0">Autorizaciones</h5>
+            <span class="au-chip verde">✅ @si autorizan</span><span class="au-chip coral">❌ @no no</span><span class="au-chip sol">⏳ @pend sin responder</span>
+            @if (duenio && recibe && pend > 0 && Model.PlazoRespuesta >= hoy)
+            {
+                <form method="post" action="/Salidas/Recordar" class="ms-auto">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-sm btn-outline-primary">🔔 Recordar a quienes no responden</button></form>
+            }
+        </div>
+        @if ((esInsp || esUtp) && Model.Estado == EstadoSalida.Aprobada && Model.Fecha == hoy)
+        {
+            <div class="alert alert-info small d-flex flex-wrap gap-2 align-items-center">
+                <span>Hoy es la salida. Salen solo los <b>@si</b> alumnos/as autorizados; los demás se quedan con su actividad.</span>
+                @if (ViewBag.Registrada == true) { <span class="au-chip verde ms-auto">Registrada en inspectoría</span> }
+                else { <form method="post" action="/Salidas/RegistrarSalida" class="ms-auto">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-sm btn-primary">🚌 Registrar la salida</button></form> }
+            </div>
+        }
+        <div class="table-responsive"><table class="table table-sm align-middle small m-0">
+            <thead><tr><th>Alumno/a</th><th>Curso</th><th>Respuesta</th><th>Quién y cuándo</th>@if (duenio && recibe) {<th>En papel</th>}</tr></thead>
+            <tbody>
+            @foreach (var a in aut)
+            {
+                <tr>
+                    <td>@a.Alumno <span class="text-muted">@a.Rut</span></td><td>@a.Curso</td>
+                    <td>@(a.A.Respuesta switch { RespuestaSalida.Autoriza => "✅ Autoriza", RespuestaSalida.NoAutoriza => "❌ No autoriza", _ => "⏳ Sin responder" })</td>
+                    <td>@(a.Respondio ?? (a.A.PapelRuta != null ? "En papel" : ""))@(a.A.RespondidoUtc != null ? " · " + HoraChile.Texto(a.A.RespondidoUtc.Value) : "")
+                        @if (a.A.PapelRuta != null) { <a href="/Salidas/PapelArchivo/@a.A.Id">📎 @a.A.PapelNombre</a> }
+                        @if (a.A.Comentario != null && a.A.PapelRuta == null) { <div class="text-muted">“@a.A.Comentario”</div> }</td>
+                    @if (duenio && recibe)
+                    {
+                        <td>
+                            <form method="post" action="/Salidas/Papel" enctype="multipart/form-data" class="d-flex flex-wrap gap-1">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@a.A.Id" />
+                                <select name="respuesta" class="form-select form-select-sm" style="width:auto" aria-label="Respuesta en papel"><option value="1">Autoriza</option><option value="2">No autoriza</option></select>
+                                <input type="file" name="papel" class="form-control form-control-sm" style="max-width:190px" aria-label="Foto del papel firmado" />
+                                <button class="btn btn-sm btn-outline-secondary">Subir</button>
+                            </form>
+                        </td>
+                    }
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    </div>
+}
+
+@if (duenio && Model.Estado != EstadoSalida.Cancelada && Model.Fecha >= hoy)
+{
+    <details class="au-card p-3 mb-3">
+        <summary class="small fw-bold" style="cursor:pointer">Cancelar la salida</summary>
+        <form method="post" action="/Salidas/Cancelar" class="d-flex flex-wrap gap-2 mt-2" onsubmit="return confirm('¿Cancelar la salida? Si ya estaba aprobada, se avisa a los apoderados/as.');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
+            <input name="motivo" class="form-control form-control-sm" style="max-width:420px" maxlength="500" required placeholder="Por qué se cancela" aria-label="Motivo de la cancelación" />
+            <button class="btn btn-sm btn-outline-danger">Cancelar salida</button>
+        </form>
+    </details>
+}

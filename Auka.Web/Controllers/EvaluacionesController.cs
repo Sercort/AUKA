@@ -15,6 +15,7 @@ namespace Auka.Web.Controllers;
 /// Programan: la UTP (cualquier curso) y el docente (sus asignaturas). Ven: todo el personal; alumno/a y apoderado/a su curso.
 /// </summary>
 [Authorize]
+[Auka.Web.Services.NoInspectoria]
 public class EvaluacionesController : Controller
 {
     private readonly ApplicationDbContext _context;
@@ -23,7 +24,7 @@ public class EvaluacionesController : Controller
     private int UsuarioId() { _ = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id); return id; }
     private int ColegioId() { _ = int.TryParse(User.FindFirst("ColegioId")?.Value, out var id); return id; }
     private bool EsUtp => User.IsInRole("UTP");
-    private bool VeTodo => EsUtp || User.IsInRole("Director") || User.IsInRole("SuperAdmin") || User.IsInRole("Orientadora") || User.IsInRole("Inspector");
+    private bool VeTodo => EsUtp || User.IsInRole("Director") || User.IsInRole("SuperAdmin") || User.IsInRole("Orientadora");
 
     public static readonly string[] Tipos = { "Prueba", "Trabajo", "Disertación", "Control", "Proyecto", "Guía evaluada", "Examen" };
 

@@ -5,6 +5,7 @@
 @{
     var c = (Auka.Application.Entities.Curso)ViewBag.Curso;
     var nombreCurso = (c.Nombre + " " + c.Letra).Trim();
+    var sinNotas = Auka.Web.Services.Acceso.SoloInspectoria(User);
     ViewData["Title"] = "Libro " + nombreCurso;
     int Cuenta(Func<LibroController.FilaNomina, LibroController.Luz> f, string col) => Model.Count(x => f(x).Color == col);
     string Emoji(string col) => col switch { "verde" => "🟢", "amarillo" => "🟡", "rojo" => "🔴", _ => "⚪" };
@@ -42,13 +43,13 @@
         <h2>Libro de clases · @nombreCurso</h2>
         <p>@Model.Count alumnos/as · Profesor/a jefe: @(c.ProfesorJefe != null ? c.ProfesorJefe.Nombre + " " + c.ProfesorJefe.Apellido : "sin asignar")</p>
     </div>
-    <div class="acc"><a href="/Notas">📂 Todos los cursos</a></div>
+    <div class="acc"><a href="@(sinNotas ? "/Cursos" : "/Notas")">📂 Todos los cursos</a></div>
 </div>
 
 @await Html.PartialAsync("_LibroTabs", (c.Id, "nomina"))
 
 <div class="nm-kpi">
-    @foreach (var (tit, f) in new (string, Func<LibroController.FilaNomina, LibroController.Luz>)[] { ("✅ Asistencia", x => x.Asistencia), ("📊 Notas", x => x.Notas), ("📒 Conducta (último mes)", x => x.Conducta) })
+    @foreach (var (tit, f) in new (string, Func<LibroController.FilaNomina, LibroController.Luz>)[] { ("✅ Asistencia", x => x.Asistencia), ("📊 Notas", x => x.Notas), ("📒 Conducta (último mes)", x => x.Conducta) }.Where(k => !sinNotas || k.Item1 != "📊 Notas"))
     {
         <div class="au-card">
             <b>@tit</b>
@@ -60,7 +61,7 @@
 <div class="au-card mb-3" style="overflow:hidden">
     <div class="p-3 border-bottom nm-ley">
         <span>Toca un punto para ver el detalle y registrar un apoyo.</span>
-        <span>Puntos: <b>A</b> asistencia · <b>N</b> notas · <b>C</b> conducta</span>
+        <span>Puntos: <b>A</b> asistencia@(sinNotas ? "" : " · ")@if (!sinNotas) {<b>N</b><text> notas</text>} · <b>C</b> conducta</span>
         <span>🟢 bien · 🟡 atención · 🔴 necesita apoyo · ⚪ sin datos</span>
     </div>
     <div style="overflow-x:auto">
@@ -76,7 +77,7 @@
                         <td>
                             <span class="sem">
                                 <button type="button" class="@f.Asistencia.Color" data-id="@f.Id" data-s="Asistencia" title="Asistencia: @f.Asistencia.Texto" aria-label="Asistencia: @f.Asistencia.Texto">A</button>
-                                <button type="button" class="@f.Notas.Color" data-id="@f.Id" data-s="Notas" title="Notas: @f.Notas.Texto" aria-label="Notas: @f.Notas.Texto">N</button>
+                                @if (!sinNotas) { <button type="button" class="@f.Notas.Color" data-id="@f.Id" data-s="Notas" title="Notas: @f.Notas.Texto" aria-label="Notas: @f.Notas.Texto">N</button> }
                                 <button type="button" class="@f.Conducta.Color" data-id="@f.Id" data-s="Conducta" title="Conducta: @f.Conducta.Texto" aria-label="Conducta: @f.Conducta.Texto">C</button>
                             </span>
                         </td>
@@ -87,7 +88,7 @@
                             <div class="row g-3">
                                 <div class="col-lg-6">
                                     <div class="nm-luz" data-s="Asistencia"><span>@Emoji(f.Asistencia.Color)</span><span><b>Asistencia.</b> @f.Asistencia.Texto</span></div>
-                                    <div class="nm-luz" data-s="Notas"><span>@Emoji(f.Notas.Color)</span><span><b>Notas.</b> @f.Notas.Texto</span></div>
+                                    @if (!sinNotas) { <div class="nm-luz" data-s="Notas"><span>@Emoji(f.Notas.Color)</span><span><b>Notas.</b> @f.Notas.Texto</span></div> }
                                     <div class="nm-luz" data-s="Conducta"><span>@Emoji(f.Conducta.Color)</span><span><b>Conducta.</b> @f.Conducta.Texto <a href="/Anotaciones?estudianteId=@f.Id">Ver hoja de vida</a></span></div>
                                     @if (f.Apoyos.Count > 0)
                                     {

@@ -5,19 +5,92 @@
 @{
     ViewData["Title"] = "Citaciones";
     bool todas = ViewBag.Todas == true;
+    bool esPatio = ViewBag.EsPatio == true;
+    bool citaLista = ViewBag.CitaDesdeLista == true;
+    var alumnos = ViewBag.Alumnos as List<Auka.Web.Controllers.OpcionVm> ?? new();
+    var sols = ViewBag.Solicitudes as List<CitacionFormalController.FilaSolicitud> ?? new();
+
     var hoy = AsistenciaController.Hoy;
     var porMarcar = Model.Where(f => f.C.Fecha < hoy && f.C.Estado is EstadoCitacion.Pendiente or EstadoCitacion.Confirmada).ToList();
     var proximas = Model.Where(f => f.C.Fecha >= hoy && f.C.Estado is EstadoCitacion.Pendiente or EstadoCitacion.Confirmada or EstadoCitacion.OtraFecha).OrderBy(f => f.C.Fecha).ThenBy(f => f.C.Hora).ToList();
     var otras = Model.Except(porMarcar).Except(proximas).ToList();
+    var manana = hoy.AddDays(1);
 }
 @if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
 @if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
 
 <div class="au-head" style="background:linear-gradient(120deg,#8a5200,#fb8500 60%,#ffb703)">
     <div class="ico">📅</div>
-    <div class="txt"><h2>Citaciones al apoderado/a</h2><p>@(todas ? "Todas las citaciones formales del colegio." : "Las citaciones que hiciste.") Para citar, entra a la ficha del alumno/a. Después de la fecha, marca si asistió.</p></div>
-    <div class="acc"><a href="/Reuniones">👪 Reuniones de apoderados</a></div>
+    <div class="txt"><h2>Citaciones al apoderado/a</h2><p>@(esPatio ? "Si crees que hay que citar a un apoderado/a, avísale al inspector/a general con el motivo: él o ella decide y cita." : (todas ? "Todas las citaciones formales del colegio." : "Las citaciones que hiciste.") + (citaLista ? " Cita aquí mismo o desde la ficha del alumno/a." : " Para citar, entra a la ficha del alumno/a.") + " Después de la fecha, marca si asistió.")</p></div>
+    @if (ViewBag.VeReuniones == true) { <div class="acc"><a href="/Reuniones">👪 Reuniones de apoderados</a></div> }
 </div>
+@if (alumnos.Count > 0)
+{
+    <datalist id="ctAlumnos">@foreach (var a in alumnos) { <option value="@a.Nombre"></option> }</datalist>
+}
+@if (citaLista)
+{
+    <details class="au-card p-3 mb-3" id="ctNueva" @(sols.Count > 0 ? "" : "")>
+        <summary class="fw-bold" style="cursor:pointer">➕ Nueva citación</summary>
+        <form method="post" action="/CitacionFormal/Crear" class="row g-2 mt-2">@Html.AntiForgeryToken()
+            <input type="hidden" name="volver" value="lista" /><input type="hidden" name="solicitudId" id="ctSol" />
+            <div class="col-md-6"><label class="form-label small" for="ctAl">Alumno/a</label><input id="ctAl" name="alumno" list="ctAlumnos" class="form-control" placeholder="Escribe apellido, curso o RUT" required autocomplete="off" /></div>
+            <div class="col-md-3"><label class="form-label small" for="ctF">Fecha</label><input id="ctF" type="date" name="fecha" min="@hoy.ToString("yyyy-MM-dd")" value="@manana.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+            <div class="col-md-3"><label class="form-label small" for="ctH">Hora</label><input id="ctH" type="time" name="hora" value="08:30" class="form-control" required /></div>
+            <div class="col-md-4"><label class="form-label small" for="ctL">Lugar</label><input id="ctL" name="lugar" maxlength="120" class="form-control" placeholder="Inspectoría general" /></div>
+            <div class="col-md-8"><label class="form-label small" for="ctM">Motivo</label><input id="ctM" name="motivo" maxlength="500" class="form-control" required placeholder="Qué pasó y para qué se cita" /></div>
+            <div class="col-12"><button class="btn btn-primary">📅 Citar</button> <span class="small text-muted">Al apoderado/a le llega el aviso en AUKA y por correo.</span></div>
+        </form>
+    </details>
+    @if (sols.Count > 0)
+    {
+        <div class="au-card p-3 mb-3" style="border-left:4px solid #fb8500">
+            <h5 class="fw-bold">📨 Avisos de inspectoría para citar (@sols.Count)</h5>
+            @foreach (var s in sols)
+            {
+                <div class="border-top py-2 small">
+                    <b>@s.Alumno</b> <span class="text-muted">· @s.Curso · lo pidió @s.Pidio el @Auka.Web.Services.HoraChile.ALocal(s.S.Utc).ToString("dd-MM HH:mm")</span>
+                    <div>Motivo: @s.S.Motivo</div>
+                    <div class="d-flex flex-wrap gap-2 mt-1">
+                        <button type="button" class="btn btn-sm btn-primary ct-citar" data-id="@s.S.Id" data-al="@(alumnos.FirstOrDefault(a => a.Id == s.S.EstudianteId)?.Nombre)" data-mo="@s.S.Motivo">📅 Citar</button>
+                        <form method="post" action="/CitacionFormal/CerrarSolicitud" class="d-flex gap-1">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@s.S.Id" /><input name="nota" class="form-control form-control-sm" maxlength="280" placeholder="No se cita porque…" aria-label="Por qué no se cita" required /><button class="btn btn-sm btn-outline-secondary">Cerrar sin citar</button></form>
+                    </div>
+                </div>
+            }
+        </div>
+        <script>
+            document.querySelectorAll('.ct-citar').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var d = document.getElementById('ctNueva'); d.open = true;
+                    document.getElementById('ctAl').value = b.dataset.al || '';
+                    document.getElementById('ctM').value = b.dataset.mo || '';
+                    document.getElementById('ctSol').value = b.dataset.id;
+                    d.scrollIntoView({ behavior: 'instant', block: 'start' }); document.getElementById('ctF').focus();
+                });
+            });
+        </script>
+    }
+}
+@if (esPatio)
+{
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">📨 Pedir una citación al inspector/a general</h5>
+        <form method="post" action="/CitacionFormal/Solicitar" class="row g-2">@Html.AntiForgeryToken()
+            <div class="col-md-5"><label class="form-label small" for="slAl">Alumno/a</label><input id="slAl" name="alumno" list="ctAlumnos" class="form-control" placeholder="Escribe apellido, curso o RUT" required autocomplete="off" /></div>
+            <div class="col-md-7"><label class="form-label small" for="slMo">Motivo</label><input id="slMo" name="motivo" maxlength="1000" class="form-control" required placeholder="Qué pasó y por qué crees que hay que citar" /></div>
+            <div class="col-12"><button class="btn btn-primary">Enviar al inspector/a general</button></div>
+        </form>
+    </div>
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">Mis avisos (@sols.Count)</h5>
+        @if (sols.Count == 0) { <div class="small text-muted">Aún no has enviado avisos.</div> }
+        @foreach (var s in sols)
+        {
+            <div class="border-top py-1 small"><b>@s.Alumno</b> <span class="text-muted">· @s.Curso · @Auka.Web.Services.HoraChile.ALocal(s.S.Utc).ToString("dd-MM HH:mm")</span> · @s.S.Motivo
+                <span class="au-chip @(s.S.AtendidaUtc == null ? "sol" : "verde") ms-1">@(s.S.AtendidaUtc == null ? "Pendiente" : s.S.Resultado)</span></div>
+        }
+    </div>
+}
 
 @{
     void Lista(string titulo, List<CitacionFormalController.FilaCitacion> l, string vacio)

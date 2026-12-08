@@ -26,12 +26,16 @@ public class RegistrosController : Controller
     private static string? Corta(string? s, int max) { s = (s ?? "").Trim(); return s.Length == 0 ? null : s.Length > max ? s[..max] : s; }
     private bool EsGestion => User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP");
     private bool EsDireccion => User.IsInRole("SuperAdmin") || User.IsInRole("Director");
+    /// <summary>Puede hacer el seguimiento (llamar, registrar gestiones, cerrar): dirección, inspector/a general o coordinador/a de convivencia.</summary>
     private async Task<bool> SigueAusenciasAsync()
     {
-        if (EsGestion || User.IsInRole("Inspector")) return true;
+        if (EsGestion || await Acceso.EsInspectorGeneralAsync(_context, User)) return true;
         var yo = UsuarioId();
         return await _context.Colegios.AnyAsync(c => c.Id == ColegioId() && c.CoordinadorConvivenciaId == yo);
     }
+
+    /// <summary>Puede mirar las ausencias continuas: quien sigue, más los inspectores/as de patio (solo lectura).</summary>
+    private async Task<bool> VeAusenciasAsync() => User.IsInRole("Inspector") || await SigueAusenciasAsync();
 
     public static readonly string[] TiposBaja =
     {
@@ -89,9 +93,12 @@ public class RegistrosController : Controller
     [HttpGet]
     public async Task<IActionResult> Matricula(int? anio, bool descargar = false)
     {
-        if (!EsGestion) return RedirectToAction("AccesoDenegado", "Account");
+        // Dirección y UTP lo llevan; el inspector/a general lo mira (solo lectura) para asistencia, bajas y ausencias.
+        var ig = !EsGestion && await Acceso.EsInspectorGeneralAsync(_context, User);
+        if (!EsGestion && !ig) return RedirectToAction("AccesoDenegado", "Account");
+        ViewBag.SoloLectura = !EsGestion;
         var a = anio ?? DateTime.Now.Year;
-        await NumerarAsync(a);
+        if (EsGestion) await NumerarAsync(a);
         var filas = await FilasAsync(a);
         if (descargar)
         {
@@ -110,6 +117,7 @@ public class RegistrosController : Controller
     public async Task<IActionResult> Antecedentes(int cursoId, bool descargar = false)
     {
         if (!Acceso.EsPersonal(User)) return RedirectToAction("AccesoDenegado", "Account");
+        if (Acceso.SoloInspectoria(User) && !await Acceso.EsInspectorGeneralAsync(_context, User)) return RedirectToAction("AccesoDenegado", "Account");
         if (CursosController.SoloDocente(User))
         {
             var mios = await CursosController.CursosDelProfesorAsync(_context, UsuarioId());
@@ -231,7 +239,7 @@ public class RegistrosController : Controller
         if (e == null || e.FechaBaja == null) return NotFound();
         var yo = UsuarioId();
         var esApoderado = await _context.EstudiantesApoderados.AnyAsync(x => x.EstudianteId == id && x.Apoderado != null && x.Apoderado.UsuarioId == yo);
-        if (!EsGestion && !esApoderado) return RedirectToAction("AccesoDenegado", "Account");
+        if (!EsGestion && !esApoderado && !await Acceso.EsInspectorGeneralAsync(_context, User)) return RedirectToAction("AccesoDenegado", "Account");
         var col = await _context.Colegios.AsNoTracking().FirstAsync(c => c.Id == e.ColegioId);
         ViewBag.Colegio = col;
         ViewBag.Director = await _context.Usuarios.AsNoTracking().Where(u => u.ColegioId == e.ColegioId && u.Activo && u.Rol == RolUsuario.Director).Select(u => u.Nombre + " " + u.Apellido).FirstOrDefaultAsync();
@@ -266,7 +274,7 @@ public class RegistrosController : Controller
     [HttpGet]
     public async Task<IActionResult> Ausencias()
     {
-        if (!await SigueAusenciasAsync()) return RedirectToAction("AccesoDenegado", "Account");
+        if (!await VeAusenciasAsync()) return RedirectToAction("AccesoDenegado", "Account");
         var cont = await AusenciasContinuasAsync(_context, 15);
         var abiertos = await _context.SeguimientosAusencia.AsNoTracking().Where(s => s.CerradoUtc == null).ToListAsync();
         var ids = cont.Keys.Concat(abiertos.Select(s => s.EstudianteId)).Distinct().ToList();
@@ -278,6 +286,8 @@ public class RegistrosController : Controller
             var s = abiertos.Where(a => a.EstudianteId == i).OrderByDescending(a => a.Id).FirstOrDefault();
             return new AusenteVm(i, info[i].N, info[i].C, c.Item1, c.Item1 > 0 ? c.Item2 : s?.DesdeFecha ?? c.Item2, s);
         }).OrderByDescending(a => a.Dias).ToList();
+        ViewBag.VeMatricula = EsGestion || await Acceso.EsInspectorGeneralAsync(_context, User);
+        ViewBag.PuedeSeguir = await SigueAusenciasAsync();
         return View(l);
     }
 
@@ -315,7 +325,7 @@ public class RegistrosController : Controller
     [HttpGet]
     public async Task<IActionResult> Seguimiento(int id)
     {
-        if (!await SigueAusenciasAsync()) return RedirectToAction("AccesoDenegado", "Account");
+        if (!await VeAusenciasAsync()) return RedirectToAction("AccesoDenegado", "Account");
         var s = await _context.SeguimientosAusencia.FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
         // Si la ausencia continua empezó antes de abrir el seguimiento, los plazos se cuentan desde su primer día
@@ -332,6 +342,7 @@ public class RegistrosController : Controller
         ViewBag.DomicilioAlumno = e.Direccion;
         ViewBag.Dias = (await AusenciasContinuasAsync(_context, 1)).TryGetValue(s.EstudianteId, out var d) ? d.Dias : 0;
         ViewBag.EsDireccion = EsDireccion;
+        ViewBag.PuedeSeguir = await SigueAusenciasAsync();
         return View(s);
     }
 
@@ -365,7 +376,7 @@ public class RegistrosController : Controller
     [HttpGet]
     public async Task<IActionResult> GestionRespaldo(int id)
     {
-        if (!await SigueAusenciasAsync()) return RedirectToAction("AccesoDenegado", "Account");
+        if (!await VeAusenciasAsync()) return RedirectToAction("AccesoDenegado", "Account");
         var g = await _context.GestionesAusencia.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (g?.RespaldoRuta == null || ArchivosAula.Ruta(_env, g.RespaldoRuta) is not string abs) return NotFound();
         return PhysicalFile(abs, ArchivosAula.Tipo(g.RespaldoNombre ?? abs), g.RespaldoNombre);

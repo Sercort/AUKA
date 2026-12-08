@@ -1,20 +1,24 @@
 ﻿@* Auka.Web/Views/Shared/_LibroTabs.cshtml — pestañas del libro de clases de un curso.
    Uso: @await Html.PartialAsync("_LibroTabs", (cursoId, "nomina"))  ·  activa: nomina, asistencia, notas, hoja, leccionario, retiros, final *@
 @model (int CursoId, string Activa)
+@inject Auka.Infrastructure.Data.ApplicationDbContext Db
 @{
     var id = Model.CursoId;
     var veAsistencia = !User.IsInRole("Inspector");
-    var veNotas = true;
+    // Inspectoría no ve notas ni situación final; el inspector/a general sí ve leccionario y antecedentes (para controlar), el de patio no.
+    var soloInsp = Auka.Web.Services.Acceso.SoloInspectoria(User);
+    var veNotas = !soloInsp;
+    var veControl = !soloInsp || await Auka.Web.Services.Acceso.EsInspectorGeneralAsync(Db, User);
     var tabs = new List<(string Clave, string Texto, string Url, bool Ver)>
     {
         ("nomina", "👥 Nómina", $"/Libro/Nomina?cursoId={id}", true),
         ("asistencia", "✅ Asistencia", $"/Asistencia/Curso/{id}", veAsistencia),
         ("notas", "📊 Notas", $"/Notas/Libro?cursoId={id}", veNotas),
         ("hoja", "📒 Hoja de vida", $"/Libro/HojaVida?cursoId={id}", true),
-        ("leccionario", "📝 Leccionario", $"/Libro/Leccionario?cursoId={id}", true),
+        ("leccionario", "📝 Leccionario", $"/Libro/Leccionario?cursoId={id}", veControl),
         ("retiros", "🚪 Retiros", $"/Libro/Retiros?cursoId={id}", true),
-        ("final", "🎓 Situación final", $"/SituacionFinal?cursoId={id}", true),
-        ("antecedentes", "📋 Antecedentes", $"/Registros/Antecedentes?cursoId={id}", true),
+        ("final", "🎓 Situación final", $"/SituacionFinal?cursoId={id}", veNotas),
+        ("antecedentes", "📋 Antecedentes", $"/Registros/Antecedentes?cursoId={id}", veControl),
         ("mensual", "📅 Control mensual", $"/Registros/Mensual?cursoId={id}", veAsistencia),
     };
 }

@@ -32,7 +32,7 @@
         @if (Model.NeeAcreditada) { <div class="col-12"><b>Acompañamiento (NEE/TEA acreditada):</b> @Model.ProfesionalApoyo</div> }
         <div class="col-12"><b>Motivos y antecedentes:</b><div style="white-space:pre-line">@Model.Motivos</div></div>
         <div class="col-12"><b>Resultado:</b> @RevisionController.ResultadoTexto(Model.Resultado)@(Model.Descripcion != null ? ". " + Model.Descripcion : "")</div>
-        @foreach (var h in hallazgos) { <div class="col-12">• @RevisionController.CategoriaTexto(h.Categoria): @h.Cantidad @(h.Descripcion)</div> }
+        @foreach (var h in hallazgos) { <div class="col-12">• @(h.Descripcion ?? RevisionController.CategoriaTexto(h.Categoria)): @h.Cantidad</div> }
         @if (Model.ApoderadoAvisadoUtc != null) { <div class="col-md-6"><b>Aviso al apoderado/a:</b> @F(Model.ApoderadoAvisadoUtc)</div> }
         @if (Model.DenunciaInstitucion != null) { <div class="col-md-6"><b>Denuncia:</b> @Model.DenunciaInstitucion · @F(Model.DenunciaUtc) @Model.DenunciaDetalle</div> }
         @if (Model.Resultado == ResultadoRevision.Negativa) { <div class="col-12"><b>Después de la negativa:</b> @RevisionController.CaminoTexto(Model.Camino)@(Model.OtroAdulto != null ? ". Adulto autorizado por el apoderado/a: " + Model.OtroAdulto : "")@(Model.InformadoOlnUtc != null ? ". Informado a la Oficina Local de la Niñez: " + F(Model.InformadoOlnUtc) : "")</div> }
@@ -55,7 +55,13 @@
         <div class="rv-b" data-r="2 3"><div class="form-check"><input class="form-check-input" type="checkbox" name="apoderadoAvisado" value="true" id="ap" /><label class="form-check-label" for="ap">Avisé de inmediato al apoderado/a</label></div></div>
         <div class="rv-b row g-2" data-r="2">
             <div class="col-12 small text-muted">El alumno/a espera acompañado, fuera de la sala y sin exposición; no se le pide declarar. Los objetos se custodian sin manipularlos.</div>
-            @foreach (var c in Enum.GetValues<CategoriaHallazgo>()) { <div class="col-md-4"><label class="form-label small" for="k@((int)c)">@RevisionController.CategoriaTexto(c)</label><input id="k@((int)c)" type="number" min="0" max="50" name="cantidad" value="0" class="form-control form-control-sm" /></div> }
+            <div class="col-12 rv-hz" data-max="50">
+            <div class="small text-muted mb-1">Escribe con tus palabras qué se encontró y cuántos. No hay categorías fijas: el Ministerio aún no las publica.</div>
+            <div class="rv-hz-filas">
+                <div class="row g-2 mb-1"><div class="col-8"><input name="que" class="form-control form-control-sm" maxlength="300" placeholder="Qué se encontró" aria-label="Qué se encontró" /></div><div class="col-4"><input name="cantidad" type="number" min="1" max="50" value="1" class="form-control form-control-sm" aria-label="Cantidad" /></div></div>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="var f=this.previousElementSibling,r=f.firstElementChild.cloneNode(true);r.querySelectorAll('input').forEach(function(i){i.value=i.type=='number'?1:''});if(f.children.length<20)f.appendChild(r)">+ Otro elemento</button>
+        </div>
             <div class="col-md-4"><label class="form-label small" for="in">Se denunció a</label><select id="in" name="institucion" class="form-select form-select-sm"><option value="">—</option><option>Carabineros</option><option>PDI</option></select></div>
             <div class="col-md-8"><label class="form-label small" for="dd">N° de parte o detalle</label><input id="dd" name="denunciaDetalle" class="form-control form-control-sm" maxlength="500" /></div>
         </div>

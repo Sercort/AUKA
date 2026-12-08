@@ -1,0 +1,56 @@
+@* Auka.Web/Views/Salidas/Familia.cshtml — el apoderado/a autoriza (o no) las salidas pedagógicas de sus pupilos/as *@
+@model List<Auka.Web.Controllers.SalidasController.FilaFamilia>
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Salidas pedagógicas";
+    var hoy = AsistenciaController.Hoy;
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    var pendientes = Model.Where(f => f.S.Estado == EstadoSalida.Aprobada && f.S.PlazoRespuesta >= hoy && f.S.Fecha >= hoy).ToList();
+    var resto = Model.Except(pendientes).OrderByDescending(f => f.S.Fecha).ToList();
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#065f46,#10b981 60%,#a7f3d0)">
+    <div class="ico">🚌</div>
+    <div class="txt"><h2>Salidas pedagógicas</h2><p>Actividades fuera del colegio. Tu respuesta aquí reemplaza la autorización en papel. Si no autorizas, tu pupilo/a se queda en el colegio con una actividad.</p></div>
+</div>
+@if (Model.Count == 0) { <div class="au-card p-3 text-muted">No hay salidas pedagógicas por ahora.</div> }
+@foreach (var f in pendientes)
+{
+    var s = f.S;
+    <div class="au-card p-3 mb-3" style="border-left:4px solid @(f.A.Respuesta == RespuestaSalida.Pendiente ? "#f59e0b" : "#10b981")">
+        <div class="d-flex flex-wrap gap-2 align-items-center"><h5 class="fw-bold m-0">@s.Titulo</h5><span class="text-muted">· @f.Alumno</span>
+            <span class="ms-auto au-chip @(f.A.Respuesta == RespuestaSalida.Autoriza ? "verde" : f.A.Respuesta == RespuestaSalida.NoAutoriza ? "coral" : "sol")">@(f.A.Respuesta switch { RespuestaSalida.Autoriza => "Autorizaste", RespuestaSalida.NoAutoriza => "No autorizaste", _ => "Falta tu respuesta" })</span></div>
+        <div class="row g-1 small mt-2">
+            <div class="col-md-6"><b>Cuándo:</b> @s.Fecha.ToString("dddd d 'de' MMMM", cl), de @s.HoraSalida.ToString(@"hh\:mm") a @s.HoraRegreso.ToString(@"hh\:mm")</div>
+            <div class="col-md-6"><b>Dónde:</b> @s.Lugar@(s.Direccion != null ? ", " + s.Direccion : "")</div>
+            <div class="col-12"><b>Para qué:</b> @s.Objetivo</div>
+            <div class="col-12"><b>Qué harán:</b> @s.Actividad</div>
+            <div class="col-md-6"><b>Transporte:</b> @s.Transporte@(s.TransporteDetalle != null ? " · " + s.TransporteDetalle : "")</div>
+            <div class="col-md-6"><b>Costo:</b> @(s.Costo ?? "Sin costo")</div>
+            <div class="col-12"><b>Van a cargo:</b> @s.Acompanantes</div>
+            @if (s.QueLlevar != null) { <div class="col-12"><b>Llevar:</b> @s.QueLlevar</div> }
+            <div class="col-12"><b>Profesor/a responsable:</b> @f.Profesor</div>
+        </div>
+        <form method="post" action="/Salidas/Responder" class="mt-3">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@f.A.Id" />
+            <input name="comentario" class="form-control form-control-sm mb-2" maxlength="500" placeholder="Comentario para el profesor/a (opcional): alergias, medicamentos, quién lo retira…" aria-label="Comentario" value="@(f.A.PapelRuta == null ? f.A.Comentario : "")" />
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <button class="btn btn-success" name="respuesta" value="1">✅ Autorizo</button>
+                <button class="btn btn-outline-danger" name="respuesta" value="2">No autorizo</button>
+                <span class="small text-muted">Puedes cambiar tu respuesta hasta el @s.PlazoRespuesta.ToString("dd-MM-yyyy").</span>
+            </div>
+        </form>
+    </div>
+}
+@if (resto.Count > 0)
+{
+    <h6 class="fw-bold mt-3">Anteriores</h6>
+    @foreach (var f in resto)
+    {
+        <div class="au-card p-2 mb-2 small"><b>@f.S.Titulo</b> · @f.Alumno · @f.S.Fecha.ToString("dd-MM-yyyy") · @f.S.Lugar ·
+            @(f.S.Estado == EstadoSalida.Cancelada ? "Cancelada" : f.A.Respuesta switch { RespuestaSalida.Autoriza => "Autorizaste", RespuestaSalida.NoAutoriza => "No autorizaste", _ => "Sin respuesta" })
+            @if (f.A.RespondidoUtc != null) { <span class="text-muted">(@HoraChile.Texto(f.A.RespondidoUtc.Value))</span> }</div>
+    }
+}

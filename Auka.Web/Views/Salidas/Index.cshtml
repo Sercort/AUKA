@@ -1,0 +1,46 @@
+@* Auka.Web/Views/Salidas/Index.cshtml — salidas pedagógicas: las mías, las por revisar (UTP) y las aprobadas (inspectoría) *@
+@model List<Auka.Web.Controllers.SalidasController.FilaSalida>
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@{
+    ViewData["Title"] = "Salidas pedagógicas";
+    bool esUtp = ViewBag.EsUtp == true, esInsp = ViewBag.EsInspector == true;
+    var hoy = AsistenciaController.Hoy;
+    var porRevisar = Model.Where(f => f.S.Estado == EstadoSalida.EnRevision).OrderBy(f => f.S.Fecha).ToList();
+    var proximas = Model.Where(f => f.S.Estado == EstadoSalida.Aprobada && f.S.Fecha >= hoy).OrderBy(f => f.S.Fecha).ThenBy(f => f.S.HoraSalida).ToList();
+    var trabajo = Model.Where(f => f.S.Estado is EstadoSalida.Borrador or EstadoSalida.Devuelta).OrderBy(f => f.S.Fecha).ToList();
+    var otras = Model.Except(porRevisar).Except(proximas).Except(trabajo).ToList();
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#065f46,#10b981 60%,#a7f3d0)">
+    <div class="ico">🚌</div>
+    <div class="txt"><h2>Salidas pedagógicas</h2><p>Actividades fuera del colegio. El profesor/a la arma, UTP la aprueba y les llega a los apoderados/as para que autoricen en AUKA. Sin autorización, el alumno/a se queda en el colegio con una actividad.</p></div>
+    @if (ViewBag.PuedeCrear == true) { <div class="acc"><a href="/Salidas/Nueva">➕ Nueva salida</a></div> }
+</div>
+@{
+    void Lista(string titulo, List<SalidasController.FilaSalida> l, string vacio)
+    {
+        <h5 class="fw-bold mt-3">@titulo (@l.Count)</h5>
+        if (l.Count == 0) { <div class="au-card p-3 text-muted mb-2">@vacio</div> }
+        foreach (var f in l)
+        {
+            <a href="/Salidas/Ver/@f.S.Id" class="au-card p-3 mb-2 d-block text-decoration-none" style="color:inherit">
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <b>@f.S.Titulo</b><span class="text-muted">· @f.Cursos</span>
+                    <span class="ms-auto au-chip @SalidasController.EstadoColor(f.S.Estado)">@SalidasController.EstadoTexto(f.S.Estado)</span>
+                </div>
+                <div class="small">@f.S.Fecha.ToString("dddd d 'de' MMMM", new System.Globalization.CultureInfo("es-CL")) · @f.S.HoraSalida.ToString(@"hh\:mm") a @f.S.HoraRegreso.ToString(@"hh\:mm") · @f.S.Lugar · @f.Profesor</div>
+                @if (f.S.Estado == EstadoSalida.Aprobada)
+                {
+                    <div class="small mt-1">✅ @f.Autorizan autorizan · ❌ @f.NoAutorizan no · ⏳ @f.Pendientes sin responder <span class="text-muted">(de @f.Alumnos)</span></div>
+                }
+            </a>
+        }
+    }
+}
+@if (esUtp) { Lista("🔎 Por revisar", porRevisar, "No hay salidas esperando tu revisión."); }
+@{ Lista("🚌 Próximas aprobadas", proximas, esInsp ? "No hay salidas aprobadas próximas." : "No hay salidas aprobadas próximas."); }
+@if (!esInsp || esUtp) { Lista("✏️ Borradores y devueltas", trabajo, "Nada en preparación."); }
+@if (!esUtp && !esInsp && porRevisar.Count > 0) { Lista("⏳ Esperando a UTP", porRevisar, ""); }
+@{ Lista("🕓 Anteriores y canceladas", otras, "Aún no hay salidas anteriores."); }

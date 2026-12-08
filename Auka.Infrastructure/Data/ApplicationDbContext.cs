@@ -99,6 +99,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<HallazgoRevision> HallazgosRevision { get; set; } = null!;
     public DbSet<RegistroCambio> RegistrosCambio { get; set; } = null!;
     public DbSet<SalidaCurso> SalidasCurso { get; set; } = null!;
+    public DbSet<SalidaPedagogica> SalidasPedagogicas { get; set; } = null!;
+    public DbSet<SalidaPedagogicaCurso> SalidasPedagogicasCursos { get; set; } = null!;
+    public DbSet<AutorizacionSalida> AutorizacionesSalida { get; set; } = null!;
+    public DbSet<SolicitudCitacion> SolicitudesCitacion { get; set; } = null!;
     public DbSet<SeguimientoAusencia> SeguimientosAusencia { get; set; } = null!;
     public DbSet<GestionAusencia> GestionesAusencia { get; set; } = null!;
     public DbSet<ApoyoRegistrado> ApoyosRegistrados { get; set; } = null!;
@@ -427,6 +431,22 @@ public class ApplicationDbContext : DbContext
             e.Property(x => x.Cambios).HasMaxLength(4000); e.Property(x => x.Motivo).HasMaxLength(300);
         });
         modelBuilder.Entity<SalidaCurso>(e => { e.ToTable("SalidasCurso"); e.HasIndex(x => x.Fecha); e.Property(x => x.ACargo).HasMaxLength(150); e.Property(x => x.Destino).HasMaxLength(200); e.Property(x => x.Observaciones).HasMaxLength(500); });
+        modelBuilder.Entity<SalidaPedagogica>(e =>
+        {
+            e.ToTable("SalidasPedagogicas"); e.HasIndex(x => new { x.ColegioId, x.Fecha }); e.HasIndex(x => x.Estado);
+            e.Property(x => x.Titulo).HasMaxLength(150); e.Property(x => x.Asignatura).HasMaxLength(100); e.Property(x => x.Objetivo).HasMaxLength(1000);
+            e.Property(x => x.Actividad).HasMaxLength(2000); e.Property(x => x.Lugar).HasMaxLength(200); e.Property(x => x.Direccion).HasMaxLength(250);
+            e.Property(x => x.Transporte).HasMaxLength(100); e.Property(x => x.TransporteDetalle).HasMaxLength(300); e.Property(x => x.Acompanantes).HasMaxLength(1000);
+            e.Property(x => x.Costo).HasMaxLength(150); e.Property(x => x.QueLlevar).HasMaxLength(500); e.Property(x => x.ActividadQuienesQuedan).HasMaxLength(1000);
+            e.Property(x => x.Observaciones).HasMaxLength(1000);
+        });
+        modelBuilder.Entity<SalidaPedagogicaCurso>(e => { e.ToTable("SalidasPedagogicasCursos"); e.HasIndex(x => new { x.SalidaId, x.CursoId }).IsUnique(); });
+        modelBuilder.Entity<AutorizacionSalida>(e =>
+        {
+            e.ToTable("AutorizacionesSalida"); e.HasIndex(x => new { x.SalidaId, x.EstudianteId }).IsUnique(); e.HasIndex(x => x.EstudianteId);
+            e.Property(x => x.Comentario).HasMaxLength(500); e.Property(x => x.PapelRuta).HasMaxLength(300); e.Property(x => x.PapelNombre).HasMaxLength(200);
+        });
+        modelBuilder.Entity<SolicitudCitacion>(e => { e.ToTable("SolicitudesCitacion"); e.HasIndex(x => new { x.ColegioId, x.AtendidaUtc }); e.Property(x => x.Motivo).HasMaxLength(1000); e.Property(x => x.Resultado).HasMaxLength(300); });
         modelBuilder.Entity<SeguimientoAusencia>(e => { e.ToTable("SeguimientosAusencia"); e.HasIndex(x => x.EstudianteId); e.Property(x => x.Estado).HasMaxLength(40); e.Property(x => x.Informe).HasMaxLength(4000); });
         modelBuilder.Entity<GestionAusencia>(e => { e.ToTable("GestionesAusencia"); e.HasIndex(x => x.SeguimientoId); e.Property(x => x.Tipo).HasMaxLength(30); e.Property(x => x.MedioUsado).HasMaxLength(200); e.Property(x => x.Resultado).HasMaxLength(1000); e.Property(x => x.RespaldoRuta).HasMaxLength(300); e.Property(x => x.RespaldoNombre).HasMaxLength(200); });
         modelBuilder.Entity<HallazgoRevision>(e => { e.ToTable("HallazgosRevision"); e.HasIndex(x => x.Utc); e.Property(x => x.Descripcion).HasMaxLength(500); });
@@ -500,7 +520,7 @@ public class ApplicationDbContext : DbContext
     private static readonly HashSet<string> Auditadas = new()
     {
         nameof(Estudiante), nameof(MatriculaAnual), nameof(EstudianteApoderado), nameof(Apoderado), nameof(Curso),
-        nameof(Asistencia), nameof(AtrasoLlegada), nameof(RetiroEstudiante), nameof(AutorizadoRetiro), nameof(SalidaCurso),
+        nameof(Asistencia), nameof(AtrasoLlegada), nameof(RetiroEstudiante), nameof(AutorizadoRetiro), nameof(SalidaCurso), nameof(SalidaPedagogica), nameof(AutorizacionSalida),
         nameof(Anotacion), nameof(RegistroLeccionario), nameof(Calificacion), nameof(Evaluacion)
     };
 

@@ -1,11 +1,11 @@
 @* Auka.Web/Views/Revision/Reporte.cshtml — reporte semestral para la Seremi (Res. Ex. 808, IV.4) *@
 @{
     ViewData["Title"] = "Reporte semestral de revisiones";
-    var filas = (List<(string Categoria, int N)>)ViewBag.Filas;
+    var filas = (List<(string Fecha, string Tipo, string Que, int N)>)ViewBag.Filas;
     int a = ViewBag.Anio, s = ViewBag.Semestre;
 }
 <div class="au-head" style="background:linear-gradient(120deg,#0f766e,#14b8a6 60%,#99f6e4)">
-    <div class="ico">📊</div><div class="txt"><h2>Reporte semestral para la Seremi</h2><p>Número de registros (generales y excepcionales) y armas o elementos de riesgo detectados, por categoría.</p></div>
+    <div class="ico">📊</div><div class="txt"><h2>Reporte semestral para la Seremi</h2><p>Número de registros (generales y excepcionales) y cantidad de armas o elementos prohibidos o de riesgo detectados, tal como los registró el personal.</p></div>
     <div class="acc"><a href="/Revision">‹ Revisión de mochilas</a></div>
 </div>
 <form method="get" class="d-flex gap-2 mb-3">
@@ -18,6 +18,18 @@
     <table class="table table-sm m-0">
         <tr><th>Registros de revisión general</th><td class="text-end">@ViewBag.Generales</td></tr>
         <tr><th>Registros de revisión excepcional</th><td class="text-end">@ViewBag.Excepcionales</td></tr>
-        @foreach (var f in filas) { <tr><td>@f.Categoria</td><td class="text-end">@f.N</td></tr> }
+        <tr><th>Armas o elementos prohibidos o de riesgo detectados</th><td class="text-end">@ViewBag.Total</td></tr>
     </table>
+</div>
+<div class="au-card p-3 mt-3">
+    <h6 class="fw-bold">Detalle de lo encontrado</h6>
+    @if (filas.Count == 0) { <div class="small text-muted">No se encontró nada en este semestre.</div> }
+    else
+    {
+        <div class="table-responsive"><table class="table table-sm m-0">
+            <thead><tr><th>Fecha</th><th>Revisión</th><th>Qué se encontró</th><th class="text-end">Cantidad</th></tr></thead>
+            @foreach (var f in filas) { <tr><td>@f.Fecha</td><td>@f.Tipo</td><td>@f.Que</td><td class="text-end">@f.N</td></tr> }
+        </table></div>
+    }
+    <div class="small text-muted mt-2">La circular (Res. Ex. 808, IV.4) dice que las categorías las fijará el Ministerio. Cuando las publique, se agregan aquí.</div>
 </div>

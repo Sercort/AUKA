@@ -34,10 +34,14 @@ public class CitacionFormalController : Controller
     public static string Cuando(Citacion c) => c.Fecha.ToString("dddd d 'de' MMMM", Cl) + (c.Hora.HasValue ? " a las " + c.Hora.Value.ToString("HH:mm") : "")
         + (string.IsNullOrEmpty(c.Lugar) ? "" : ", en " + c.Lugar);
 
-    /// <summary>¿Puede citar al apoderado/a de este alumno/a? Dirección, UTP, inspectoría, o un profesor/a del curso (jefe o de asignatura).</summary>
+    /// <summary>
+    /// ¿Puede citar al apoderado/a de este alumno/a? Dirección, UTP, inspector/a general, o un profesor/a del curso (jefe o de asignatura).
+    /// El inspector/a de patio no cita: le avisa al inspector/a general con el motivo (SolicitudCitacion).
+    /// </summary>
     public static async Task<bool> PuedeCitarAsync(ApplicationDbContext db, ClaimsPrincipal u, int estudianteId)
     {
-        if (u.IsInRole("SuperAdmin") || u.IsInRole("Director") || u.IsInRole("UTP") || u.IsInRole("Inspector")) return true;
+        if (u.IsInRole("SuperAdmin") || u.IsInRole("Director") || u.IsInRole("UTP")) return true;
+        if (u.IsInRole("Inspector") && await Auka.Web.Services.Acceso.EsInspectorGeneralAsync(db, u)) return true;
         if (!u.IsInRole("Docente")) return false;
         _ = int.TryParse(u.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var yo);
         var cursoId = await db.Estudiantes.AsNoTracking().Where(e => e.Id == estudianteId).Select(e => (int?)e.CursoId).FirstOrDefaultAsync();
@@ -60,14 +64,80 @@ public class CitacionFormalController : Controller
         catch { /* el aviso nunca impide guardar */ }
     }
 
-    private IActionResult AFicha(int estudianteId) => Redirect($"/Cursos/Ficha/{estudianteId}#citaciones");
+    private bool _volverLista;
+    private IActionResult AFicha(int estudianteId) => _volverLista ? RedirectToAction(nameof(Index)) : Redirect($"/Cursos/Ficha/{estudianteId}#citaciones");
+
+    /// <summary>Alumno/a elegido de la lista "Apellido, Nombre · Curso · RUT" (o solo el RUT).</summary>
+    private async Task<int?> AlumnoPorTextoAsync(string texto)
+    {
+        var rutTxt = texto.Split('·').Last().Trim();
+        if (!Auka.Web.Services.Rut.TryValidar(rutTxt, out var rut, out _)) return null;
+        var anio = AsistenciaController.Hoy.Year;
+        return (await _context.Estudiantes.AsNoTracking().Where(e => e.Usuario != null && e.Usuario.Activo && e.Curso != null && e.Curso.AnioAcademico == anio)
+                .Select(e => new { e.Id, e.Usuario!.Rut }).ToListAsync())
+            .Where(e => Auka.Web.Services.Rut.Normalizar(e.Rut) == rut).Select(e => (int?)e.Id).FirstOrDefault();
+    }
+
+    private async Task<List<OpcionVm>> AlumnosAsync()
+    {
+        var anio = AsistenciaController.Hoy.Year;
+        return await _context.Estudiantes.AsNoTracking()
+            .Where(e => e.Usuario != null && e.Usuario.Activo && e.Curso != null && e.Curso.AnioAcademico == anio)
+            .OrderBy(e => e.Usuario!.Apellido).Select(e => new OpcionVm(e.Id, e.Usuario!.Apellido + ", " + e.Usuario.Nombre + " · " + e.Curso!.Nombre + " " + e.Curso.Letra + " · " + e.Usuario.Rut))
+            .ToListAsync();
+    }
+
+    public sealed record FilaSolicitud(SolicitudCitacion S, string Alumno, string Curso, string Pidio);
+
+    /// <summary>El inspector/a de patio avisa al inspector/a general para que cite, con el motivo.</summary>
+    [Authorize(Roles = "Inspector")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Solicitar(string? alumno, string? motivo)
+    {
+        var id = string.IsNullOrWhiteSpace(alumno) ? null : await AlumnoPorTextoAsync(alumno);
+        motivo = (motivo ?? "").Trim();
+        if (id == null) { TempData["Error"] = "Elige al alumno/a de la lista (o escribe su RUT)."; return RedirectToAction(nameof(Index)); }
+        if (motivo.Length < 5) { TempData["Error"] = "Escribe el motivo: qué pasó y por qué crees que hay que citar."; return RedirectToAction(nameof(Index)); }
+        var s = new SolicitudCitacion { EstudianteId = id.Value, SolicitadaPorId = UsuarioId(), Motivo = motivo.Length > 1000 ? motivo[..1000] : motivo };
+        _context.SolicitudesCitacion.Add(s);
+        await _context.SaveChangesAsync();
+        var generales = await _context.Usuarios.AsNoTracking().Where(u => u.Activo && u.EsInspectorGeneral).Select(u => u.Id).ToListAsync();
+        var alumnoN = await _context.Estudiantes.AsNoTracking().Where(e => e.Id == id).Select(e => e.Usuario!.Nombre + " " + e.Usuario.Apellido).FirstOrDefaultAsync();
+        if (generales.Count > 0)
+            try { await _notif.NotificarAsync(generales, "📅 Te piden citar a un apoderado/a", $"{User.Identity?.Name} pide citar al apoderado/a de {alumnoN}. Motivo: {s.Motivo}", "/CitacionFormal"); }
+            catch { /* el aviso nunca impide guardar */ }
+        TempData["SuccessMessage"] = generales.Count > 0 ? "Aviso enviado al inspector/a general. Él o ella decide y cita." : "Aviso guardado. Ojo: el colegio aún no tiene inspector/a general designado (Personal → ⭐ Hacer General).";
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>El inspector/a general (o dirección) cierra un aviso sin citar, dejando el motivo.</summary>
+    [Authorize(Roles = RolesCitan)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CerrarSolicitud(int id, string? nota)
+    {
+        if (!Supervisa && !await Auka.Web.Services.Acceso.EsInspectorGeneralAsync(_context, User)) return RedirectToAction("AccesoDenegado", "Account");
+        var s = await _context.SolicitudesCitacion.FirstOrDefaultAsync(x => x.Id == id && x.AtendidaUtc == null);
+        if (s == null) return RedirectToAction(nameof(Index));
+        nota = (nota ?? "").Trim();
+        if (nota.Length < 3) { TempData["Error"] = "Escribe por qué no se cita (por ejemplo: se conversó con el alumno/a)."; return RedirectToAction(nameof(Index)); }
+        s.AtendidaUtc = DateTime.UtcNow; s.AtendidaPorId = UsuarioId(); s.Resultado = "Sin citación: " + (nota.Length > 280 ? nota[..280] : nota);
+        await _context.SaveChangesAsync();
+        TempData["SuccessMessage"] = "Aviso cerrado sin citación.";
+        return RedirectToAction(nameof(Index));
+    }
 
     // ================================================================ Personal del colegio
     [Authorize(Roles = RolesCitan)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Crear(int estudianteId, DateOnly fecha, TimeOnly? hora, string? lugar, string? motivo)
+    public async Task<IActionResult> Crear(int estudianteId, DateOnly fecha, TimeOnly? hora, string? lugar, string? motivo, string? alumno, int? solicitudId, string? volver)
     {
+        // Desde la lista de citaciones se elige al alumno/a escribiendo su nombre (termina en el RUT)
+        if (estudianteId == 0 && !string.IsNullOrWhiteSpace(alumno)) estudianteId = await AlumnoPorTextoAsync(alumno) ?? 0;
+        if (volver == "lista") _volverLista = true;
+        if (estudianteId == 0) { TempData["Error"] = "Elige al alumno/a de la lista (o escribe su RUT)."; return RedirectToAction(nameof(Index)); }
         if (!await PuedeCitarAsync(_context, User, estudianteId)) return RedirectToAction("AccesoDenegado", "Account");
         var est = await _context.Estudiantes.AsNoTracking().Include(e => e.Usuario).FirstOrDefaultAsync(e => e.Id == estudianteId);
         if (est?.Usuario == null) return NotFound();
@@ -91,6 +161,11 @@ public class CitacionFormalController : Controller
             RecordatorioEnviado = fecha <= hoy.AddDays(1)
         };
         _context.Citaciones.Add(c);
+        if (solicitudId != null)
+        {
+            var sol = await _context.SolicitudesCitacion.FirstOrDefaultAsync(s => s.Id == solicitudId && s.EstudianteId == estudianteId && s.AtendidaUtc == null);
+            if (sol != null) { sol.AtendidaUtc = DateTime.UtcNow; sol.AtendidaPorId = UsuarioId(); sol.Resultado = "Citado"; }
+        }
         await _context.SaveChangesAsync();
         await AvisarApoderadosAsync(c, "📅 Citación obligatoria del colegio",
             $"{User.Identity?.Name} cita al apoderado/a de {est.Usuario.Nombre} {est.Usuario.Apellido} el {Cuando(c)}. Motivo: {c.Motivo}. Es obligatoria: confirma tu asistencia o propone otra fecha en AUKA.");
@@ -189,7 +264,9 @@ public class CitacionFormalController : Controller
     public async Task<IActionResult> Index()
     {
         var yo = UsuarioId();
-        var todas = Supervisa || User.IsInRole("Inspector");
+        var esGeneral = User.IsInRole("Inspector") && await Auka.Web.Services.Acceso.EsInspectorGeneralAsync(_context, User);
+        var esPatio = User.IsInRole("Inspector") && !esGeneral && !Supervisa && !User.IsInRole("Docente");
+        var todas = Supervisa || esGeneral;
         var q = _context.Citaciones.AsNoTracking().Where(c => c.Origen == Origen);
         if (!todas) q = q.Where(c => c.CreadaPorId == yo);
         var lista = await q.OrderByDescending(c => c.Fecha).ThenByDescending(c => c.Hora).Take(200).ToListAsync();
@@ -200,6 +277,24 @@ public class CitacionFormalController : Controller
             .ToDictionaryAsync(e => e.Id, e => (e.N, e.C));
         var nUsu = await _context.Usuarios.AsNoTracking().Where(u => usu.Contains(u.Id)).Select(u => new { u.Id, N = u.Nombre + " " + u.Apellido }).ToDictionaryAsync(u => u.Id, u => u.N);
         ViewBag.Todas = todas;
+        ViewBag.EsPatio = esPatio;
+        ViewBag.CitaDesdeLista = Supervisa || esGeneral;
+        ViewBag.VeReuniones = Supervisa || User.IsInRole("Docente");
+        if (Supervisa || esGeneral || esPatio)
+        {
+            ViewBag.Alumnos = await AlumnosAsync();
+            var sq = _context.SolicitudesCitacion.AsNoTracking().AsQueryable();
+            if (esPatio) sq = sq.Where(s => s.SolicitadaPorId == yo);
+            else sq = sq.Where(s => s.AtendidaUtc == null);
+            var sols = await sq.OrderByDescending(s => s.Utc).Take(60).ToListAsync();
+            var sEst = sols.Select(s => s.EstudianteId).Distinct().ToList();
+            var sUsu = sols.Select(s => s.SolicitadaPorId).Distinct().ToList();
+            var nE = await _context.Estudiantes.AsNoTracking().Where(e => sEst.Contains(e.Id) && e.Usuario != null)
+                .Select(e => new { e.Id, N = e.Usuario!.Apellido + ", " + e.Usuario.Nombre, C = e.Curso != null ? e.Curso.Nombre + " " + e.Curso.Letra : "" }).ToListAsync();
+            var nU = await _context.Usuarios.AsNoTracking().Where(u => sUsu.Contains(u.Id)).Select(u => new { u.Id, N = u.Nombre + " " + u.Apellido }).ToListAsync();
+            ViewBag.Solicitudes = sols.Select(s => new FilaSolicitud(s, nE.FirstOrDefault(x => x.Id == s.EstudianteId)?.N ?? "—", (nE.FirstOrDefault(x => x.Id == s.EstudianteId)?.C ?? "").Trim(),
+                nU.FirstOrDefault(x => x.Id == s.SolicitadaPorId)?.N ?? "—")).ToList();
+        }
         return View(lista.Select(c => new FilaCitacion(c, nEst.GetValueOrDefault(c.EstudianteId).N ?? "—", (nEst.GetValueOrDefault(c.EstudianteId).C ?? "").Trim(), nUsu.GetValueOrDefault(c.CreadaPorId, "—"))).ToList());
     }
 

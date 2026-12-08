@@ -1,0 +1,77 @@
+@* Auka.Web/Views/Inspectoria/Panel.cshtml — inicio de inspectoría (general y de patio): lo del día y sus accesos *@
+@model Auka.Web.Controllers.InspectoriaController.PanelVm
+@{
+    ViewData["Title"] = "Inspectoría";
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    var hoy = Auka.Web.Controllers.AsistenciaController.Hoy;
+    var h = DateTime.Now.Hour;
+    var saludo = h < 12 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches";
+}
+<style>
+    .ip-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+    .ip-kpi { display: flex; flex-direction: column; gap: .15rem; padding: 1rem 1.1rem; text-decoration: none; color: inherit; }
+    .ip-kpi b { font-size: 2rem; line-height: 1; }
+    .ip-kpi small { color: var(--a-mut, #64748b); font-weight: 700; }
+    .ip-kpi:hover { transform: translateY(-2px); transition: transform .15s; }
+    .ip-acc { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .7rem; }
+    .ip-acc a { display: flex; align-items: center; gap: .7rem; padding: .85rem 1rem; text-decoration: none; color: inherit; font-weight: 800; }
+    .ip-acc a span.e { font-size: 1.5rem; }
+    .ip-acc a small { display: block; font-weight: 500; color: var(--a-mut, #64748b); }
+</style>
+<div class="au-head" style="background:linear-gradient(120deg,#8a5200,#fb8500 60%,#ffb703)">
+    <div class="ico">🛡️</div>
+    <div class="txt"><h2>@saludo, @Model.Nombre</h2><p>@(Model.EsGeneral ? "Inspectoría general" : "Inspectoría") · @hoy.ToString("dddd d 'de' MMMM", cl). Disciplina, convivencia, asistencia y puntualidad.</p></div>
+</div>
+
+<div class="ip-kpis">
+    <a href="/Inspectoria/Atrasos" class="au-card ip-kpi"><small>🚪 Atrasos de hoy</small><b>@Model.Atrasos</b></a>
+    <a href="/Inspectoria/Retiros" class="au-card ip-kpi"><small>🚸 Retiros de hoy</small><b>@Model.Retiros</b></a>
+    <a href="/Inspectoria/Retiros" class="au-card ip-kpi"><small>📣 Avisos del titular</small><b>@Model.Avisos</b></a>
+    <a href="/Inspectoria/Retiros" class="au-card ip-kpi"><small>🚌 Cursos fuera hoy</small><b>@Model.SalidasCurso</b></a>
+    @if (Model.EsGeneral)
+    {
+        <a href="/CitacionFormal" class="au-card ip-kpi" style="@(Model.SolicitudesPendientes > 0 ? "border-left:4px solid #fb8500" : "")"><small>📨 Avisos para citar</small><b>@Model.SolicitudesPendientes</b></a>
+    }
+    else
+    {
+        <a href="/CitacionFormal" class="au-card ip-kpi"><small>📨 Mis avisos sin responder</small><b>@Model.MisSolicitudesPendientes</b></a>
+    }
+</div>
+
+@if (Model.Salidas.Count > 0)
+{
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">🚌 Salidas pedagógicas de esta semana</h5>
+        @foreach (var s in Model.Salidas)
+        {
+            <a href="/Salidas/Ver/@s.Id" class="d-flex flex-wrap gap-2 border-top py-2 small text-decoration-none" style="color:inherit">
+                <b>@(s.Fecha == hoy ? "HOY" : s.Fecha.ToString("ddd d", cl)) · @s.Hora.ToString(@"hh\:mm")</b><span>@s.Titulo · @s.Cursos · @s.Lugar</span>
+                <span class="ms-auto au-chip verde">@s.Autorizan autorizados</span>
+            </a>
+        }
+        <div class="small text-muted mt-1">El día de la salida, entra a la salida y toca “Registrar la salida”: salen solo los autorizados.</div>
+    </div>
+}
+
+@if (Model.EsGeneral && Model.CitacionesHoy.Count > 0)
+{
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">📅 Citaciones de hoy</h5>
+        @foreach (var c in Model.CitacionesHoy) { <div class="border-top py-1 small"><b>@c.Hora</b> · @c.Alumno · @c.Motivo</div> }
+    </div>
+}
+
+<div class="ip-acc">
+    <a href="/Inspectoria/Atrasos" class="au-card"><span class="e">🚪</span><span>Atrasos<small>Registrar a quien llega tarde</small></span></a>
+    <a href="/Inspectoria/Retiros" class="au-card"><span class="e">🚸</span><span>Retiros y salidas<small>Quién puede retirar, salida de cursos</small></span></a>
+    <a href="/Cursos" class="au-card"><span class="e">🏫</span><span>Cursos<small>Nómina, contactos y hoja de vida</small></span></a>
+    <a href="/Anotaciones" class="au-card"><span class="e">📒</span><span>Hoja de vida<small>Anotaciones de conducta</small></span></a>
+    <a href="/Ayuda" class="au-card"><span class="e">🫶</span><span>Convivencia<small>Pedidos de ayuda y señales</small></span></a>
+    <a href="/CitacionFormal" class="au-card"><span class="e">📅</span><span>Citaciones<small>@(Model.EsGeneral ? "Citar y ver avisos de inspectoría" : "Pedir una citación al inspector/a general")</small></span></a>
+    <a href="/Registros/Ausencias" class="au-card"><span class="e">🕒</span><span>Ausencias continuas<small>@(Model.EsGeneral ? "Seguimiento (Res. Ex. 432)" : "Alumnos/as que no vienen")</small></span></a>
+    @if (Model.EsGeneral) { <a href="/Registros/Matricula" class="au-card"><span class="e">📒</span><span>Registro de matrícula<small>Solo lectura</small></span></a> }
+    <a href="/Salidas" class="au-card"><span class="e">🚌</span><span>Salidas pedagógicas<small>Aprobadas y autorizados</small></span></a>
+    @if (Model.Mochilas) { <a href="/Revision" class="au-card"><span class="e">🎒</span><span>Revisión de mochilas<small>Si estás autorizado/a</small></span></a> }
+    <a href="/Horarios" class="au-card"><span class="e">🗓️</span><span>Horarios<small>Dónde está cada curso</small></span></a>
+    <a href="/Talleres" class="au-card"><span class="e">🌟</span><span>Clubes<small>Talleres extraprogramáticos</small></span></a>
+</div>

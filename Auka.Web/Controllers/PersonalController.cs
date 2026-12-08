@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Auka.Web.Controllers;
 
 [Authorize]
+[Auka.Web.Services.NoInspectoria]
 public class PersonalController : Controller
 {
     private readonly ApplicationDbContext _context;

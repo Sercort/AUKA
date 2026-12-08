@@ -26,6 +26,50 @@ public class InspectoriaController : Controller
     private int UsuarioId() { _ = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id); return id; }
     private int ColegioId() { _ = int.TryParse(User.FindFirst("ColegioId")?.Value, out var id); return id; }
 
+    public sealed record PanelVm(string Nombre, bool EsGeneral, int Atrasos, int Retiros, int Avisos, int SalidasCurso, int SolicitudesPendientes,
+        int MisSolicitudesPendientes, List<(int Id, string Titulo, DateOnly Fecha, TimeSpan Hora, string Lugar, string Cursos, int Autorizan)> Salidas,
+        List<(string Alumno, string Hora, string Motivo)> CitacionesHoy, bool Mochilas);
+
+    /// <summary>Inicio de inspectoría: lo del día (atrasos, retiros, salidas) y los accesos a su trabajo.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Panel()
+    {
+        if (!User.IsInRole("Inspector")) return RedirectToAction("Index", "Home");
+        var yo = UsuarioId();
+        var hoy = AsistenciaController.Hoy;
+        var f = AsistenciaController.DiaUtc(hoy);
+        var esGeneral = await Acceso.EsInspectorGeneralAsync(_context, User);
+        var nombre = await _context.Usuarios.AsNoTracking().Where(u => u.Id == yo).Select(u => u.Nombre + " " + u.Apellido).FirstOrDefaultAsync() ?? "";
+        var desde = f.AddHours(-16);
+        var retiros = (await _context.RetirosEstudiante.AsNoTracking().Where(r => r.FechaUtc >= desde).Select(r => r.FechaUtc).ToListAsync())
+            .Count(r => DateOnly.FromDateTime(HoraChile.ALocal(r)) == hoy);
+        var proximas = await _context.SalidasPedagogicas.AsNoTracking().Where(s => s.Estado == EstadoSalida.Aprobada && s.Fecha >= hoy && s.Fecha <= hoy.AddDays(7))
+            .OrderBy(s => s.Fecha).ThenBy(s => s.HoraSalida).Take(10).ToListAsync();
+        var ids = proximas.Select(s => s.Id).ToList();
+        var sc = await _context.SalidasPedagogicasCursos.AsNoTracking().Where(c => ids.Contains(c.SalidaId)).ToListAsync();
+        var cIds = sc.Select(c => c.CursoId).Distinct().ToList();
+        var nC = (await _context.Cursos.AsNoTracking().Where(c => cIds.Contains(c.Id)).Select(c => new { c.Id, c.Nombre, c.Letra }).ToListAsync()).ToDictionary(c => c.Id, c => (c.Nombre + " " + c.Letra).Trim());
+        var aut = await _context.AutorizacionesSalida.AsNoTracking().Where(a => ids.Contains(a.SalidaId) && a.Respuesta == RespuestaSalida.Autoriza).GroupBy(a => a.SalidaId).Select(g => new { g.Key, N = g.Count() }).ToListAsync();
+        var citHoy = new List<(string, string, string)>();
+        if (esGeneral)
+        {
+            var c = await _context.Citaciones.AsNoTracking().Where(x => x.Fecha == hoy && x.Estado != EstadoCitacion.Cancelada).OrderBy(x => x.Hora)
+                .Select(x => new { x.Hora, x.Motivo, N = _context.Estudiantes.Where(e => e.Id == x.EstudianteId).Select(e => e.Usuario!.Nombre + " " + e.Usuario.Apellido).FirstOrDefault() }).ToListAsync();
+            citHoy = c.Select(x => (x.N ?? "—", x.Hora?.ToString("HH:mm") ?? "", x.Motivo)).ToList();
+        }
+        var vm = new PanelVm(nombre, esGeneral,
+            await _context.AtrasosLlegada.AsNoTracking().CountAsync(a => a.Fecha == f), retiros,
+            await _context.AvisosRetiro.AsNoTracking().CountAsync(a => a.Fecha == hoy && !a.Anulado),
+            await _context.SalidasCurso.AsNoTracking().CountAsync(s => s.Fecha == hoy),
+            esGeneral ? await _context.SolicitudesCitacion.AsNoTracking().CountAsync(s => s.AtendidaUtc == null) : 0,
+            esGeneral ? 0 : await _context.SolicitudesCitacion.AsNoTracking().CountAsync(s => s.SolicitadaPorId == yo && s.AtendidaUtc == null),
+            proximas.Select(s => (s.Id, s.Titulo, s.Fecha, s.HoraSalida, s.Lugar, string.Join(", ", sc.Where(c => c.SalidaId == s.Id).Select(c => nC.GetValueOrDefault(c.CursoId, ""))),
+                aut.FirstOrDefault(a => a.Key == s.Id)?.N ?? 0)).ToList(),
+            citHoy,
+            await _context.Colegios.AsNoTracking().Where(c => c.Id == ColegioId()).Select(c => c.RevisionMochilasActiva).FirstOrDefaultAsync());
+        return View(vm);
+    }
+
     public sealed record FilaAtraso(int Id, int EstudianteId, string Nombre, string Curso, TimeSpan Hora, string Motivo, bool Justificado, int DiasMes);
 
     [HttpGet]
@@ -115,6 +159,8 @@ public class InspectoriaController : Controller
         var salidas = await _context.SalidasCurso.AsNoTracking().Where(s => s.Fecha == hoy).OrderBy(s => s.HoraSalida).ToListAsync();
         var cursosHoy = await _context.Cursos.AsNoTracking().Where(c => c.AnioAcademico == hoy.Year && c.Nombre != "Pacientes").Select(c => new { c.Id, c.Nombre, c.Letra }).ToListAsync();
         ViewBag.Cursos = cursosHoy.OrderBy(c => Niveles.Orden(c.Nombre)).ThenBy(c => c.Letra).Select(c => new OpcionVm(c.Id, (c.Nombre + " " + c.Letra).Trim())).ToList();
+        ViewBag.SalidasPed = await _context.SalidasPedagogicas.AsNoTracking().Where(s => s.Estado == EstadoSalida.Aprobada && s.Fecha == hoy)
+            .OrderBy(s => s.HoraSalida).Select(s => new OpcionVm(s.Id, s.HoraSalida.Hours.ToString("00") + ":" + s.HoraSalida.Minutes.ToString("00") + " · " + s.Titulo + " · " + s.Lugar)).ToListAsync();
         ViewBag.Salidas = salidas.Select(s => (S: s, Curso: cursosHoy.Where(c => c.Id == s.CursoId).Select(c => (c.Nombre + " " + c.Letra).Trim()).FirstOrDefault() ?? "")).ToList();
 
         // Alumno/a elegido: quién puede retirarlo hoy

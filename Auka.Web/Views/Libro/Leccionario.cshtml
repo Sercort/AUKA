@@ -12,7 +12,7 @@
 <div class="au-head" style="background:linear-gradient(120deg,#16325c,#2459b0 60%,#4a7fd6)">
     <div class="ico">📝</div>
     <div class="txt"><h2>Leccionario · @nombreCurso</h2><p>Lo que se vio en cada clase. Lo escribe el profesor/a de la clase; no es obligatorio, salvo que el colegio lo pida.</p></div>
-    <div class="acc"><a href="/Notas">📂 Todos los cursos</a></div>
+    <div class="acc"><a href="@(Auka.Web.Services.Acceso.SoloInspectoria(User) ? "/Cursos" : "/Notas")">📂 Todos los cursos</a></div>
 </div>
 
 @await Html.PartialAsync("_LibroTabs", (c.Id, "leccionario"))
