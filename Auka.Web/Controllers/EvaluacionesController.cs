@@ -32,6 +32,9 @@ public class EvaluacionesController : Controller
     public async Task<IActionResult> Index(int? cursoId)
     {
         var yo = UsuarioId();
+        // Una familia solo mira los cursos de su alumno/a o de sus hijos/as (otro cursoId se ignora)
+        if (cursoId.HasValue && !Auka.Web.Services.Acceso.EsPersonal(User)
+            && !(await Auka.Web.Services.Acceso.CursosDeLaFamiliaAsync(_context, User)).Contains(cursoId.Value)) cursoId = null;
         // Alumno/a o apoderado/a: directo a su curso
         if (!cursoId.HasValue && User.IsInRole("Estudiante"))
             cursoId = await _context.Estudiantes.Where(e => e.UsuarioId == yo).Select(e => (int?)e.CursoId).FirstOrDefaultAsync();
@@ -218,6 +221,9 @@ public class EvaluacionesController : Controller
     [HttpGet]
     public async Task<IActionResult> Exportar(int? cursoId)
     {
+        if (!Auka.Web.Services.Acceso.EsPersonal(User)
+            && (cursoId == null || !(await Auka.Web.Services.Acceso.CursosDeLaFamiliaAsync(_context, User)).Contains(cursoId.Value)))
+            return RedirectToAction("AccesoDenegado", "Account");
         var anio = DateTime.Now.Year;
         var q = _context.Evaluaciones.AsNoTracking().Include(e => e.Asignatura).Include(e => e.Curso).Include(e => e.Calificaciones)
             .Where(e => e.Curso != null && e.Curso.AnioAcademico == anio);

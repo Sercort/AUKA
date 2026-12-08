@@ -1,14 +1,16 @@
 @* Auka.Web/Views/Documentos/Colegio.cshtml — logo y datos del colegio para lo impreso (certificados, informes, actas) y plazo de los justificativos *@
 @model Auka.Application.Entities.Colegio
 @{
-    ViewData["Title"] = "Logo y datos para documentos";
+    ViewData["Title"] = "Logo, timbre y firma para documentos";
     bool puedeLogo = ViewBag.PuedeLogo == true;
+    bool esDirector = ViewBag.EsDirector == true;
+    DateTime? miFirma = ViewBag.MiFirma;
 }
 @if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
 @if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
 <div class="au-head" style="background:linear-gradient(120deg,#334155,#475569 60%,#94a3b8)">
     <div class="ico">🏫</div>
-    <div class="txt"><h2>Logo y datos para documentos</h2><p>Lo impreso (certificados, informes y actas) lleva solo el logo del colegio.</p></div>
+    <div class="txt"><h2>Logo, timbre y firma para documentos</h2><p>Lo impreso (certificados, informes y actas) lleva solo el logo del colegio.</p></div>
     <div class="acc"><a href="/Documentos">📄 Documentos del colegio</a></div>
 </div>
 <form method="post" enctype="multipart/form-data" class="au-card p-3" style="max-width:640px">
@@ -25,6 +27,19 @@
             @if (Model.LogoRuta != null) { <label class="small mt-1"><input type="checkbox" name="quitarLogo" value="true" /> Quitar el logo actual</label> }
         </div>
         <div class="mb-3">
+            <label class="form-label fw-bold" for="tb">Timbre del colegio (PNG con fondo transparente, hasta 1 MB)</label>
+            @if (Model.TimbreRuta != null) { <div class="mb-1"><img src="/Documentos/TimbreImagen?v=@Model.TimbreRuta.GetHashCode()" alt="Timbre del colegio" style="height:80px;object-fit:contain" /></div> }
+            <input id="tb" type="file" name="timbre" accept=".png,.jpg,.jpeg,.webp" class="form-control" />
+            @if (Model.TimbreRuta != null) { <label class="small mt-1"><input type="checkbox" name="quitarTimbre" value="true" /> Quitar el timbre actual</label> }
+            <small class="text-muted d-block">Va en los certificados, junto a la firma del director/a.</small>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-12"><label class="form-label fw-bold" for="dir">Dirección</label><input id="dir" name="direccion" value="@Model.Direccion" maxlength="200" class="form-control" /></div>
+            <div class="col-md-5"><label class="form-label fw-bold" for="tel">Teléfono</label><input id="tel" name="telefono" value="@Model.Telefono" maxlength="40" class="form-control" /></div>
+            <div class="col-md-7"><label class="form-label fw-bold" for="cor">Correo de contacto</label><input id="cor" type="email" name="correo" value="@Model.CorreoContacto" maxlength="120" class="form-control" /></div>
+            <div class="col-12"><small class="text-muted">Aparecen en el encabezado de los certificados.</small></div>
+        </div>
+        <div class="mb-3">
             <label class="form-label fw-bold" for="rbd">RBD del colegio</label>
             <input id="rbd" name="rbd" value="@Model.Rbd" maxlength="20" class="form-control" style="max-width:200px" placeholder="12345-6" />
             <small class="text-muted">Aparece en los certificados.</small>
@@ -37,3 +52,26 @@
     </div>
     <button class="btn btn-primary">Guardar</button>
 </form>
+
+<div class="au-card p-3 mt-3" style="max-width:640px" id="firma">
+    <h5 class="fw-bold">✍️ Firma del director/a para los certificados</h5>
+    @if (esDirector)
+    {
+        <p class="small text-muted mb-2">Tu firma es personal: solo tú puedes subirla o cambiarla. Firma con lápiz negro o azul sobre una hoja blanca, sácale una foto de cerca y súbela (PNG o JPG, hasta 1 MB). Nunca queda pública: solo aparece dentro de los certificados. Es una firma electrónica simple (Ley 19.799).</p>
+        @if (miFirma != null)
+        {
+            <div class="mb-2 p-2 rounded" style="background:#f8fafc;border:1px dashed #cbd5e1"><img src="/Documentos/MiFirmaImagen?v=@miFirma.Value.Ticks" alt="Tu firma" style="height:70px;max-width:260px;object-fit:contain" /></div>
+            <small class="text-muted d-block mb-2">Actualizada el @Auka.Web.Services.HoraChile.Texto(miFirma.Value)</small>
+        }
+        <form method="post" action="/Documentos/MiFirma" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center">
+            @Html.AntiForgeryToken()
+            <input type="file" name="firma" accept=".png,.jpg,.jpeg,.webp" class="form-control" style="max-width:320px" aria-label="Imagen de tu firma" />
+            <button class="btn btn-primary">@(miFirma != null ? "Cambiar mi firma" : "Subir mi firma")</button>
+            @if (miFirma != null) { <button name="quitar" value="true" class="btn btn-outline-danger" onclick="return confirm('¿Quitar tu firma? Los certificados nuevos saldrán sin firma.')">Quitar</button> }
+        </form>
+    }
+    else
+    {
+        <p class="small text-muted m-0">La firma la sube el propio director/a desde esta misma pantalla, porque es personal. Si no hay firma, el certificado sale con la línea para firmar a mano.</p>
+    }
+</div>

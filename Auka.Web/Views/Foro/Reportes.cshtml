@@ -1,0 +1,42 @@
+@* Auka.Web/Views/Foro/Reportes.cshtml — reportes del foro para Convivencia, dirección y el profesor/a jefe; palabras del filtro *@
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Reportes del foro";
+    var reps = (List<ForoController.ReporteVm>)ViewBag.Reportes;
+    bool filtro = ViewBag.PuedeFiltro == true;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#155e75,#0891b2 60%,#67e8f9)">
+    <div class="ico">🚩</div>
+    <div class="txt"><h2>Reportes del foro</h2><p>Lo que los alumnos/as reportaron. Revisa, oculta si corresponde y activa el protocolo de convivencia cuando haga falta.</p></div>
+    <div class="acc"><a href="/Foro">💬 Ir al foro</a></div>
+</div>
+<div class="au-card p-3 mb-3">
+    @if (reps.Count == 0) { <div class="text-muted">No hay reportes pendientes. 🎉</div> }
+    @foreach (var r in reps)
+    {
+        <div class="py-2 border-bottom">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="au-chip">@r.Curso</span><b>@r.Tema</b>
+                <small class="text-muted ms-auto">@HoraChile.Texto(r.R.CreadoUtc)</small>
+            </div>
+            <div class="small mt-1 p-2 rounded" style="background:#fff7ed"><b>@r.Autor:</b> @r.Texto</div>
+            <div class="small text-muted">Motivo del reporte: @r.R.Motivo</div>
+            <div class="d-flex gap-2 mt-1">
+                <a class="btn btn-sm btn-outline-primary" href="/Foro/Tema/@r.R.TemaId">Ver en el foro</a>
+                <form method="post" action="/Foro/Resolver" class="m-0">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@r.R.Id" /><button class="btn btn-sm btn-outline-success">Marcar revisado</button></form>
+            </div>
+        </div>
+    }
+</div>
+@if (filtro)
+{
+    <form method="post" action="/Foro/GuardarFiltro" class="au-card p-3">
+        @Html.AntiForgeryToken()
+        <h5 class="fw-bold">🧹 Palabras extra del filtro</h5>
+        <p class="small text-muted">AUKA ya bloquea las groserías más comunes. Agrega otras que se usen en tu colegio, separadas por coma.</p>
+        <textarea name="palabras" class="form-control" rows="2" maxlength="2000" aria-label="Palabras del filtro">@ViewBag.Palabras</textarea>
+        <button class="btn btn-primary mt-2">Guardar</button>
+    </form>
+}

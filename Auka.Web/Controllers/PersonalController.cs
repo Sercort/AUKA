@@ -82,6 +82,8 @@ public class PersonalController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(string? search, string tab = "activos")
     {
+        // La lista del personal (RUT, correos) es solo para el personal del colegio
+        if (!Auka.Web.Services.Acceso.EsPersonal(User)) return RedirectToAction("AccesoDenegado", "Account");
         var colegioId = ColegioActual();
 
         // El directorio es solo del personal: no incluye alumnos/as ni apoderados/as

@@ -20,7 +20,8 @@ namespace Auka.Web.Controllers;
 public class CertificadosController : Controller
 {
     private readonly ApplicationDbContext _context;
-    public CertificadosController(ApplicationDbContext context) { _context = context; }
+    private readonly IWebHostEnvironment _env;
+    public CertificadosController(ApplicationDbContext context, IWebHostEnvironment env) { _context = context; _env = env; }
 
     private int UsuarioId() { _ = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id); return id; }
     private int ColegioId() { _ = int.TryParse(User.FindFirst("ColegioId")?.Value, out var id); return id; }
@@ -121,11 +122,13 @@ public class CertificadosController : Controller
         string codigo;
         do codigo = NuevoCodigo(); while (await _context.DocumentosEmitidos.IgnoreQueryFilters().AnyAsync(d => d.Codigo == codigo));
         var curso = await Jefaturas.NombreConEspecialidadAsync(_context, e.Curso);
+        var firmante = await _context.Usuarios.AsNoTracking().Where(u => u.ColegioId == e.Curso.ColegioId && u.Activo && u.Rol == RolUsuario.Director)
+            .OrderBy(u => u.Id).Select(u => (int?)u.Id).FirstOrDefaultAsync();
         var doc = new DocumentoEmitido
         {
             Tipo = "Certificado de alumno regular", EstudianteId = e.Id, Codigo = codigo,
             NombreAlumno = (e.Usuario.Nombre + " " + e.Usuario.Apellido).Trim(), RutAlumno = FormatoRut(e.Usuario.Rut),
-            Curso = curso, Anio = e.Curso.AnioAcademico, EmitidoUtc = DateTime.UtcNow, VenceUtc = DateTime.UtcNow.AddDays(DiasVigencia), EmitidoPorId = UsuarioId()
+            Curso = curso, Anio = e.Curso.AnioAcademico, EmitidoUtc = DateTime.UtcNow, VenceUtc = DateTime.UtcNow.AddDays(DiasVigencia), EmitidoPorId = UsuarioId(), FirmanteId = firmante
         };
         _context.DocumentosEmitidos.Add(doc);
         await _context.SaveChangesAsync();
@@ -137,6 +140,7 @@ public class CertificadosController : Controller
         public DocumentoEmitido Doc { get; set; } = null!;
         public Colegio Colegio { get; set; } = null!;
         public string? Director { get; set; }
+        public bool ConFirma { get; set; }
         public string UrlVerificar { get; set; } = "";
     }
 
@@ -151,11 +155,38 @@ public class CertificadosController : Controller
         {
             Doc = d,
             Colegio = await _context.Colegios.AsNoTracking().FirstAsync(c => c.Id == d.ColegioId),
-            Director = await _context.Usuarios.AsNoTracking().Where(u => u.ColegioId == d.ColegioId && u.Activo && u.Rol == RolUsuario.Director)
-                .OrderBy(u => u.Id).Select(u => u.Nombre + " " + u.Apellido).FirstOrDefaultAsync(),
+            // Quien firmaba cuando se emitió (si después cambió el director/a, el certificado conserva su firmante)
+            Director = d.FirmanteId != null
+                ? await _context.Usuarios.AsNoTracking().Where(u => u.Id == d.FirmanteId).Select(u => u.Nombre + " " + u.Apellido).FirstOrDefaultAsync()
+                : await _context.Usuarios.AsNoTracking().Where(u => u.ColegioId == d.ColegioId && u.Activo && u.Rol == RolUsuario.Director)
+                    .OrderBy(u => u.Id).Select(u => u.Nombre + " " + u.Apellido).FirstOrDefaultAsync(),
+            ConFirma = d.FirmanteId != null && await _context.Usuarios.AsNoTracking().AnyAsync(u => u.Id == d.FirmanteId && u.FirmaRuta != null),
             UrlVerificar = $"{Request.Scheme}://{Request.Host}/Verificar"
         };
         return View(vm);
+    }
+
+    /// <summary>Firma del director/a de ESE certificado: solo para quien puede abrir el certificado (nunca pública).</summary>
+    [HttpGet]
+    public async Task<IActionResult> Firma(string id)
+    {
+        var d = await _context.DocumentosEmitidos.AsNoTracking().FirstOrDefaultAsync(x => x.Codigo == Normalizar(id));
+        if (d?.FirmanteId == null || !await PuedeAsync(d.EstudianteId)) return NotFound();
+        var ruta = await _context.Usuarios.AsNoTracking().Where(u => u.Id == d.FirmanteId).Select(u => u.FirmaRuta).FirstOrDefaultAsync();
+        if (ArchivosAula.Ruta(_env, ruta) is not string abs) return NotFound();
+        Response.Headers.CacheControl = "private, no-store";
+        return PhysicalFile(abs, ArchivosAula.Tipo(abs));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Timbre(string id)
+    {
+        var d = await _context.DocumentosEmitidos.AsNoTracking().FirstOrDefaultAsync(x => x.Codigo == Normalizar(id));
+        if (d == null || !await PuedeAsync(d.EstudianteId)) return NotFound();
+        var ruta = await _context.Colegios.AsNoTracking().Where(c => c.Id == d.ColegioId).Select(c => c.TimbreRuta).FirstOrDefaultAsync();
+        if (ArchivosAula.Ruta(_env, ruta) is not string abs) return NotFound();
+        Response.Headers.CacheControl = "private, no-store";
+        return PhysicalFile(abs, ArchivosAula.Tipo(abs));
     }
 
     /// <summary>La dirección anula un certificado (por ejemplo, si el alumno/a se retiró). La verificación lo mostrará como anulado.</summary>

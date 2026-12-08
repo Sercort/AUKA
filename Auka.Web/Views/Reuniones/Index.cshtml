@@ -1,0 +1,67 @@
+@* Auka.Web/Views/Reuniones/Index.cshtml — reuniones de apoderados/as: agendar (profesor/a jefe, UTP, dirección) y ver la asistencia por curso *@
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Reuniones de apoderados";
+    var filas = (List<ReunionesController.FilaReunionVm>)ViewBag.Filas;
+    var cursos = (List<OpcionVm>)ViewBag.Cursos;
+    var porCurso = (List<(string Nombre, int Reuniones, decimal? Pct)>)ViewBag.PorCurso;
+    bool dir = ViewBag.EsDireccion == true;
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    var manana = HoraChile.ALocal(DateTime.UtcNow).Date.AddDays(1);
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#9a3412,#ea580c 60%,#fdba74)">
+    <div class="ico">👪</div>
+    <div class="txt"><h2>Reuniones de apoderados</h2><p>Agenda la reunión, las familias confirman, pasas lista y dejas el acta. Todo queda en un solo lugar.</p></div>
+</div>
+
+@if (cursos.Count > 0)
+{
+    <details class="au-card p-3 mb-3" @(filas.Count == 0 ? "open" : "")>
+        <summary class="fw-bold">➕ Agendar una reunión</summary>
+        <form method="post" action="/Reuniones/Crear" class="row g-2 mt-1">
+            @Html.AntiForgeryToken()
+            <div class="col-md-4"><label class="form-label small" for="rc">Curso</label><select id="rc" name="cursoId" class="form-select">@foreach (var c in cursos) { <option value="@c.Id">@c.Nombre</option> }</select></div>
+            <div class="col-md-8"><label class="form-label small" for="rt">Título</label><input id="rt" name="titulo" class="form-control" maxlength="120" value="Reunión de apoderados" /></div>
+            <div class="col-md-3"><label class="form-label small" for="rf">Fecha</label><input id="rf" type="date" name="fecha" class="form-control" min="@manana.AddDays(-1).ToString("yyyy-MM-dd")" required /></div>
+            <div class="col-md-2"><label class="form-label small" for="rh">Hora</label><input id="rh" type="time" name="hora" class="form-control" value="19:00" required /></div>
+            <div class="col-md-3"><label class="form-label small" for="rl">Lugar</label><input id="rl" name="lugar" class="form-control" maxlength="120" placeholder="Sala del 3° C" /></div>
+            <div class="col-md-4"><label class="form-label small" for="re">Enlace (si es en línea)</label><input id="re" type="url" name="enlace" class="form-control" maxlength="300" placeholder="https://meet.google.com/..." /></div>
+            <div class="col-12"><label class="form-label small" for="rm">Temas</label><textarea id="rm" name="temas" class="form-control" rows="3" maxlength="2000" placeholder="1. Resultados del semestre&#10;2. Paseo de fin de año"></textarea></div>
+            <div class="col-12"><button class="btn btn-primary">Agendar y avisar a las familias</button> <small class="text-muted">Les llega el aviso en AUKA y por correo, y un recordatorio el día anterior.</small></div>
+        </form>
+    </details>
+}
+
+@if (dir && porCurso.Any(p => p.Reuniones > 0))
+{
+    <div class="au-card p-3 mb-3">
+        <h5 class="fw-bold">📊 Asistencia de apoderados/as por curso</h5>
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var p in porCurso.Where(p => p.Reuniones > 0))
+            {
+                <span class="au-chip @(p.Pct >= 70 ? "verde" : "sol")">@p.Nombre · @(p.Pct?.ToString("0.#", cl) ?? "—")% · @p.Reuniones reunión(es)</span>
+            }
+        </div>
+    </div>
+}
+
+<div class="au-card p-3">
+    <h5 class="fw-bold">Reuniones</h5>
+    @if (filas.Count == 0) { <div class="text-muted small">Aún no hay reuniones agendadas.</div> }
+    @foreach (var f in filas)
+    {
+        var r = f.R;
+        var (cls, est) = r.Estado switch { EstadoReunion.Realizada => ("verde", "Realizada"), EstadoReunion.Cancelada => ("sol", "Cancelada"), _ => ("", "Programada") };
+        <a href="/Reuniones/Ver/@r.Id" class="d-flex flex-wrap gap-2 align-items-center py-2 border-top text-decoration-none" style="color:inherit">
+            <b>@f.Curso</b><span>@r.Titulo</span>
+            <span class="au-chip">@HoraChile.ALocal(r.FechaHoraUtc).ToString("dddd d 'de' MMMM, HH:mm", cl)</span>
+            <span class="au-chip @cls">@est</span>
+            @if (r.Estado == EstadoReunion.Realizada) { <small class="text-muted ms-auto">Asistieron @f.Asistieron de @f.Familias familias@(r.Acta == null ? " · falta el acta" : "")</small> }
+            else if (r.Estado == EstadoReunion.Programada) { <small class="text-muted ms-auto">✅ @f.Confirman confirman · ❌ @f.NoPueden no pueden · de @f.Familias familias</small> }
+        </a>
+    }
+</div>

@@ -28,6 +28,8 @@ public class CursosController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(int? anio)
     {
+        // Las carpetas de cursos (matrícula, cantidades) son para el personal; la familia ve lo suyo en su inicio
+        if (!Auka.Web.Services.Acceso.EsPersonal(User)) return RedirectToAction("AccesoDenegado", "Account");
         var colegioIdClaim = User.FindFirst("ColegioId")?.Value;
         int.TryParse(colegioIdClaim, out int colegioId);
 

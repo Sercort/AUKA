@@ -464,6 +464,7 @@ public class HorariosController : Controller
     [HttpGet]
     public async Task<IActionResult> Sugeridos(int dia, int bloqueId, string? asignatura)
     {
+        if (!Auka.Web.Services.Acceso.EsPersonal(User)) return Forbid();
         if (string.IsNullOrWhiteSpace(asignatura)) return Json(Array.Empty<object>());
         return Json(await AlternativasAsync(ColegioId(), asignatura.Trim(), null, dia, bloqueId, 0));
     }
@@ -472,6 +473,7 @@ public class HorariosController : Controller
     [HttpGet]
     public async Task<IActionResult> Ocupados(int cursoId, int dia, int bloqueId)
     {
+        if (!Auka.Web.Services.Acceso.EsPersonal(User)) return Forbid();
         var colegioId = ColegioId();
         var l = await _context.ClasesHorario.AsNoTracking().Include(c => c.Curso)
             .Where(c => c.ColegioId == colegioId && c.Dia == dia && c.BloqueJornadaId == bloqueId && c.CursoId != cursoId)
@@ -806,6 +808,7 @@ public class HorariosController : Controller
     [HttpGet]
     public async Task<IActionResult> ProfesoresPara(int cursoId, int dia, int bloqueId, string? asignatura)
     {
+        if (!Auka.Web.Services.Acceso.EsPersonal(User)) return Forbid();
         var colegioId = ColegioId();
         var curso = await _context.Cursos.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cursoId && c.ColegioId == colegioId);
         if (curso == null) return Json(Array.Empty<object>());

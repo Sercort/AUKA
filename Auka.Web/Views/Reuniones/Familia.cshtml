@@ -1,0 +1,47 @@
+@* Auka.Web/Views/Reuniones/Familia.cshtml — el apoderado/a: reuniones de los cursos de sus hijos/as, confirmar asistencia y leer el acta *@
+@model List<Auka.Web.Controllers.ReunionesController.ReunionFamiliaVm>
+@using Auka.Application.Entities
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Reuniones de apoderados";
+    var cl = new System.Globalization.CultureInfo("es-CL");
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#9a3412,#ea580c 60%,#fdba74)">
+    <div class="ico">👪</div>
+    <div class="txt"><h2>Reuniones de apoderados</h2><p>Confirma si vas y lee los acuerdos cuando el profesor/a jefe publique el acta.</p></div>
+    <div class="acc"><a href="/Familia">‹ Inicio</a></div>
+</div>
+@if (Model.Count == 0) { <div class="au-card p-4 text-muted">No hay reuniones agendadas en los cursos de tus hijos/as.</div> }
+@foreach (var x in Model)
+{
+    var r = x.R;
+    var futura = r.Estado == EstadoReunion.Programada && r.FechaHoraUtc > DateTime.UtcNow;
+    <div class="au-card p-3 mb-3">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <b>@r.Titulo</b><span class="au-chip">@x.Curso · @x.Alumno</span>
+            <span class="au-chip">@HoraChile.ALocal(r.FechaHoraUtc).ToString("dddd d 'de' MMMM, HH:mm", cl)</span>
+            @if (r.Estado == EstadoReunion.Cancelada) { <span class="au-chip sol">Cancelada</span> }
+        </div>
+        @if (r.Lugar != null) { <div class="small mt-1">📍 @r.Lugar</div> }
+        @if (r.EnlaceEnLinea != null && futura) { <div class="small mt-1">🔗 <a href="@r.EnlaceEnLinea" target="_blank" rel="noopener noreferrer">Entrar a la reunión en línea</a></div> }
+        @if (r.Temas != null) { <div class="small mt-1" style="white-space:pre-line"><b>Temas:</b> @r.Temas</div> }
+        @if (futura)
+        {
+            <form method="post" action="/Reuniones/Responder" class="d-flex flex-wrap gap-2 mt-2 align-items-center">
+                @Html.AntiForgeryToken()<input type="hidden" name="reunionId" value="@r.Id" /><input type="hidden" name="estudianteId" value="@x.EstudianteId" />
+                @if (x.A?.Respuesta != null) { <span class="au-chip @(x.A.Respuesta == "Asistire" ? "verde" : "sol")">@(x.A.Respuesta == "Asistire" ? "✅ Confirmaste" : "Avisaste que no podrás")</span> }
+                <button name="respuesta" value="Asistire" class="btn btn-sm btn-success">Asistiré</button>
+                <input name="motivo" class="form-control form-control-sm" style="max-width:260px" maxlength="300" placeholder="Si no puedes, cuéntanos por qué" aria-label="Motivo" />
+                <button name="respuesta" value="NoPodre" class="btn btn-sm btn-outline-secondary">No podré</button>
+            </form>
+            <small class="text-muted">Si el titular no puede, puede asistir el suplente.</small>
+        }
+        @if (r.Acta != null)
+        {
+            <details class="mt-2" open><summary class="fw-bold small">📄 Acta de la reunión</summary><div class="small mt-1 p-2 rounded" style="white-space:pre-line;background:#fff7ed">@r.Acta</div></details>
+        }
+        else if (r.Estado == EstadoReunion.Realizada) { <small class="text-muted d-block mt-1">El acta aún no está publicada.</small> }
+    </div>
+}

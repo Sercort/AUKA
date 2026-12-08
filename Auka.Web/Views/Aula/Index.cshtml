@@ -15,10 +15,7 @@
 <div class="au-head" style="background:linear-gradient(120deg,#312e81,#4f46e5 60%,#818cf8)">
     <div class="ico">📚</div>
     <div class="txt"><h2>@titulo</h2><p>@(alumno ? "Unidades, materiales, tareas y consultas de cada asignatura. Si faltaste, aquí te pones al día." : "Unidades, materiales, tareas y consultas de cada asignatura, ordenadas por semana.")</p></div>
-    @if (User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin"))
-    {
-        <div class="acc"><a href="/Aula/Reglas">⚙️ Límites de pruebas y tareas</a></div>
-    }
+    <div class="acc"><a href="/Foro">💬 Foro del curso</a>@if (User.IsInRole("UTP") || User.IsInRole("Director") || User.IsInRole("SuperAdmin")) {<a href="/Aula/Reglas">⚙️ Límites de pruebas y tareas</a>}</div>
 </div>
 
 @if (cursos != null)

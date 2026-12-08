@@ -92,6 +92,7 @@
                                 }
                             }
                             <li><a class="dropdown-item" asp-controller="Documentos" asp-action="Normativa">⚖️ Normativa en AUKA</a></li>
+                            <li><a class="dropdown-item" href="#" onclick="if (window.aukaGuia) { aukaGuia(); } return false;">🧭 Ver la guía de bienvenida</a></li>
                             <li><a class="dropdown-item" asp-controller="Legal" asp-action="Privacidad">🛡️ Privacidad</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li>
@@ -187,6 +188,10 @@
         </div>
     </footer>
 
+    @if (autenticado)
+    {
+        @await Html.PartialAsync("_Guia", null, new ViewDataDictionary(ViewData) { ["GuiaPantalla"] = Auka.Web.Services.GuiaPantallas.Clave(ViewContext.View.Path) })
+    }
     @if (autenticado)
     {
         <!-- Buzón de sugerencias: llega al panel del equipo AUKA -->

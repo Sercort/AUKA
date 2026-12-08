@@ -1,0 +1,66 @@
+@* Auka.Web/Views/Foro/Index.cshtml — foro del curso y de cada asignatura: temas, nuevo tema (solo texto) *@
+@model Auka.Web.Controllers.ForoController.ForoVm
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    ViewData["Title"] = "Foro · " + Model.Curso;
+    bool mod = Model.Papel == ForoController.Papel.Moderador;
+    bool alumno = Model.Papel == ForoController.Papel.Alumno;
+    var borrador = TempData["Borrador"] as string;
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#155e75,#0891b2 60%,#67e8f9)">
+    <div class="ico">💬</div>
+    <div class="txt"><h2>@Model.Nombre · @Model.Curso</h2><p>Pregunta, ayuda y comparte con tu curso. Todo es a la vista del curso y del profesor/a: aquí no hay mensajes privados.</p></div>
+    @if (mod) { <div class="acc"><a href="/Foro/Reportes">🚩 Reportes</a></div> }
+</div>
+
+@if (Model.Cursos.Count > 1)
+{
+    <form method="get" class="mb-2 d-flex gap-2 align-items-center">
+        <select name="cursoId" class="form-select form-select-sm" style="max-width:220px" onchange="this.form.submit()" aria-label="Curso">
+            @foreach (var c in Model.Cursos) { <option value="@c.Id" selected="@(c.Id == Model.CursoId)">@c.Nombre</option> }
+        </select>
+    </form>
+}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @foreach (var f in Model.Foros)
+    {
+        <a class="btn btn-sm @(f.AsignaturaId == Model.AsignaturaId ? "btn-primary" : "btn-outline-primary")" href="/Foro?cursoId=@Model.CursoId@(f.AsignaturaId != null ? "&asignaturaId=" + f.AsignaturaId : "")">@(f.AsignaturaId == null ? "💬 " : "")@f.Nombre</a>
+    }
+</div>
+
+@if (alumno && !Model.Abierto)
+{
+    <div class="au-card p-3 mb-3 d-flex align-items-center gap-2" style="background:#ecfeff"><span class="fs-4">🔒</span><div>@Model.MotivoCerrado <small class="text-muted d-block">Puedes leer, pero no escribir hasta que se abra.</small></div></div>
+}
+else
+{
+    <details class="au-card p-3 mb-3" @(borrador != null ? "open" : "")>
+        <summary class="fw-bold">➕ Nuevo tema</summary>
+        <form method="post" action="/Foro/NuevoTema" class="d-flex flex-column gap-2 mt-2">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="cursoId" value="@Model.CursoId" />
+            @if (Model.AsignaturaId != null) { <input type="hidden" name="asignaturaId" value="@Model.AsignaturaId" /> }
+            <input name="titulo" class="form-control" maxlength="120" placeholder="¿Qué había que hacer para mañana?" required aria-label="Título" />
+            <textarea name="texto" class="form-control" rows="3" maxlength="2000" required aria-label="Tu mensaje" placeholder="@(alumno ? "Escribe con respeto: lo leen tus compañeros/as y tu profesor/a." : "Mensaje para el curso. Puedes pegar enlaces (https://...).")">@borrador</textarea>
+            <div><button class="btn btn-primary">Publicar</button> @if (alumno) {<small class="text-muted">Solo texto, sin fotos ni archivos.</small>}</div>
+        </form>
+    </details>
+}
+
+<div class="au-card p-0">
+    @if (Model.Temas.Count == 0) { <div class="p-4 text-muted">Aún no hay temas. ¡Abre el primero!</div> }
+    @foreach (var t in Model.Temas)
+    {
+        <a href="/Foro/Tema/@t.T.Id" class="d-flex flex-wrap gap-2 align-items-center p-3 border-bottom text-decoration-none" style="color:inherit@(t.T.Oculto ? ";opacity:.55" : "")">
+            @if (t.T.Fijado) { <span title="Fijado">📌</span> }
+            <b>@t.T.Titulo</b>
+            <small class="text-muted">@t.Autor · @HoraChile.Texto(t.T.CreadoUtc)</small>
+            @if (t.T.Oculto) { <span class="au-chip sol">Oculto</span> }
+            @if (t.Reportado) { <span class="au-chip" style="background:#fde8e8;color:#9b1c1c">🚩 Reportado</span> }
+            <span class="au-chip ms-auto">💬 @t.Respuestas</span>
+        </a>
+    }
+</div>

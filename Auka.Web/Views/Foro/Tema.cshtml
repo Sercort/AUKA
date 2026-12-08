@@ -1,0 +1,85 @@
+@* Auka.Web/Views/Foro/Tema.cshtml — un tema del foro: mensajes, responder, reportar y moderar *@
+@model Auka.Web.Controllers.ForoController.TemaVm
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@using System.Text.RegularExpressions
+@{
+    ViewData["Title"] = Model.Tema.Titulo;
+    bool mod = Model.Papel == ForoController.Papel.Moderador;
+    bool alumno = Model.Papel == ForoController.Papel.Alumno;
+    var t = Model.Tema;
+    var borrador = TempData["Borrador"] as string;
+    // Texto seguro: se codifica todo; solo en mensajes del personal los enlaces https quedan como vínculo
+    Microsoft.AspNetCore.Html.IHtmlContent Texto(string s, bool personal)
+    {
+        var enc = System.Net.WebUtility.HtmlEncode(s);
+        if (personal) enc = Regex.Replace(enc, @"https?://[^\s<]+", m => $"<a href=\"{m.Value}\" target=\"_blank\" rel=\"noopener noreferrer nofollow\">{m.Value}</a>");
+        return new Microsoft.AspNetCore.Html.HtmlString(enc.Replace("\n", "<br />"));
+    }
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-warning mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#155e75,#0891b2 60%,#67e8f9)">
+    <div class="ico">💬</div>
+    <div class="txt"><h2>@t.Titulo</h2><p>@Model.Foro · @Model.Curso</p></div>
+    <div class="acc"><a href="/Foro?cursoId=@t.CursoId@(t.AsignaturaId != null ? "&asignaturaId=" + t.AsignaturaId : "")">‹ Volver al foro</a></div>
+</div>
+
+<div class="au-card p-3 mb-2" style="@(t.Oculto ? "opacity:.6" : "")">
+    <div class="small text-muted mb-1">@Model.Autor · @HoraChile.Texto(t.CreadoUtc) @if (t.Oculto) {<span class="au-chip sol">Oculto por @Model.Ocultadores.GetValueOrDefault(t.OcultoPorId ?? 0)</span>} @if (Model.TemaReportado) {<span class="au-chip" style="background:#fde8e8;color:#9b1c1c">🚩 Reportado</span>}</div>
+    <div>@Texto(t.Texto, Model.AutorPersonal)</div>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        <details><summary class="small text-muted">🚩 Reportar</summary>
+            <form method="post" action="/Foro/Reportar" class="d-flex gap-1 mt-1">@Html.AntiForgeryToken()<input type="hidden" name="temaId" value="@t.Id" />
+                <input name="motivo" class="form-control form-control-sm" maxlength="300" placeholder="¿Qué pasa? (opcional)" aria-label="Motivo del reporte" /><button class="btn btn-sm btn-outline-danger">Enviar</button></form>
+        </details>
+        @if (mod)
+        {
+            <form method="post" action="/Foro/Ocultar" class="m-0">@Html.AntiForgeryToken()<input type="hidden" name="temaId" value="@t.Id" /><input type="hidden" name="ocultar" value="@(!t.Oculto ? "true" : "false")" />
+                <button class="btn btn-sm btn-outline-secondary">@(t.Oculto ? "Mostrar tema" : "Ocultar tema")</button></form>
+            <form method="post" action="/Foro/Ocultar" class="m-0">@Html.AntiForgeryToken()<input type="hidden" name="temaId" value="@t.Id" /><input type="hidden" name="fijar" value="true" />
+                <button class="btn btn-sm btn-outline-secondary">@(t.Fijado ? "Desfijar" : "📌 Fijar arriba")</button></form>
+        }
+    </div>
+</div>
+
+@foreach (var m in Model.Mensajes)
+{
+    if (m.M.Oculto && alumno)
+    {
+        <div class="au-card p-2 mb-2 ms-4 small text-muted fst-italic">Mensaje oculto por moderación.</div>
+        continue;
+    }
+    <div class="au-card p-3 mb-2 ms-4" style="@(m.DelPersonal ? "border-left:4px solid #0891b2;border-radius:0 12px 12px 0;" : "")@(m.M.Oculto ? "opacity:.6" : "")">
+        <div class="small text-muted mb-1"><b>@m.Autor</b> · @HoraChile.Texto(m.M.CreadoUtc)
+            @if (m.M.Oculto) { <span class="au-chip sol">Oculto por @Model.Ocultadores.GetValueOrDefault(m.M.OcultoPorId ?? 0)</span> }
+            @if (m.Reportado) { <span class="au-chip" style="background:#fde8e8;color:#9b1c1c">🚩 Reportado</span> }
+        </div>
+        <div>@Texto(m.M.Texto, m.DelPersonal)</div>
+        <div class="d-flex flex-wrap gap-2 mt-1">
+            <details><summary class="small text-muted">🚩 Reportar</summary>
+                <form method="post" action="/Foro/Reportar" class="d-flex gap-1 mt-1">@Html.AntiForgeryToken()<input type="hidden" name="temaId" value="@t.Id" /><input type="hidden" name="mensajeId" value="@m.M.Id" />
+                    <input name="motivo" class="form-control form-control-sm" maxlength="300" placeholder="¿Qué pasa? (opcional)" aria-label="Motivo del reporte" /><button class="btn btn-sm btn-outline-danger">Enviar</button></form>
+            </details>
+            @if (mod)
+            {
+                <form method="post" action="/Foro/Ocultar" class="m-0">@Html.AntiForgeryToken()<input type="hidden" name="temaId" value="@t.Id" /><input type="hidden" name="mensajeId" value="@m.M.Id" /><input type="hidden" name="ocultar" value="@(!m.M.Oculto ? "true" : "false")" />
+                    <button class="btn btn-sm btn-link p-0 small">@(m.M.Oculto ? "Mostrar" : "Ocultar")</button></form>
+            }
+        </div>
+    </div>
+}
+<div id="fin"></div>
+
+@if (alumno && !Model.Abierto)
+{
+    <div class="au-card p-3 mt-3" style="background:#ecfeff">🔒 @Model.MotivoCerrado</div>
+}
+else if (!(alumno && t.Oculto))
+{
+    <form method="post" action="/Foro/Responder" class="au-card p-3 mt-3" id="responder">
+        @Html.AntiForgeryToken()<input type="hidden" name="temaId" value="@t.Id" />
+        <textarea name="texto" class="form-control" rows="3" maxlength="1500" required aria-label="Tu respuesta" placeholder="Responde con respeto">@borrador</textarea>
+        <div class="mt-2"><button class="btn btn-primary">Responder</button> @if (alumno) {<small class="text-muted">Solo texto.</small>}</div>
+    </form>
+}

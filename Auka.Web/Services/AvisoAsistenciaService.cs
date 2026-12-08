@@ -68,6 +68,7 @@ public class AvisoAsistenciaService : BackgroundService
             if (hoy.Day == 1) total += await MensualAsync(db, col, hoy, ct);
         }
         total += await RecordatoriosCitacionAsync(db, hoy, ct);
+        total += await RecordatoriosReunionAsync(db, hoy, ct);
         reg.UltimaEjecucionUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         if (total > 0) _log.LogInformation("Avisos de asistencia enviados: {Total}", total);
@@ -136,6 +137,38 @@ public class AvisoAsistenciaService : BackgroundService
             n++;
         }
         await db.SaveChangesAsync(ct);
+        return n;
+    }
+
+    /// <summary>Recordatorio de las reuniones de apoderados/as de mañana: a las familias del curso (en AUKA y por correo, por la cola de reintentos).</summary>
+    private static async Task<int> RecordatoriosReunionAsync(ApplicationDbContext db, DateOnly hoy, CancellationToken ct)
+    {
+        var desde = HoraChile.AUtc(hoy.AddDays(1).ToDateTime(TimeOnly.MinValue));
+        var hasta = HoraChile.AUtc(hoy.AddDays(2).ToDateTime(TimeOnly.MinValue));
+        var reuniones = await db.ReunionesApoderados.IgnoreQueryFilters()
+            .Where(r => r.Estado == EstadoReunion.Programada && !r.RecordatorioEnviado && r.FechaHoraUtc >= desde && r.FechaHoraUtc < hasta).ToListAsync(ct);
+        var n = 0;
+        foreach (var r in reuniones)
+        {
+            var usuarios = await db.EstudiantesApoderados.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.Estudiante != null && x.Estudiante.CursoId == r.CursoId && x.Apoderado != null && x.Apoderado.Usuario != null && x.Apoderado.Usuario.Activo)
+                .Select(x => x.Apoderado!.Usuario!).ToListAsync(ct);
+            foreach (var u in usuarios.GroupBy(u => u.Id).Select(g => g.First()))
+            {
+                var destinos = NotificacionService.Destinos(u);
+                db.Notificaciones.Add(new Notificacion
+                {
+                    ColegioId = r.ColegioId, UsuarioId = u.Id, Titulo = "⏰ Mañana es la reunión de apoderados",
+                    Mensaje = $"{r.Titulo}: mañana a las {HoraChile.ALocal(r.FechaHoraUtc):HH:mm}" + (r.Lugar != null ? $", en {r.Lugar}." : ", en línea."),
+                    Enlace = "/Reuniones/Familia", CreadaEnUtc = DateTime.UtcNow,
+                    CorreoDestino = destinos.Count > 0 ? string.Join(";", destinos) : null,
+                    EstadoCorreo = destinos.Count == 0 ? EstadoEnvioCorreo.SinCorreo : EstadoEnvioCorreo.Fallido
+                });
+                n++;
+            }
+            r.RecordatorioEnviado = true;
+        }
+        if (reuniones.Count > 0) await db.SaveChangesAsync(ct);
         return n;
     }
 

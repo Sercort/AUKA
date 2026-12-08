@@ -20,6 +20,7 @@ public class DocumentoEmitido
     public DateTime EmitidoUtc { get; set; } = DateTime.UtcNow;
     public DateTime VenceUtc { get; set; }                  // 90 días, como los del Mineduc
     public int EmitidoPorId { get; set; }                   // quién lo descargó (alumno/a, apoderado/a o dirección)
+    public int? FirmanteId { get; set; }                    // director/a que firmaba cuando se emitió (si cambia, los antiguos conservan su firma)
     public bool Anulado { get; set; }
 }
 

@@ -85,6 +85,11 @@ public class ApplicationDbContext : DbContext
     public DbSet<CambioEvaluacion> CambiosEvaluacion { get; set; } = null!;
     public DbSet<DocumentoEmitido> DocumentosEmitidos { get; set; } = null!;
     public DbSet<Justificativo> Justificativos { get; set; } = null!;
+    public DbSet<ReunionApoderados> ReunionesApoderados { get; set; } = null!;
+    public DbSet<AsistenciaReunion> AsistenciasReunion { get; set; } = null!;
+    public DbSet<ForoTema> ForoTemas { get; set; } = null!;
+    public DbSet<ForoMensaje> ForoMensajes { get; set; } = null!;
+    public DbSet<ForoReporte> ForoReportes { get; set; } = null!;
     public DbSet<ApoyoRegistrado> ApoyosRegistrados { get; set; } = null!;
     public DbSet<SolicitudAyuda> SolicitudesAyuda { get; set; } = null!;
     public DbSet<SenalPreocupacion> SenalesPreocupacion { get; set; } = null!;
@@ -104,6 +109,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<RegistroTarea>().ToTable("RegistrosTarea");
         modelBuilder.Entity<RegistroTarea>().HasIndex(r => r.Clave).IsUnique();
         modelBuilder.Entity<Usuario>().ToTable("Usuarios");
+        modelBuilder.Entity<Usuario>().Property(x => x.FirmaRuta).HasMaxLength(300);
         modelBuilder.Entity<Apoderado>().ToTable("Apoderados");
         modelBuilder.Entity<Estudiante>().ToTable("Estudiantes");
         modelBuilder.Entity<Curso>().ToTable("Cursos");
@@ -331,8 +337,9 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<Colegio>(e =>
         {
             e.Property(x => x.MaxPruebasDia).HasDefaultValue(2); e.Property(x => x.MaxTareasSemana).HasDefaultValue(3);
-            e.Property(x => x.LogoRuta).HasMaxLength(300); e.Property(x => x.Rbd).HasMaxLength(20);
+            e.Property(x => x.LogoRuta).HasMaxLength(300); e.Property(x => x.Rbd).HasMaxLength(20); e.Property(x => x.TimbreRuta).HasMaxLength(300);
             e.Property(x => x.DiasJustificativo).HasDefaultValue(5);
+            e.Property(x => x.CorreoContacto).HasMaxLength(120); e.Property(x => x.PalabrasFiltro).HasMaxLength(2000);
         });
         modelBuilder.Entity<DocumentoEmitido>(e =>
         {
@@ -344,6 +351,38 @@ public class ApplicationDbContext : DbContext
             e.Property(x => x.NombreAlumno).HasMaxLength(160);
             e.Property(x => x.RutAlumno).HasMaxLength(20);
             e.Property(x => x.Curso).HasMaxLength(80);
+        });
+        modelBuilder.Entity<ReunionApoderados>(e =>
+        {
+            e.ToTable("ReunionesApoderados");
+            e.HasIndex(x => new { x.CursoId, x.FechaHoraUtc });
+            e.Property(x => x.Titulo).HasMaxLength(120); e.Property(x => x.Lugar).HasMaxLength(120);
+            e.Property(x => x.EnlaceEnLinea).HasMaxLength(300); e.Property(x => x.Temas).HasMaxLength(2000); e.Property(x => x.Acta).HasMaxLength(6000);
+        });
+        modelBuilder.Entity<AsistenciaReunion>(e =>
+        {
+            e.ToTable("AsistenciasReunion");
+            e.HasIndex(x => new { x.ReunionId, x.EstudianteId }).IsUnique();
+            e.Property(x => x.Respuesta).HasMaxLength(12); e.Property(x => x.Motivo).HasMaxLength(300); e.Property(x => x.Quien).HasMaxLength(20);
+        });
+        modelBuilder.Entity<ForoTema>(e =>
+        {
+            e.ToTable("ForoTemas");
+            e.HasIndex(x => new { x.CursoId, x.AsignaturaId, x.UltimaActividadUtc });
+            e.Property(x => x.Titulo).HasMaxLength(120); e.Property(x => x.Texto).HasMaxLength(2000);
+        });
+        modelBuilder.Entity<ForoMensaje>(e =>
+        {
+            e.ToTable("ForoMensajes");
+            e.HasIndex(x => new { x.TemaId, x.CreadoUtc });
+            e.HasIndex(x => new { x.AutorId, x.CreadoUtc });
+            e.Property(x => x.Texto).HasMaxLength(1500);
+        });
+        modelBuilder.Entity<ForoReporte>(e =>
+        {
+            e.ToTable("ForoReportes");
+            e.HasIndex(x => new { x.Resuelto, x.CreadoUtc });
+            e.Property(x => x.Motivo).HasMaxLength(300);
         });
         modelBuilder.Entity<Justificativo>(e =>
         {

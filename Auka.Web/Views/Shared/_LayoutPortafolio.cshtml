@@ -53,6 +53,10 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        @await Html.PartialAsync("_Guia", null, new ViewDataDictionary(ViewData) { ["GuiaPantalla"] = Auka.Web.Services.GuiaPantallas.Clave(ViewContext.View.Path) })
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

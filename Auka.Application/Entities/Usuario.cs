@@ -35,6 +35,9 @@ public class Usuario
     public RolUsuario Rol { get; set; }
     public string? CargoInstitucional { get; set; }
     public bool EsInspectorGeneral { get; set; } = false;
+    // Firma escaneada (la sube solo la propia persona; hoy, el director/a para los certificados). Nunca es pública.
+    public string? FirmaRuta { get; set; }
+    public DateTime? FirmaActualizadaUtc { get; set; }
 
     // Departamento o asignatura principal del docente (Matemática, Lenguaje, Ciencias...): ordena el listado de horarios
     public string? Departamento { get; set; }
@@ -52,6 +55,9 @@ public class Usuario
     public string? JornadaPersonal { get; set; }
     // Cuándo vio (o se saltó) la guía de bienvenida de AUKA; null = todavía no (se muestra al entrar)
     public DateTime? GuiaVistaUtc { get; set; }
+    // Guías por pantalla ya vistas u omitidas (claves "Controlador/Vista" separadas por coma) y si la persona las apagó todas
+    public string? GuiasVistas { get; set; }
+    public bool GuiasApagadas { get; set; }
     // "Estoy en el colegio" / "No estoy" (botón del administrador); vale solo por el día en que se marcó
     public bool? EnColegio { get; set; }
     public DateTime? EnColegioUtc { get; set; }

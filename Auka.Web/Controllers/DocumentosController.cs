@@ -90,6 +90,9 @@ public class DocumentosController : Controller
         var c = await _context.Colegios.AsNoTracking().FirstOrDefaultAsync(x => x.Id == ColegioId());
         if (c == null) return NotFound();
         ViewBag.PuedeLogo = User.IsInRole("SuperAdmin") || User.IsInRole("Director");
+        ViewBag.EsDirector = User.IsInRole("Director");
+        var yo = UsuarioId();
+        ViewBag.MiFirma = await _context.Usuarios.AsNoTracking().Where(u => u.Id == yo).Select(u => new { u.FirmaRuta, u.FirmaActualizadaUtc }).FirstOrDefaultAsync() is { FirmaRuta: not null } f ? f.FirmaActualizadaUtc ?? DateTime.UtcNow : (DateTime?)null;
         return View(c);
     }
 
@@ -97,7 +100,8 @@ public class DocumentosController : Controller
     [ValidateAntiForgeryToken]
     [Authorize(Roles = "SuperAdmin,Director,UTP")]
     [RequestSizeLimit(3 * 1024 * 1024)]
-    public async Task<IActionResult> Colegio(string? rbd, int diasJustificativo, IFormFile? logo, bool quitarLogo = false)
+    public async Task<IActionResult> Colegio(string? rbd, int diasJustificativo, IFormFile? logo, bool quitarLogo = false, IFormFile? timbre = null, bool quitarTimbre = false,
+        string? direccion = null, string? telefono = null, string? correo = null)
     {
         var c = await _context.Colegios.FirstOrDefaultAsync(x => x.Id == ColegioId());
         if (c == null) return NotFound();
@@ -105,6 +109,10 @@ public class DocumentosController : Controller
         var puedeLogo = User.IsInRole("SuperAdmin") || User.IsInRole("Director");
         if (puedeLogo)
         {
+            string Corta(string? s, int n) { s = (s ?? "").Trim(); return s.Length > n ? s[..n] : s; }
+            if (direccion != null) c.Direccion = Corta(direccion, 200);
+            if (telefono != null) c.Telefono = Corta(telefono, 40);
+            if (correo != null) c.CorreoContacto = Corta(correo, 120) is { Length: > 0 } co ? co : null;
             rbd = (rbd ?? "").Trim();
             c.Rbd = rbd.Length == 0 ? null : (rbd.Length > 20 ? rbd[..20] : rbd);
             var anterior = c.LogoRuta;
@@ -116,10 +124,76 @@ public class DocumentosController : Controller
             }
             else if (quitarLogo) c.LogoRuta = null;
             if (c.LogoRuta != anterior && ArchivosAula.Ruta(_env, anterior) is string abs) { try { System.IO.File.Delete(abs); } catch { } }
+            var timbreAnterior = c.TimbreRuta;
+            if (timbre != null && timbre.Length > 0)
+            {
+                var ext = Path.GetExtension(timbre.FileName).ToLowerInvariant();
+                if (!ExtLogo.Contains(ext) || timbre.Length > 1024 * 1024) { TempData["Error"] = "El timbre debe ser PNG, JPG o WEBP de hasta 1 MB."; return RedirectToAction(nameof(Colegio)); }
+                c.TimbreRuta = await ArchivosAula.GuardarAsync(_env, c.Id, "firmas", timbre);
+            }
+            else if (quitarTimbre) c.TimbreRuta = null;
+            if (c.TimbreRuta != timbreAnterior && ArchivosAula.Ruta(_env, timbreAnterior) is string abt) { try { System.IO.File.Delete(abt); } catch { } }
         }
         await _context.SaveChangesAsync();
         TempData["SuccessMessage"] = "Datos guardados.";
         return RedirectToAction(nameof(Colegio));
+    }
+
+    /// <summary>
+    /// Firma escaneada del director/a para los certificados. La sube SOLO la propia persona (la firma es personal):
+    /// nadie más puede cargar o cambiar la firma de otro. Nunca queda pública: se ve dentro de los certificados,
+    /// solo para quien puede abrirlos. Es firma electrónica simple (Ley 19.799), no avanzada.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Director")]
+    [RequestSizeLimit(2 * 1024 * 1024)]
+    public async Task<IActionResult> MiFirma(IFormFile? firma, bool quitar = false)
+    {
+        var yo = UsuarioId();
+        var u = await _context.Usuarios.FirstOrDefaultAsync(x => x.Id == yo);
+        if (u == null) return NotFound();
+        var anterior = u.FirmaRuta;
+        if (firma != null && firma.Length > 0)
+        {
+            var ext = Path.GetExtension(firma.FileName).ToLowerInvariant();
+            if (!ExtLogo.Contains(ext) || firma.Length > 1024 * 1024) { TempData["Error"] = "La firma debe ser PNG, JPG o WEBP de hasta 1 MB."; return Redirect(Url.Action(nameof(Colegio)) + "#firma"); }
+            u.FirmaRuta = await ArchivosAula.GuardarAsync(_env, ColegioId(), "firmas", firma);
+            u.FirmaActualizadaUtc = DateTime.UtcNow;
+            TempData["SuccessMessage"] = "✍️ Tu firma quedó guardada. Aparecerá en los certificados que se emitan desde ahora.";
+        }
+        else if (quitar)
+        {
+            u.FirmaRuta = null; u.FirmaActualizadaUtc = DateTime.UtcNow;
+            TempData["SuccessMessage"] = "Quitaste tu firma. Los certificados nuevos saldrán con la línea para firmar a mano.";
+        }
+        else { TempData["Error"] = "Elige la imagen de tu firma."; return Redirect(Url.Action(nameof(Colegio)) + "#firma"); }
+        await _context.SaveChangesAsync();
+        // La imagen anterior se conserva: los certificados ya emitidos siguen mostrando la firma con que salieron
+        return Redirect(Url.Action(nameof(Colegio)) + "#firma");
+    }
+
+    /// <summary>Vista previa de la propia firma (solo la ve su dueño/a).</summary>
+    [HttpGet]
+    [Authorize(Roles = "Director")]
+    public async Task<IActionResult> MiFirmaImagen()
+    {
+        var yo = UsuarioId();
+        var ruta = await _context.Usuarios.AsNoTracking().Where(u => u.Id == yo).Select(u => u.FirmaRuta).FirstOrDefaultAsync();
+        if (ArchivosAula.Ruta(_env, ruta) is not string abs) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        return PhysicalFile(abs, ArchivosAula.Tipo(abs));
+    }
+
+    /// <summary>Vista previa del timbre (personal del colegio con acceso a esta pantalla).</summary>
+    [HttpGet]
+    [Authorize(Roles = "SuperAdmin,Director,UTP")]
+    public async Task<IActionResult> TimbreImagen()
+    {
+        var ruta = await _context.Colegios.AsNoTracking().Where(c => c.Id == ColegioId()).Select(c => c.TimbreRuta).FirstOrDefaultAsync();
+        if (ArchivosAula.Ruta(_env, ruta) is not string abs) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        return PhysicalFile(abs, ArchivosAula.Tipo(abs));
     }
 
     /// <summary>Logo del colegio (público: aparece en certificados que se verifican sin iniciar sesión).</summary>

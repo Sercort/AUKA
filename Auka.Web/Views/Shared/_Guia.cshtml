@@ -1,0 +1,195 @@
+﻿@* Auka.Web/Views/Shared/_Guia.cshtml — guía de bienvenida, guía de cada pantalla (la primera vez) y botón "?" de ayuda, sin IA *@
+@using Auka.Web.Services
+@{
+    var guiaPantalla = ViewData["GuiaPantalla"] as string;
+    var guiaPasos = GuiaPantallas.Para(guiaPantalla, User);
+    var guiaJson = System.Text.Json.JsonSerializer.Serialize(guiaPasos.Select(p => new { sel = p.Sel, titulo = p.Titulo, texto = p.Texto }));
+}
+<style>
+    .gu-btn { position: fixed; right: 22px; bottom: 22px; z-index: 1040; width: 52px; height: 52px; border-radius: 50%; border: 0; background: linear-gradient(135deg,#1e3a8a,#2563eb); color: #fff; font-size: 24px; font-weight: 800; box-shadow: 0 6px 18px rgba(30,58,138,.35); cursor: pointer; }
+    .gu-btn:hover { transform: translateY(-2px); }
+    .gu-panel { position: fixed; right: 22px; bottom: 86px; z-index: 1045; width: min(380px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 120px)); display: none; flex-direction: column; background: #fff; border-radius: 16px; box-shadow: 0 16px 40px rgba(15,23,42,.22); overflow: hidden; }
+    .gu-panel.on { display: flex; }
+    .gu-panel header { background: linear-gradient(120deg,#1e3a8a,#2563eb); color: #fff; padding: 14px 16px; }
+    .gu-panel header b { font-size: 1.05rem; } .gu-panel header small { opacity: .85; display: block; }
+    .gu-panel .gu-q { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
+    .gu-panel ul { list-style: none; margin: 0; padding: 6px; overflow-y: auto; }
+    .gu-panel li { padding: 10px; border-radius: 10px; cursor: pointer; }
+    .gu-panel li:hover, .gu-panel li.on { background: #eff6ff; }
+    .gu-panel li b { display: block; font-size: .92rem; color: #0f172a; }
+    .gu-panel li .r { display: none; font-size: .86rem; color: #334155; margin-top: 4px; }
+    .gu-panel li.on .r { display: block; }
+    .gu-panel li a { font-weight: 700; }
+    .gu-velo { position: fixed; inset: 0; z-index: 1060; pointer-events: auto; }
+    .gu-foco { position: fixed; z-index: 1061; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(15,23,42,.55); transition: all .25s ease; pointer-events: none; border: 2px solid #fbbf24; }
+    .gu-tip { position: fixed; z-index: 1062; width: min(340px, calc(100vw - 24px)); background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0,0,0,.25); transition: all .25s ease; }
+    .gu-tip h6 { font-weight: 800; margin: 0 0 4px; color: #1e3a8a; }
+    .gu-tip p { margin: 0 0 10px; font-size: .92rem; color: #334155; }
+    .gu-tip .pie { display: flex; align-items: center; gap: 8px; } .gu-tip .pie small { color: #64748b; margin-right: auto; }
+    .gu-tip .apagar { display: block; margin-top: 8px; font-size: .78rem; color: #64748b; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+    @@media print { .gu-btn, .gu-panel { display: none !important; } }
+</style>
+<form id="guForm" class="d-none" data-pantalla="@guiaPantalla">@Html.AntiForgeryToken()</form>
+<button type="button" class="gu-btn" id="auAyudaBtn" aria-label="Ayuda: ¿cómo hago algo en AUKA?" title="¿Dudas? Pregúntale a AUKA">?</button>
+<div class="gu-panel" id="guPanel" role="dialog" aria-label="Ayuda de AUKA">
+    <header><b>¿En qué te ayudo?</b><small>Escribe tu duda, por ejemplo "cómo justifico" o "dónde subo una tarea".</small></header>
+    <div class="gu-q"><input id="guBuscar" class="form-control" placeholder="Escribe tu duda…" autocomplete="off" aria-label="Escribe tu duda" /></div>
+    <ul id="guLista"></ul>
+    <div class="p-2 border-top d-flex flex-wrap justify-content-center gap-3 small">
+        @if (guiaPasos.Count > 0) { <a href="#" id="guVerPantalla">🧭 Ver la guía de esta pantalla</a> }
+        <a href="#" id="guVerGuia">👋 Guía de bienvenida</a>
+        <a href="#" id="guActivar" class="d-none">🔔 Activar las guías otra vez</a>
+    </div>
+</div>
+<script>
+(function () {
+    var btn = document.getElementById('auAyudaBtn'), panel = document.getElementById('guPanel'), q = document.getElementById('guBuscar'), lista = document.getElementById('guLista');
+    var preguntas = null;
+    function sinTildes(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+    function pintar() {
+        var t = sinTildes(q.value).split(/\s+/).filter(function (x) { return x.length > 1; });
+        var l = (preguntas || []).map(function (p) {
+            var base = sinTildes(p.p + ' ' + p.claves + ' ' + p.r), s = 0;
+            t.forEach(function (w) { if (base.indexOf(w) >= 0) s++; });
+            return { p: p, s: t.length ? s : 1 };
+        }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 12);
+        lista.innerHTML = '';
+        if (!l.length) { lista.innerHTML = '<li><b>No encontré eso.</b><div class="r" style="display:block">Prueba con otras palabras, o escríbenos con 💡 Sugerencias.</div></li>'; return; }
+        l.forEach(function (x, i) {
+            var li = document.createElement('li'); if (i === 0 && t.length) li.className = 'on';
+            var b = document.createElement('b'); b.textContent = x.p.p; li.appendChild(b);
+            var r = document.createElement('div'); r.className = 'r'; r.textContent = x.p.r + ' ';
+            if (x.p.url) { var a = document.createElement('a'); a.href = x.p.url; a.textContent = 'Llévame ahí ›'; r.appendChild(a); }
+            li.appendChild(r);
+            li.addEventListener('click', function (e) { if (e.target.tagName !== 'A') li.classList.toggle('on'); });
+            lista.appendChild(li);
+        });
+    }
+    btn.addEventListener('click', function () {
+        panel.classList.toggle('on');
+        if (panel.classList.contains('on')) {
+            q.focus();
+            if (!preguntas) fetch('/Guia/Preguntas').then(function (r) { return r.json(); }).then(function (d) { preguntas = d; pintar(); }).catch(function () { preguntas = []; pintar(); });
+        }
+    });
+    q.addEventListener('input', pintar);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') panel.classList.remove('on'); });
+
+    // ---------------- Guías (bienvenida y de cada pantalla)
+    var form = document.getElementById('guForm'), pantalla = form.getAttribute('data-pantalla') || '';
+    var pasosPantalla = @Html.Raw(guiaJson);
+    function token() { var t = form.querySelector('input[name="__RequestVerificationToken"]'); return t ? t.value : ''; }
+    function post(url) { return fetch(url, { method: 'POST', headers: { 'RequestVerificationToken': token() } }).catch(function () { }); }
+    // Estado guardado en la sesión del navegador para no preguntarle al servidor en cada página
+    function leerEstado() { try { return JSON.parse(sessionStorage.getItem('aukaGuias') || 'null'); } catch (e) { return null; } }
+    function guardarEstado(e) { try { sessionStorage.setItem('aukaGuias', JSON.stringify(e)); } catch (x) { } }
+    function marcar(clave) {
+        var e = leerEstado();
+        if (e) { if (clave) { if (e.vistas.indexOf(clave) < 0) e.vistas.push(clave); } else e.mostrar = false; guardarEstado(e); }
+        post('/Guia/Vista' + (clave ? '?pantalla=' + encodeURIComponent(clave) : ''));
+    }
+    function apagar(si) {
+        var e = leerEstado(); if (e) { e.apagadas = si; if (!si) e.vistas = []; guardarEstado(e); }
+        post('/Guia/Apagar?apagar=' + si);
+        document.getElementById('guActivar').classList.toggle('d-none', !si);
+    }
+
+    // Encuentra la parte de la pantalla: "css:selector", "Texto" o "Texto@css" (sin tildes ni emojis)
+    function norm(s) { return sinTildes(s).replace(/[^\p{L}\p{N}°/%?¿ ]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
+    function visible(el) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }
+    function buscar(sel) {
+        if (!sel) return null;
+        if (sel.indexOf('css:') === 0 || /^[.#\[]/.test(sel)) { var c = document.querySelector(sel.indexOf('css:') === 0 ? sel.slice(4) : sel); return c && visible(c) ? c : null; }
+        var partes = sel.split('@@'), txt = norm(partes[0]), dentro = partes[1];
+        var raiz = document.querySelector('main') || document.body;
+        var cands = raiz.querySelectorAll(dentro || 'h1,h2,h3,h4,h5,h6,summary,legend,label,th,b,strong,a,button,small,span,p');
+        var mejor = null, puntos = 0, largo = 1e9;
+        for (var k = 0; k < cands.length; k++) {
+            var el = cands[k]; if (el.closest('.gu-panel,.gu-tip')) continue;
+            var t = norm(el.innerText || ''); if (!t || t.length > 140) continue;
+            var p = t === txt ? 3 : t.indexOf(txt) === 0 ? 2 : (t.length < 80 && t.indexOf(txt) >= 0) ? 1 : 0;
+            if (!p || !visible(el)) continue;
+            if (p > puntos || (p === puntos && t.length < largo)) { mejor = el; puntos = p; largo = t.length; }
+        }
+        if (!mejor) return null;
+        if (mejor.matches('a,button,label,th,summary')) return mejor.matches('summary') ? (mejor.closest('details') || mejor) : mejor;
+        // Sube hasta la tarjeta que la contiene, si no es demasiado grande
+        var tarjeta = mejor.closest('.acd,details,[class*="card"],a[href],fieldset,form,section,li,tr');
+        if (tarjeta && tarjeta.getBoundingClientRect().width < innerWidth * 0.99) return tarjeta;
+        return mejor;
+    }
+
+    function recorrido(pasos, clave) {
+        var lista = (pasos || []).map(function (p) { return { p: p, el: p.sel ? buscar(p.sel) : null }; }).filter(function (x) { return !x.p.sel || x.el; });
+        if (!lista.length) return;
+        var velo = document.createElement('div'); velo.className = 'gu-velo';
+        var foco = document.createElement('div'); foco.className = 'gu-foco';
+        var tip = document.createElement('div'); tip.className = 'gu-tip'; tip.setAttribute('role', 'dialog'); tip.setAttribute('aria-live', 'polite');
+        document.body.append(velo, foco, tip);
+        var i = 0, termino = false;
+        function cerrar() { velo.remove(); foco.remove(); tip.remove(); removeEventListener('resize', mostrar); removeEventListener('keydown', teclas); }
+        function fin() { if (termino) return; termino = true; cerrar(); marcar(clave); if (!clave) setTimeout(guiaDePantalla, 300); }
+        function teclas(e) { if (e.key === 'Escape') fin(); }
+        function mostrar() {
+            var x = lista[i], el = x.el;
+            tip.innerHTML = '';
+            var h = document.createElement('h6'); h.textContent = x.p.titulo;
+            var t = document.createElement('p'); t.textContent = x.p.texto;
+            var pie = document.createElement('div'); pie.className = 'pie';
+            var n = document.createElement('small'); n.textContent = (i + 1) + ' de ' + lista.length;
+            var om = document.createElement('button'); om.className = 'btn btn-sm btn-link'; om.textContent = 'Omitir'; om.onclick = fin;
+            var sg = document.createElement('button'); sg.className = 'btn btn-sm btn-primary'; sg.textContent = i === lista.length - 1 ? '¡Listo!' : 'Siguiente';
+            sg.onclick = function () { i++; if (i >= lista.length) fin(); else mostrar(); };
+            pie.append(n, om, sg); tip.append(h, t, pie);
+            if (clave) { var ap = document.createElement('button'); ap.className = 'apagar'; ap.textContent = 'Ya sé usar AUKA: no mostrar más guías'; ap.onclick = function () { apagar(true); fin(); }; tip.append(ap); }
+            if (el) {
+                // Si el encabezado queda fijo arriba (celular), la parte se ubica justo debajo de él
+                var cab = document.querySelector('header'), tope = 0;
+                if (cab && /sticky|fixed/.test(getComputedStyle(cab).position)) tope = Math.max(0, cab.getBoundingClientRect().bottom);
+                var r0 = el.getBoundingClientRect(), meta = Math.max(tope + 16, Math.min(140, innerHeight * 0.18));
+                if (r0.top < tope + 10 || r0.top > innerHeight * 0.45) window.scrollTo({ top: scrollY + r0.top - meta, behavior: 'instant' });
+                var r = el.getBoundingClientRect(), m = 6, alto = Math.min(r.height, innerHeight * 0.45);
+                velo.style.background = 'transparent'; foco.style.display = '';
+                foco.style.left = Math.max(4, r.left - m) + 'px'; foco.style.top = (r.top - m) + 'px';
+                foco.style.width = Math.min(innerWidth - 8, r.width + 2 * m) + 'px'; foco.style.height = (alto + 2 * m) + 'px';
+                var abajo = r.top + alto + 14;
+                tip.style.top = (abajo + tip.offsetHeight + 12 > innerHeight ? Math.max(12, r.top - 14 - tip.offsetHeight) : abajo) + 'px';
+                tip.style.left = Math.min(Math.max(12, r.left), innerWidth - tip.offsetWidth - 12) + 'px';
+            } else {
+                foco.style.display = 'none'; velo.style.background = 'rgba(15,23,42,.55)';
+                tip.style.top = Math.max(12, (innerHeight - tip.offsetHeight) / 2.4) + 'px'; tip.style.left = Math.max(12, (innerWidth - tip.offsetWidth) / 2) + 'px';
+            }
+            sg.focus({ preventScroll: true });
+        }
+        addEventListener('resize', mostrar); addEventListener('keydown', teclas);
+        mostrar();
+    }
+    function guiaDePantalla(forzar) {
+        if (!pasosPantalla.length || document.querySelector('.gu-tip')) return;
+        var e = leerEstado();
+        if (!forzar && (!e || e.apagadas || e.mostrar || e.vistas.indexOf(pantalla) >= 0)) return;
+        recorrido(pasosPantalla, pantalla);
+    }
+    // Para revisar las guías: qué partes de esta pantalla se encontraron
+    window.aukaGuiaRevisar = function () { return { pantalla: pantalla, pasos: pasosPantalla.map(function (p) { return { sel: p.sel, ok: !p.sel || !!buscar(p.sel) }; }) }; };
+    window.aukaGuia = function () { panel.classList.remove('on'); fetch('/Guia/ListaPasos').then(function (r) { return r.json(); }).then(function (p) { recorrido(p, ''); }); };
+    document.getElementById('guVerGuia').addEventListener('click', function (e) { e.preventDefault(); window.aukaGuia(); });
+    var vp = document.getElementById('guVerPantalla');
+    if (vp) vp.addEventListener('click', function (e) { e.preventDefault(); panel.classList.remove('on'); guiaDePantalla(true); });
+    document.getElementById('guActivar').addEventListener('click', function (e) { e.preventDefault(); apagar(false); panel.classList.remove('on'); setTimeout(function () { guiaDePantalla(true); }, 200); });
+
+    // Al cargar: primero la bienvenida (una sola vez); si ya la vio, la guía de esta pantalla (la primera vez)
+    addEventListener('load', function () {
+        function seguir(e) {
+            document.getElementById('guActivar').classList.toggle('d-none', !e.apagadas);
+            setTimeout(function () { if (e.mostrar) recorrido(e.pasos, ''); else guiaDePantalla(); }, 500);
+        }
+        var e = leerEstado();
+        if (e) { seguir(e); return; }
+        fetch('/Guia/Estado').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            if (!d) return;
+            d.vistas = d.vistas || []; guardarEstado(d); seguir(d);
+        }).catch(function () { });
+    });
+})();
+</script>

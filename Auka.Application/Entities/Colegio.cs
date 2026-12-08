@@ -66,7 +66,10 @@ public class Colegio
     // ---- Documentos del colegio ----
     public string? LogoRuta { get; set; }        // logo para lo impreso (certificados, informes, actas); nunca el de AUKA
     public string? Rbd { get; set; }             // Rol Base de Datos del Mineduc (aparece en los certificados)
+    public string? TimbreRuta { get; set; }      // timbre del colegio para los certificados
     public int DiasJustificativo { get; set; } = 5;   // días hábiles que tiene el apoderado/a para justificar
+    public string? CorreoContacto { get; set; }          // aparece en los certificados
+    public string? PalabrasFiltro { get; set; }          // palabras extra que el foro no deja publicar (separadas por coma)
     // Metas del año que fija la dirección (JSON: asistencia %, promedio, matrícula, anotaciones negativas por mes). Ver Services/MetasDireccion.cs
     public string? MetasDireccion { get; set; }
 

@@ -18,7 +18,7 @@
 <div class="au-head" style="background:linear-gradient(120deg,#312e81,#4f46e5 60%,#818cf8)">
     <div class="ico">📘</div>
     <div class="txt"><h2>@Model.Ramo.Nombre · @Model.Curso</h2><p>@(Model.Profesor != null ? "Profesor/a: " + Model.Profesor + ". " : "")@(edita ? "Ordena tu asignatura por unidades y semanas." : alumno ? "Lo que tu profesor/a dejó para la asignatura." : "Modo lectura.")</p></div>
-    <div class="acc"><a href="/Aula">‹ Aulas</a></div>
+    <div class="acc"><a href="/Foro?cursoId=@Model.Ramo.CursoId&asignaturaId=@Model.Ramo.Id">💬 Foro</a><a href="/Aula">‹ Aulas</a></div>
 </div>
 
 @if (!alumno)
