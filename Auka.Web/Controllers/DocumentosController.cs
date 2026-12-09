@@ -32,7 +32,7 @@ public class DocumentosController : Controller
     {
         if (ColegioId() == 0) return RedirectToAction("Index", "Home");
         // El protocolo Ley Karin es del personal: las familias y los alumnos/as no lo ven
-        var personal = Acceso.EsPersonal(User);
+        var personal = Acceso.EsTrabajador(User);
         var docs = await _context.DocumentosColegio.AsNoTracking().Where(d => personal || d.Tipo != TipoKarin).OrderBy(d => d.Tipo).ThenBy(d => d.Titulo).ToListAsync();
         ViewBag.PuedeSubir = PuedeSubir;
         return View(docs);
@@ -64,7 +64,7 @@ public class DocumentosController : Controller
     public async Task<IActionResult> Descargar(int id)
     {
         var d = await _context.DocumentosColegio.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
-        if (d == null || (d.Tipo == TipoKarin && !Acceso.EsPersonal(User)) || ArchivosAula.Ruta(_env, d.ArchivoRuta) is not string abs) return NotFound();
+        if (d == null || (d.Tipo == TipoKarin && !Acceso.EsTrabajador(User)) || ArchivosAula.Ruta(_env, d.ArchivoRuta) is not string abs) return NotFound();
         return PhysicalFile(abs, ArchivosAula.Tipo(d.ArchivoNombre), d.ArchivoNombre);
     }
 

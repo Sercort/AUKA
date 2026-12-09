@@ -60,7 +60,7 @@ public class SituacionFinalController : Controller
             var anio = DateTime.Now.Year;
             var q = _context.Cursos.AsNoTracking().Where(c => c.AnioAcademico == anio && c.Nombre != "Pacientes");
             if (!VeTodo) { var yo = UsuarioId(); q = q.Where(c => c.ProfesorJefeId == yo); }
-            var cursos = (await q.ToListAsync()).OrderBy(c => Niveles.Orden(c.Nombre)).ThenBy(c => c.Letra).ToList();
+            var cursos = (await q.ToListAsync()).Where(c => !PautaParvulos.EsParvulo(c.Nombre)).OrderBy(c => Niveles.Orden(c.Nombre)).ThenBy(c => c.Letra).ToList();
             if (cursos.Count == 0) return RedirectToAction("AccesoDenegado", "Account");
             if (cursos.Count == 1) return RedirectToAction(nameof(Index), new { cursoId = cursos[0].Id });
             var resumen = new List<(Curso C, int Alumnos, int Riesgo, int Pendientes)>();
@@ -79,6 +79,7 @@ public class SituacionFinalController : Controller
         var curso = await _context.Cursos.AsNoTracking().Include(c => c.ProfesorJefe).FirstOrDefaultAsync(c => c.Id == cursoId);
         if (curso == null) return NotFound();
         if (!await PuedeVerAsync(curso)) return RedirectToAction("AccesoDenegado", "Account");
+        if (PautaParvulos.EsParvulo(curso.Nombre)) { TempData["SuccessMessage"] = "En prekínder y kínder no hay situación final: se usa la pauta de logros y el informe al hogar."; return RedirectToAction("Curso", "Parvulos", new { id = curso.Id }); }
 
         var vm = new CursoVm
         {

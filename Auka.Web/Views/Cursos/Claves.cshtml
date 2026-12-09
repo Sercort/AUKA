@@ -24,7 +24,11 @@
     <div class="ico">🔑</div>
     <div class="txt"><h2>@ViewData["Title"]</h2><p>@ViewBag.Resumen</p></div>
     <div class="acc">
-        @if (cursoId != null)
+        @if (ViewBag.VolverUrl != null)
+        {
+            <a href="@ViewBag.VolverUrl">@ViewBag.VolverTexto</a>
+        }
+        else if (cursoId != null)
         {
             <a href="/Cursos/Alumnos/@cursoId">Volver al curso</a>
         }

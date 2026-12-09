@@ -1,0 +1,186 @@
+@* Auka.Web/Views/Parvulos/Curso.cshtml — un curso de párvulos: lista del día, observaciones, pauta de logros, informes y retiros *@
+@model Auka.Web.Controllers.ParvulosController.CursoVm
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    var c = Model.Curso;
+    ViewData["Title"] = $"{c.Nombre} {c.Letra}";
+    var hoy = AsistenciaController.Hoy;
+    var cl = new System.Globalization.CultureInfo("es-CL");
+    var editaPauta = Model.Acceso is ParvulosController.Acceso.Educadora or ParvulosController.Acceso.Gestion;
+    var totalInd = PautaParvulos.Todos.Count();
+    var tipos = (string[])ViewBag.Tipos;
+    string Est(int id) { if (!Model.Lista.TryGetValue(id, out var x)) return "P"; return x.Estado switch { EstadoAsistencia.Ausente => "A", EstadoAsistencia.Justificado => "J", EstadoAsistencia.Atrasado => "T", _ => "P" }; }
+}
+<style>
+    .pv-est { display:flex; gap:.25rem; flex-wrap:wrap }
+    .pv-est input { display:none }
+    .pv-est label { border:1px solid #d6dbe6; border-radius:999px; padding:.15rem .6rem; font-size:.8rem; cursor:pointer; background:#fff }
+    .pv-est input:checked + label.p { background:#d1fae5; border-color:#10b981; font-weight:700 }
+    .pv-est input:checked + label.a { background:#fee2e2; border-color:#ef4444; font-weight:700 }
+    .pv-est input:checked + label.j { background:#e0e7ff; border-color:#6366f1; font-weight:700 }
+    .pv-est input:checked + label.t { background:#fef3c7; border-color:#f59e0b; font-weight:700 }
+    .pv-bar { height:8px; border-radius:6px; background:#eef1f6; overflow:hidden; display:flex; min-width:90px }
+    .pv-bar i { display:block; height:100% }
+</style>
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#9d174d,#ec4899 60%,#fbcfe8)">
+    <div class="ico">🧸</div>
+    <div class="txt"><h2>@c.Nombre @c.Letra</h2><p>👩‍🏫 Educadora: <b>@(Model.Educadora ?? "sin asignar")</b> · 🤝 Técnicos: @(Model.Tecnicos.Count == 0 ? "sin asignar" : string.Join(", ", Model.Tecnicos)) · @Model.Ninos.Count niños y niñas</p></div>
+    @if (Model.Acceso == ParvulosController.Acceso.Gestion) { <div class="acc"><a href="/Parvulos">‹ Todos los cursos</a></div> }
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3 small">
+    <a class="au-chip" href="#lista">✅ Lista del día</a>
+    <a class="au-chip" href="#obs">📝 Observaciones</a>
+    <a class="au-chip" href="#pauta">🌱 Pauta de logros</a>
+    <a class="au-chip" href="#retiros">🚪 Retiros y familias</a>
+</div>
+
+<!-- Lista del día -->
+<div class="au-card p-3 mb-3" id="lista">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h5 class="fw-bold mb-0">✅ Lista del @Model.Fecha.ToString("dddd d 'de' MMMM", cl)</h5>
+        <span class="au-chip @(Model.ListaPasada ? "verde" : "sol")">@(Model.ListaPasada ? "Pasada" : "Sin pasar")</span>
+        <form method="get" class="ms-auto d-flex gap-1 align-items-center">
+            <input type="hidden" name="id" value="@c.Id" />
+            <label class="small" for="pvFecha">Otro día</label>
+            <input id="pvFecha" type="date" name="fecha" value="@Model.Fecha.ToString("yyyy-MM-dd")" max="@hoy.ToString("yyyy-MM-dd")" class="form-control form-control-sm" style="width:auto" />
+            <button class="btn btn-sm btn-outline-secondary">Ver</button>
+        </form>
+    </div>
+    @if (Model.Fecha.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+    {
+        <p class="text-muted mb-0">Es fin de semana: no hay lista.</p>
+    }
+    else if (Model.Ninos.Count == 0)
+    {
+        <p class="text-muted mb-0">El curso aún no tiene niños ni niñas matriculados.</p>
+    }
+    else
+    {
+        <form method="post" action="/Parvulos/GuardarLista">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="cursoId" value="@c.Id" />
+            <input type="hidden" name="fecha" value="@Model.Fecha.ToString("yyyy-MM-dd")" />
+            <div class="table-responsive">
+            <table class="table table-sm align-middle mb-2">
+                <thead><tr><th>Niño/a</th><th>Hoy</th><th>Motivo o nota</th><th class="text-end">Asistencia @hoy.Year</th></tr></thead>
+                <tbody>
+                @foreach (var n in Model.Ninos)
+                {
+                    var e = Est(n.Id);
+                    var pct = Model.AsistenciaAnio.GetValueOrDefault(n.Id);
+                    <tr>
+                        <td><b>@n.Nombre</b></td>
+                        <td>
+                            <div class="pv-est">
+                                <input type="radio" name="estado[@n.Id]" value="P" id="e@(n.Id)p" checked="@(e == "P")" /><label class="p" for="e@(n.Id)p">Presente</label>
+                                <input type="radio" name="estado[@n.Id]" value="A" id="e@(n.Id)a" checked="@(e == "A")" /><label class="a" for="e@(n.Id)a">Ausente</label>
+                                <input type="radio" name="estado[@n.Id]" value="J" id="e@(n.Id)j" checked="@(e == "J")" /><label class="j" for="e@(n.Id)j">Justificado</label>
+                                <input type="radio" name="estado[@n.Id]" value="T" id="e@(n.Id)t" checked="@(e == "T")" /><label class="t" for="e@(n.Id)t">Atrasado</label>
+                            </div>
+                        </td>
+                        <td><input name="motivo[@n.Id]" value="@(Model.Lista.GetValueOrDefault(n.Id).Obs)" maxlength="300" class="form-control form-control-sm" placeholder="Opcional" aria-label="Motivo de @n.Nombre" /></td>
+                        <td class="text-end">@(pct == null ? "—" : pct.Value.ToString("0.0") + "%")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+            <button class="btn btn-primary btn-sm">💾 Guardar lista</button>
+            <span class="small text-muted ms-2">En párvulos la asistencia no define si pasa de curso; sirve para acompañar a cada familia.</span>
+        </form>
+    }
+</div>
+
+<!-- Observaciones -->
+<div class="au-card p-3 mb-3" id="obs">
+    <h5 class="fw-bold">📝 Observaciones</h5>
+    <p class="small text-muted">No son anotaciones: son avisos del día para la familia (comió poco, se cayó en el patio, logró algo nuevo). Si marcas "avisar", le llega al apoderado/a.</p>
+    @if (Model.Ninos.Count > 0)
+    {
+        <form method="post" action="/Parvulos/Observacion" class="row g-2 mb-3">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="cursoId" value="@c.Id" />
+            <div class="col-md-3"><label class="form-label small mb-0" for="obN">Niño/a</label>
+                <select id="obN" name="estudianteId" class="form-select form-select-sm" required><option value="">— Elegir —</option>@foreach (var n in Model.Ninos) { <option value="@n.Id">@n.Nombre</option> }</select></div>
+            <div class="col-md-2"><label class="form-label small mb-0" for="obT">Tipo</label>
+                <select id="obT" name="tipo" class="form-select form-select-sm">@foreach (var t in tipos) { <option>@t</option> }</select></div>
+            <div class="col-md-5"><label class="form-label small mb-0" for="obX">Qué pasó</label>
+                <input id="obX" name="texto" maxlength="600" class="form-control form-control-sm" required placeholder="Ej.: Hoy almorzó muy poco; tomó toda la leche." /></div>
+            <div class="col-md-2 d-flex flex-column justify-content-end">
+                <div class="form-check small"><input class="form-check-input" type="checkbox" name="avisar" value="true" id="obA" checked /><label class="form-check-label" for="obA">Avisar al apoderado/a</label></div>
+                <input type="hidden" name="avisar" value="false" />
+                <button class="btn btn-sm btn-primary">Registrar</button>
+            </div>
+        </form>
+    }
+    @if (Model.Observaciones.Count == 0) { <p class="text-muted small mb-0">Sin observaciones en los últimos 30 días.</p> }
+    @foreach (var o in Model.Observaciones)
+    {
+        <div class="border-bottom py-2 small">
+            <b>@PautaParvulos.Emoji(o.O.Tipo) @o.Nino</b> · @o.O.Tipo · <span class="text-muted">@o.O.Fecha.ToString("dd-MM") · @o.Autor</span>
+            @if (!o.O.AvisarApoderado) { <span class="au-chip">solo equipo</span> }
+            <div>@o.O.Texto</div>
+        </div>
+    }
+</div>
+
+<!-- Pauta de logros -->
+<div class="au-card p-3 mb-3" id="pauta">
+    <h5 class="fw-bold">🌱 Pauta de logros · @(Model.Periodo == 1 ? "primer" : "segundo") semestre</h5>
+    <p class="small text-muted">@totalInd aprendizajes ordenados por ámbito (Bases Curriculares de la Educación Parvularia). Se marca <b>Logrado</b>, <b>En desarrollo</b> o <b>Por lograr</b>; no hay notas. @(editaPauta ? "Con la pauta completa, escribe el comentario y publica el informe al hogar." : "La pauta la marca la educadora.")</p>
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Niño/a</th><th>Avance</th><th class="text-center">L</th><th class="text-center">ED</th><th class="text-center">PL</th><th>Informe al hogar</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var n in Model.Ninos)
+        {
+            var (l, ed, pl) = Model.Logros.GetValueOrDefault(n.Id);
+            var inf = Model.Informes.GetValueOrDefault(n.Id);
+            var marcados = l + ed + pl;
+            <tr>
+                <td>@n.Nombre</td>
+                <td><div class="pv-bar" title="@marcados de @totalInd marcados"><i style="width:@(100 * l / totalInd)%;background:#10b981"></i><i style="width:@(100 * ed / totalInd)%;background:#f59e0b"></i><i style="width:@(100 * pl / totalInd)%;background:#ef4444"></i></div><span class="small text-muted">@marcados/@totalInd</span></td>
+                <td class="text-center">@l</td><td class="text-center">@ed</td><td class="text-center">@pl</td>
+                <td>@if (inf?.PublicadoUtc != null) { <span class="au-chip verde">Publicado @HoraChile.ALocal(inf.PublicadoUtc.Value).ToString("dd-MM")</span> } else if (inf != null) { <span class="au-chip sol">Borrador</span> } else { <span class="small text-muted">—</span> }</td>
+                <td class="text-end text-nowrap">
+                    <a href="/Parvulos/Pauta/@n.Id?periodo=@Model.Periodo" class="btn btn-sm btn-outline-primary">@(editaPauta ? "Marcar" : "Ver")</a>
+                    <a href="/Parvulos/Informe/@n.Id?periodo=@Model.Periodo" class="btn btn-sm btn-outline-secondary">Informe</a>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<!-- Retiros y familias -->
+<div class="au-card p-3 mb-3" id="retiros">
+    <h5 class="fw-bold">🚪 Retiros y familias</h5>
+    <p class="small text-muted">Antes de entregar a un niño/a, revisa que quien lo retira sea su apoderado/a o una persona autorizada (con su RUT). El retiro lo registra inspectoría@(Model.Acceso == ParvulosController.Acceso.Gestion ? Html.Raw($" en <a href=\"/Libro/Retiros?cursoId={c.Id}\">Retiros</a>") : Html.Raw("")).</p>
+    @if (Model.RetirosHoy.Count > 0)
+    {
+        <h6 class="fw-bold">Retirados hoy</h6>
+        <ul class="small">@foreach (var r in Model.RetirosHoy) { <li><b>@r.Nino</b> · @HoraChile.ALocal(r.R.FechaUtc).ToString("HH:mm") · por @r.R.RetiradoPor (@r.R.Calidad) · @r.R.Motivo</li> }</ul>
+    }
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <h6 class="fw-bold">Apoderados/as</h6>
+            <table class="table table-sm small"><thead><tr><th>Niño/a</th><th>Apoderado/a</th><th>Teléfono</th></tr></thead><tbody>
+            @foreach (var a in Model.Apoderados) { <tr><td>@a.Nino</td><td>@a.Nombre <span class="text-muted">(@a.Parentesco@(a.Titular ? ", titular" : ""))</span></td><td>@a.Telefono</td></tr> }
+            @if (Model.Apoderados.Count == 0) { <tr><td colspan="3" class="text-muted">Sin apoderados registrados.</td></tr> }
+            </tbody></table>
+        </div>
+        <div class="col-lg-6">
+            <h6 class="fw-bold">Personas autorizadas a retirar</h6>
+            <table class="table table-sm small"><thead><tr><th>Niño/a</th><th>Persona</th><th>RUT</th></tr></thead><tbody>
+            @foreach (var a in Model.Autorizados) { <tr><td>@a.Nino</td><td>@a.A.Nombre <span class="text-muted">(@a.A.Parentesco)</span></td><td>@a.A.Rut</td></tr> }
+            @if (Model.Autorizados.Count == 0) { <tr><td colspan="3" class="text-muted">El apoderado/a titular aún no agrega personas autorizadas.</td></tr> }
+            </tbody></table>
+        </div>
+    </div>
+</div>

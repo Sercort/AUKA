@@ -13,6 +13,8 @@ public enum RolUsuario
     Estudiante = 9,
     TrabajadorSocial = 10,   // Módulo Psicosocial
     Orientadora = 11,        // Módulo Psicosocial
+    EducadoraParvulos = 12,  // Educadora de párvulos: a cargo de su curso de prekínder o kínder (como profesora jefe)
+    TecnicoParvulos = 13,    // Técnico en párvulos: apoya en su curso (pasa lista y registra observaciones)
     AdminPlataforma = 99     // Dueño de la plataforma Auka: administra colegios y planes
 }
 

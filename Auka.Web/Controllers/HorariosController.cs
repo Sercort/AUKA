@@ -242,6 +242,7 @@ public class HorariosController : Controller
     {
         var usuarioId = UsuarioId();
         if (User.IsInRole("Estudiante") || User.IsInRole("Apoderado")) return RedirectToAction(nameof(MiHorario));
+        if (Auka.Web.Services.Acceso.EsParvulos(User)) return RedirectToAction("Index", "Parvulos");   // párvulos: su jornada está en su curso
 
         var anio = DateTime.Now.Year;
         var todos = await _context.Cursos.Include(c => c.ProfesorJefe).Include(c => c.Estudiantes)
@@ -265,6 +266,7 @@ public class HorariosController : Controller
         var colegioId = ColegioId();
         var curso = await _context.Cursos.Include(c => c.ProfesorJefe).FirstOrDefaultAsync(c => c.Id == id);
         if (curso == null) return NotFound();
+        if (Auka.Web.Services.Acceso.EsParvulos(User)) return RedirectToAction("Index", "Parvulos");
         if (CursosController.SoloDocente(User) && !(await CursosController.CursosDelProfesorAsync(_context, UsuarioId())).Contains(id))
             return RedirectToAction("AccesoDenegado", "Account");
 

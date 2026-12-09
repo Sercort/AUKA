@@ -108,6 +108,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<PreguntaPrueba> PreguntasPrueba { get; set; } = null!;
     public DbSet<LibroDocente> LibrosDocente { get; set; } = null!;
     public DbSet<MovimientoDatos> MovimientosDatos { get; set; } = null!;
+    public DbSet<CursoPersonal> CursosPersonal { get; set; } = null!;
+    public DbSet<ObservacionParvulo> ObservacionesParvulo { get; set; } = null!;
+    public DbSet<LogroParvulo> LogrosParvulo { get; set; } = null!;
+    public DbSet<InformeParvulo> InformesParvulo { get; set; } = null!;
     public DbSet<SeguimientoAusencia> SeguimientosAusencia { get; set; } = null!;
     public DbSet<GestionAusencia> GestionesAusencia { get; set; } = null!;
     public DbSet<ApoyoRegistrado> ApoyosRegistrados { get; set; } = null!;
@@ -470,6 +474,10 @@ public class ApplicationDbContext : DbContext
             e.Property(x => x.Accion).HasMaxLength(20); e.Property(x => x.Que).HasMaxLength(120); e.Property(x => x.Alcance).HasMaxLength(160);
             e.Property(x => x.Motivo).HasMaxLength(300); e.Property(x => x.Archivo).HasMaxLength(200); e.Property(x => x.Detalle).HasMaxLength(4000);
         });
+        modelBuilder.Entity<CursoPersonal>(e => { e.ToTable("CursosPersonal"); e.HasIndex(x => new { x.CursoId, x.Activo }); e.HasIndex(x => x.UsuarioId); e.Property(x => x.Funcion).HasMaxLength(60); });
+        modelBuilder.Entity<ObservacionParvulo>(e => { e.ToTable("ObservacionesParvulo"); e.HasIndex(x => new { x.CursoId, x.Fecha }); e.HasIndex(x => x.EstudianteId); e.Property(x => x.Tipo).HasMaxLength(30); e.Property(x => x.Texto).HasMaxLength(600); });
+        modelBuilder.Entity<LogroParvulo>(e => { e.ToTable("LogrosParvulo"); e.HasIndex(x => new { x.EstudianteId, x.Anio, x.Periodo, x.Indicador }).IsUnique(); e.Property(x => x.Indicador).HasMaxLength(10); });
+        modelBuilder.Entity<InformeParvulo>(e => { e.ToTable("InformesParvulo"); e.HasIndex(x => new { x.EstudianteId, x.Anio, x.Periodo }).IsUnique(); e.Property(x => x.Comentario).HasMaxLength(2000); });
         modelBuilder.Entity<LibroDocente>(e => { e.ToTable("LibrosDocente"); e.HasIndex(x => x.DocenteId); e.Property(x => x.Nombre).HasMaxLength(200); e.Property(x => x.Ruta).HasMaxLength(300); });
         modelBuilder.Entity<SolicitudCitacion>(e => { e.ToTable("SolicitudesCitacion"); e.HasIndex(x => new { x.ColegioId, x.AtendidaUtc }); e.Property(x => x.Motivo).HasMaxLength(1000); e.Property(x => x.Resultado).HasMaxLength(300); });
         modelBuilder.Entity<SeguimientoAusencia>(e => { e.ToTable("SeguimientosAusencia"); e.HasIndex(x => x.EstudianteId); e.Property(x => x.Estado).HasMaxLength(40); e.Property(x => x.Informe).HasMaxLength(4000); });
@@ -545,7 +553,7 @@ public class ApplicationDbContext : DbContext
     private static readonly HashSet<string> Auditadas = new()
     {
         nameof(Estudiante), nameof(MatriculaAnual), nameof(EstudianteApoderado), nameof(Apoderado), nameof(Curso),
-        nameof(Asistencia), nameof(AtrasoLlegada), nameof(RetiroEstudiante), nameof(AutorizadoRetiro), nameof(SalidaCurso), nameof(SalidaPedagogica), nameof(AutorizacionSalida),
+        nameof(Asistencia), nameof(AtrasoLlegada), nameof(ObservacionParvulo), nameof(LogroParvulo), nameof(RetiroEstudiante), nameof(AutorizadoRetiro), nameof(SalidaCurso), nameof(SalidaPedagogica), nameof(AutorizacionSalida),
         nameof(Anotacion), nameof(RegistroLeccionario), nameof(Calificacion), nameof(Evaluacion)
     };
 

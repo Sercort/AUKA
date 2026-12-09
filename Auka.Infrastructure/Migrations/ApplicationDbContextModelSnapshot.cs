@@ -1381,6 +1381,46 @@ namespace Auka.Infrastructure.Migrations
                     b.ToTable("Cursos", (string)null);
                 });
 
+            modelBuilder.Entity("Auka.Application.Entities.CursoPersonal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CursoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Funcion")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("QuitadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("CursoId", "Activo");
+
+                    b.ToTable("CursosPersonal", (string)null);
+                });
+
             modelBuilder.Entity("Auka.Application.Entities.DenunciaKarin", b =>
                 {
                     b.Property<int>("Id")
@@ -2350,6 +2390,47 @@ namespace Auka.Infrastructure.Migrations
                     b.ToTable("HorarioClase");
                 });
 
+            modelBuilder.Entity("Auka.Application.Entities.InformeParvulo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ActualizadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Anio")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Comentario")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Periodo")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PublicadoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PublicadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstudianteId", "Anio", "Periodo")
+                        .IsUnique();
+
+                    b.ToTable("InformesParvulo", (string)null);
+                });
+
             modelBuilder.Entity("Auka.Application.Entities.InscripcionTaller", b =>
                 {
                     b.Property<int>("Id")
@@ -2558,6 +2639,48 @@ namespace Auka.Infrastructure.Migrations
                     b.HasIndex("DocenteId");
 
                     b.ToTable("LibrosDocente", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.LogroParvulo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ActualizadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Anio")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Indicador")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("Nivel")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Periodo")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RegistradoPorId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstudianteId", "Anio", "Periodo", "Indicador")
+                        .IsUnique();
+
+                    b.ToTable("LogrosParvulo", (string)null);
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.LogroTaller", b =>
@@ -2823,6 +2946,54 @@ namespace Auka.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Notificaciones", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.ObservacionParvulo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AvisarApoderado")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CursoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RegistradoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstudianteId");
+
+                    b.HasIndex("CursoId", "Fecha");
+
+                    b.ToTable("ObservacionesParvulo", (string)null);
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.PreguntaPrueba", b =>
@@ -4884,6 +5055,25 @@ namespace Auka.Infrastructure.Migrations
                     b.Navigation("ProfesorJefe");
                 });
 
+            modelBuilder.Entity("Auka.Application.Entities.CursoPersonal", b =>
+                {
+                    b.HasOne("Auka.Application.Entities.Curso", "Curso")
+                        .WithMany()
+                        .HasForeignKey("CursoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Auka.Application.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Curso");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("Auka.Application.Entities.Estudiante", b =>
                 {
                     b.HasOne("Auka.Application.Entities.Curso", "Curso")
@@ -5021,6 +5211,17 @@ namespace Auka.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Curso");
+
+                    b.Navigation("Estudiante");
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.ObservacionParvulo", b =>
+                {
+                    b.HasOne("Auka.Application.Entities.Estudiante", "Estudiante")
+                        .WithMany()
+                        .HasForeignKey("EstudianteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Estudiante");
                 });

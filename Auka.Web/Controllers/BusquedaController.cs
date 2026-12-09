@@ -21,7 +21,7 @@ public class BusquedaController : Controller
 
     private static readonly string[] RolesFicha = { "SuperAdmin", "Director", "UTP", "Docente", "Inspector", "Orientadora" };
     private bool VeFichas() => RolesFicha.Any(User.IsInRole);
-    private bool VeAlumnos() => !(User.IsInRole("Estudiante") || User.IsInRole("Apoderado"));
+    private bool VeAlumnos() => !(User.IsInRole("Estudiante") || User.IsInRole("Apoderado") || Auka.Web.Services.Acceso.EsParvulos(User));
     private int ColegioId() { _ = int.TryParse(User.FindFirst("ColegioId")?.Value, out var id); return id; }
 
     private async Task<BusquedaResultadoViewModel> BuscarAsync(string query, int maxAlumnos, int maxPersonal, int maxCursos)

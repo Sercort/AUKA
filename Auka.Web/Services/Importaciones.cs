@@ -32,9 +32,10 @@ public static class Importaciones
                 C("Correo institucional", true, Dato.Correo, "ana.rojas@colegio.cl", "Con este correo entra a AUKA", "correo", "email", "e mail", "mail", "correo electronico"),
                 C("Correo personal", false, Dato.Correo, "ana@gmail.com", "Opcional: recibe copia de los avisos", "email personal"),
                 C("Teléfono", false, Dato.Texto, "+56912345678", "", "telefono", "celular", "fono"),
-                C("Cargo", true, Dato.Texto, "Docente", "Docente, UTP, Inspector, Director, Orientadora, Psicólogo…", "rol", "funcion", "cargo funcion"),
-                C("Asignaturas", false, Dato.Texto, "Matemática, Física", "Separadas por coma", "asignatura", "especialidad")
-            }, new[] { "RUT" }, new[] { "Una fila por persona. La clave provisoria se muestra al terminar (guárdala: no se vuelve a mostrar)." }),
+                C("Cargo", true, Dato.Texto, "Docente", "Docente, UTP, Inspector, Inspector general, Director, Orientadora, Psicólogo, Educadora de párvulos, Técnico en párvulos…", "rol", "funcion", "cargo funcion"),
+                C("Asignaturas", false, Dato.Texto, "Matemática, Física", "Separadas por coma", "asignatura", "especialidad"),
+                C("Curso", false, Dato.Texto, "", "Solo párvulos: su curso, ej. Prekínder A (la educadora queda a cargo; el técnico, en su equipo)", "curso a cargo", "curso asignado")
+            }, new[] { "RUT" }, new[] { "Una fila por persona. La clave provisoria se muestra al terminar (guárdala: no se vuelve a mostrar).", "Educadoras y técnicos en párvulos: si escribes su curso (ej. Prekínder A), quedan asignados a él. El curso debe existir antes." }),
 
         new("alumnos", "Alumnos/as y apoderados/as", "🎒", "1 · Personas", "La nómina del año: crea cursos, alumnos/as, apoderados/as y los vincula. Sirve la nómina del SIGE agregando el apoderado/a.",
             "SuperAdmin,Director,UTP", 1500,

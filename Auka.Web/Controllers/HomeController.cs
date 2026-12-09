@@ -34,6 +34,10 @@ public class HomeController : Controller
         if (User.IsInRole("Docente"))
             return RedirectToAction("Index", "Docente");
 
+        // Educadora y técnico en párvulos: su curso de prekínder o kínder
+        if (User.IsInRole("EducadoraParvulos") || User.IsInRole("TecnicoParvulos"))
+            return RedirectToAction("Index", "Parvulos");
+
         // UTP: su panel académico es su pantalla de inicio
         if (User.IsInRole("UTP"))
             return RedirectToAction("Index", "Utp");
@@ -94,10 +98,17 @@ public class HomeController : Controller
         var anot = await _context.Anotaciones.AsNoTracking()
             .Where(a => a.Fecha >= desde && a.Estudiante != null && a.Estudiante.ColegioId == colegioId)
             .GroupBy(a => a.Tipo).Select(g => new { g.Key, N = g.Count() }).ToListAsync();
+        // Total del año (lo que realmente hay); lo de la semana va en chico
+        var inicioAnio = new DateTime(anio, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var anotAnio = await _context.Anotaciones.AsNoTracking()
+            .Where(a => a.Fecha >= inicioAnio && a.Estudiante != null && a.Estudiante.ColegioId == colegioId)
+            .GroupBy(a => a.Tipo).Select(g => new { g.Key, N = g.Count() }).ToListAsync();
 
-        int citSemana = 0, citPend = 0;
+        int citSemana = 0, citPend = 0, citAnio = 0;
         if (colegio?.PlanPsicosocialActivo == true)
         {
+            var ene = new DateOnly(anio, 1, 1);
+            citAnio = await _context.Citaciones.AsNoTracking().CountAsync(c => c.ColegioId == colegioId && c.Fecha >= ene);
             var finSemana = lunes.AddDays(6);
             citSemana = await _context.Citaciones.AsNoTracking().CountAsync(c => c.ColegioId == colegioId && c.Origen != "Colegio" && c.Fecha >= lunes && c.Fecha <= finSemana);
             citPend = await _context.Citaciones.AsNoTracking().CountAsync(c => c.ColegioId == colegioId && c.Origen != "Colegio" && c.Fecha >= hoy && c.Estado == EstadoCitacion.Pendiente);
@@ -118,6 +129,9 @@ public class HomeController : Controller
             AnotPositivas = anot.Where(a => a.Key == TipoAnotacion.Positiva).Sum(a => a.N),
             AnotNegativas = anot.Where(a => a.Key == TipoAnotacion.Negativa).Sum(a => a.N),
             CitacionesSemana = citSemana,
+            CitacionesAnio = citAnio,
+            AnotPositivasAnio = anotAnio.Where(a => a.Key == TipoAnotacion.Positiva).Sum(a => a.N),
+            AnotNegativasAnio = anotAnio.Where(a => a.Key == TipoAnotacion.Negativa).Sum(a => a.N),
             CitacionesPendientes = citPend,
             Personal = new List<(string, int, string)>
             {
@@ -125,6 +139,7 @@ public class HomeController : Controller
                 ("Directivos", Rol(RolUsuario.Director) + Rol(RolUsuario.SuperAdmin), "🏛️"),
                 ("UTP", Rol(RolUsuario.UTP), "📚"),
                 ("Inspectoría", Rol(RolUsuario.Inspector), "🧭"),
+                ("Párvulos (educadoras y técnicos)", Rol(RolUsuario.EducadoraParvulos) + Rol(RolUsuario.TecnicoParvulos), "🧸"),
                 ("Equipo psicosocial", Rol(RolUsuario.Psicologo) + Rol(RolUsuario.Psicopedagogo) + Rol(RolUsuario.TrabajadorSocial) + Rol(RolUsuario.Orientadora), "💙")
             },
             InspectorGeneral = inspectorGeneral,
@@ -277,6 +292,9 @@ public class PanelAdminVm
     public int AnotPositivas { get; set; }
     public int AnotNegativas { get; set; }
     public int CitacionesSemana { get; set; }
+    public int CitacionesAnio { get; set; }
+    public int AnotPositivasAnio { get; set; }
+    public int AnotNegativasAnio { get; set; }
     public int CitacionesPendientes { get; set; }
     public List<(string Nombre, int N, string Icono)> Personal { get; set; } = new();
     public string? InspectorGeneral { get; set; }

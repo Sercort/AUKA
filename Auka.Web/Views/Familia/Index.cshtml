@@ -161,7 +161,46 @@
         </div>
     }
 
-    @if (sel != null && premium)
+    @if (sel != null && premium && sel.Parvulo)
+    {
+        var pv = (await Auka.Web.Controllers.ParvulosController.ParaFamiliaAsync(FaDb, int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value))).FirstOrDefault(x => x.EstudianteId == sel.Id);
+        <div class="fa-grid">
+            <div class="au-card fa-card" style="flex:1 1 260px">
+                <small class="text-muted">Asistencia del año</small>
+                <div style="font-size:1.8rem;font-weight:900;color:#1a319b">@Pct(sel.Asistencia)</div>
+                <small class="text-muted">En prekínder y kínder no hay notas ni repitencia: la asistencia ayuda a que aproveche cada día.</small>
+                <div class="small mt-2">👩‍🏫 Educadora: <b>@(sel.ProfesorJefe == "" ? "por asignar" : sel.ProfesorJefe)</b></div>
+                <a class="small d-block mt-1" href="/Justificativos/Familia?estudianteId=@sel.Id">📝 Justificar una ausencia</a>
+                <a class="small d-block" href="/CitacionFormal/Familia?estudianteId=@sel.Id">📅 Citaciones del colegio</a>
+                <a class="small d-block" href="/Reuniones/Familia">👪 Reuniones de apoderados</a>
+                <a class="small d-block" href="/Certificados?estudianteId=@sel.Id">📜 Certificado de alumno regular</a>
+            </div>
+            <div class="au-card fa-card" style="flex:2 1 420px">
+                <h3>📝 Lo que nos contó la educadora · últimos 14 días</h3>
+                @if (pv == null || pv.Observaciones.Count == 0) { <p class="text-muted mb-0">Sin observaciones recientes.</p> }
+                else
+                {
+                    foreach (var o in pv.Observaciones)
+                    {
+                        <div class="fa-fila"><b>@Auka.Web.Services.PautaParvulos.Emoji(o.Tipo) @o.Tipo</b><span class="text-muted small">@o.Fecha.ToString("dd-MM")</span><span style="flex:1 1 100%">@o.Texto</span></div>
+                    }
+                }
+            </div>
+            <div class="au-card fa-card" style="flex:1 1 260px">
+                <h3>📒 Informe al hogar</h3>
+                @if (pv == null || pv.Informes.Count == 0) { <p class="text-muted mb-0">La educadora lo publica al cerrar cada semestre.</p> }
+                else
+                {
+                    foreach (var i in pv.Informes)
+                    {
+                        <a class="d-block" href="/Parvulos/Informe/@sel.Id?periodo=@i.Periodo">@(i.Periodo == 1 ? "Primer" : "Segundo") semestre ›</a>
+                    }
+                }
+            </div>
+        </div>
+    }
+
+    @if (sel != null && premium && !sel.Parvulo)
     {
         <div class="fa-kpis" style="margin-top:20px">
             <div class="au-card fa-card"><small class="text-muted">Asistencia del año</small><div style="font-size:1.8rem;font-weight:900;color:@ColorAsis(sel.Asistencia)">@Pct(sel.Asistencia)</div><small class="text-muted">@(sel.Asistencia == null ? "Aún sin registros" : sel.Asistencia >= Auka.Web.Controllers.FamiliaController.MinimoAsistencia ? "Va bien: con 85% o más pasa de curso" : "Bajo 85%: necesita apoyo. Conversa con su profesor/a jefe")</small><a class="small d-block mt-1" href="/SituacionFinal/Mia?estudianteId=@sel.Id">🎓 Ver cómo va el año</a><a class="small d-block" href="/MiCurso?estudianteId=@sel.Id">👥 Su curso y pedir cita</a><a class="small d-block" href="/CitacionFormal/Familia?estudianteId=@sel.Id">📅 Citaciones del colegio</a><a class="small d-block" href="/Aula/Familia?estudianteId=@sel.Id">📚 Tareas, pruebas y lo que se vio</a><a class="small d-block" href="/Justificativos/Familia?estudianteId=@sel.Id">📝 Justificar una ausencia o atraso</a><a class="small d-block" href="/Reuniones/Familia">👪 Reuniones de apoderados</a><a class="small d-block" href="/Certificados?estudianteId=@sel.Id">📜 Certificado de alumno regular</a>@if (Model.Hijos.Count > 1) {<a class="small d-block" href="/Horarios/Hermanos">🗓️ Horario de mis hijos/as</a>}</div>

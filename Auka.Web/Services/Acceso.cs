@@ -16,6 +16,12 @@ public static class Acceso
 
     public static bool EsPersonal(ClaimsPrincipal u) => Personal.Any(u.IsInRole);
 
+    /// <summary>Trabaja en el colegio (incluye a las educadoras y técnicos en párvulos, que solo ven su curso): Ley Karin y documentos internos.</summary>
+    public static bool EsTrabajador(ClaimsPrincipal u) => EsPersonal(u) || EsParvulos(u);
+
+    /// <summary>Educadora o técnico en párvulos: entra solo a su curso de prekínder o kínder (🧸 Párvulos).</summary>
+    public static bool EsParvulos(ClaimsPrincipal u) => u.IsInRole("EducadoraParvulos") || u.IsInRole("TecnicoParvulos");
+
     /// <summary>Dirección del colegio (ve y gestiona todo lo académico).</summary>
     public static bool EsDireccion(ClaimsPrincipal u) => u.IsInRole("SuperAdmin") || u.IsInRole("Director") || u.IsInRole("UTP") || u.IsInRole("Administrador");
 

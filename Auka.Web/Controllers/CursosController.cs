@@ -75,6 +75,7 @@ public class CursosController : Controller
         var hoy = AsistenciaController.DiaUtc(AsistenciaController.Hoy);
         var ids = await db.ClasesHorario.AsNoTracking().Where(c => c.ProfesorId == yo).Select(c => c.CursoId).ToListAsync();
         ids.AddRange(await db.Cursos.AsNoTracking().Where(c => c.ProfesorJefeId == yo).Select(c => c.Id).ToListAsync());
+        ids.AddRange(await db.Asignaturas.AsNoTracking().Where(a => a.DocenteId == yo).Select(a => a.CursoId).ToListAsync());
         ids.AddRange(await db.ReemplazosClase.AsNoTracking().Where(r => r.ProfesorId == yo && r.Fecha >= hoy).Select(r => r.CursoId).ToListAsync());
         return ids.ToHashSet();
     }
@@ -1137,7 +1138,7 @@ public class CursosController : Controller
         var colegioId = ColegioActual();
         var anio = DateTime.Now.Year;
         var cursos = await _context.Cursos.Where(c => c.ColegioId == colegioId && c.AnioAcademico == anio).ToListAsync();
-        var docentes = (await _context.Usuarios.AsNoTracking().Where(u => u.ColegioId == colegioId && u.Activo && u.Rol == RolUsuario.Docente).ToListAsync())
+        var docentes = (await _context.Usuarios.AsNoTracking().Where(u => u.ColegioId == colegioId && u.Activo && (u.Rol == RolUsuario.Docente || u.Rol == RolUsuario.EducadoraParvulos)).ToListAsync())
             .GroupBy(u => Rut.Normalizar(u.Rut)).ToDictionary(g => g.Key, g => g.First());
         var usados = new Dictionary<int, string>();
         var errores = new List<string>();

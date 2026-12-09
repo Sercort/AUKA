@@ -50,6 +50,8 @@ public static class Promocion
     /// <summary>Calcula la situación de todos los alumnos/as activos de un curso en su año.</summary>
     public static async Task<List<Estado>> CursoAsync(ApplicationDbContext db, Curso curso, DateOnly hoy)
     {
+        // Prekínder y kínder: el Decreto 67 rige solo para básica y media (sin notas ni repitencia)
+        if (PautaParvulos.EsParvulo(curso.Nombre)) return new List<Estado>();
         var reglas = await ReglasAsync(db, curso.ColegioId);
         var alumnos = await db.Estudiantes.AsNoTracking()
             .Where(e => e.CursoId == curso.Id && e.Usuario != null && e.Usuario.Activo)

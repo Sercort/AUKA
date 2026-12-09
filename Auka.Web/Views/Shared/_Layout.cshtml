@@ -15,7 +15,7 @@
     {
         "SuperAdmin" => "Administrador/a", "Director" => "Director/a", "UTP" => "Jefe/a UTP", "Docente" => "Profesor/a",
         "Inspector" => "Inspectoría", "Orientadora" => "Orientador/a", "Psicologo" => "Psicólogo/a", "Psicopedagogo" => "Psicopedagogo/a",
-        "TrabajadorSocial" => "Trabajador/a social", "Apoderado" => "Apoderado/a", "Estudiante" => "Estudiante", _ => rolL
+        "TrabajadorSocial" => "Trabajador/a social", "EducadoraParvulos" => "Educadora de párvulos", "TecnicoParvulos" => "Técnico en párvulos", "Apoderado" => "Apoderado/a", "Estudiante" => "Estudiante", _ => rolL
     };
     var nombreUsuario = User.Identity?.Name ?? "";
     var iniciales = string.Concat(nombreUsuario.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0])));
@@ -92,7 +92,7 @@
                                 }
                             }
                             <li><a class="dropdown-item" asp-controller="Documentos" asp-action="Normativa">⚖️ Normativa en AUKA</a></li>
-                            @if (Auka.Web.Services.Acceso.EsPersonal(User)) { <li><a class="dropdown-item" href="/Karin">🛡️ Ley Karin (denuncias)</a></li> }
+                            @if (Auka.Web.Services.Acceso.EsTrabajador(User)) { <li><a class="dropdown-item" href="/Karin">🛡️ Ley Karin (denuncias)</a></li> }
                             @if (User.IsInRole("SuperAdmin") || User.IsInRole("Director") || User.IsInRole("UTP")) { <li><a class="dropdown-item" href="/Importar">📦 Importar y exportar</a></li> }
                             else if (User.IsInRole("Docente")) { <li><a class="dropdown-item" href="/Importar/Exportar">📤 Exportar notas</a></li> }
                             <li><a class="dropdown-item" href="#" onclick="if (window.aukaGuia) { aukaGuia(); } return false;">🧭 Ver la guía de bienvenida</a></li>
@@ -126,6 +126,10 @@
                     @if (esStaff)
                     {
                         <a class="@(on("Cursos", "Index") + on("Cursos", "Alumnos"))" asp-controller="Cursos" asp-action="Index">🏫 Cursos</a>
+                    }
+                    @if (rolL is "EducadoraParvulos" or "TecnicoParvulos" || esGestion)
+                    {
+                        <a class="@on("Parvulos", "")" asp-controller="Parvulos" asp-action="Index">🧸 Párvulos</a>
                     }
                     @if (verMatricula)
                     {
@@ -165,7 +169,10 @@
                         <a class="@on("Salidas", "")" asp-controller="Salidas" asp-action="Familia">🚌 Salidas</a>
                     }
                     <a class="@on("Talleres", "")" asp-controller="Talleres" asp-action="Index">🌟 Clubes</a>
-                    <a class="@on("Horarios", "")" asp-controller="Horarios" asp-action="Index">🗓️ Horarios</a>
+                    @if (rolL is not ("EducadoraParvulos" or "TecnicoParvulos"))
+                    {
+                        <a class="@on("Horarios", "")" asp-controller="Horarios" asp-action="Index">🗓️ Horarios</a>
+                    }
                     @if (esGestion)
                     {
                         <a class="@on("Personal", "")" asp-controller="Personal" asp-action="Index">👥 Personal</a>

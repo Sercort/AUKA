@@ -144,10 +144,10 @@
         <a class="pa-kpi" asp-controller="Personal" asp-action="Index" style="--c:var(--teal)"><small>Docentes</small><b>@Model.Docentes</b><span>activos</span></a>
         <a class="pa-kpi" asp-controller="Cursos" asp-action="Index" style="--c:var(--navy)"><small>Cursos</small><b>@Model.Cursos.Count</b><span>en @hoy.Year</span></a>
         <a class="pa-kpi" asp-controller="Talleres" asp-action="Index" style="--c:#e0a100"><small>Clubes</small><b>@Model.Clubes.Count</b><span>activos</span></a>
-        <a class="pa-kpi" asp-controller="Anotaciones" asp-action="Index" style="--c:#d64545"><small>Anotaciones</small><b>@Model.AnotNegativas</b><span>negativas · @Model.AnotPositivas positivas (7 días) · por curso</span></a>
+        <a class="pa-kpi" asp-controller="Anotaciones" asp-action="Index" style="--c:#d64545"><small>Anotaciones</small><b>@((Model.AnotPositivasAnio + Model.AnotNegativasAnio).ToString("N0"))</b><span>en @hoy.Year · @Model.AnotPositivasAnio positivas · @Model.AnotNegativasAnio negativas<br />esta semana: @(Model.AnotPositivas + Model.AnotNegativas)</span></a>
         @if (Model.PsicoAdmin)
         {
-            <a class="pa-kpi" asp-controller="Administracion" asp-action="Index" style="--c:var(--violet)"><small>Citaciones</small><b>@Model.CitacionesSemana</b><span>esta semana · @Model.CitacionesPendientes por confirmar</span></a>
+            <a class="pa-kpi" asp-controller="Administracion" asp-action="Index" style="--c:var(--violet)"><small>Citaciones</small><b>@Model.CitacionesAnio.ToString("N0")</b><span>en @hoy.Year · esta semana: @Model.CitacionesSemana · @Model.CitacionesPendientes por confirmar</span></a>
         }
         else
         {

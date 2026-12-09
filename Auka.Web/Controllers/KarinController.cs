@@ -144,7 +144,7 @@ public class KarinController : Controller
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        if (!Acceso.EsPersonal(User)) return RedirectToAction("AccesoDenegado", "Account");
+        if (!Acceso.EsTrabajador(User)) return RedirectToAction("AccesoDenegado", "Account");
         var yo = UsuarioId(); var colegioId = ColegioId();
         var receptores = await ReceptoresAsync(_context, colegioId, null);
         var esReceptor = receptores.Contains(yo);
@@ -190,7 +190,7 @@ public class KarinController : Controller
     [HttpGet]
     public async Task<IActionResult> Nueva(bool enPersona = false)
     {
-        if (!Acceso.EsPersonal(User)) return RedirectToAction("AccesoDenegado", "Account");
+        if (!Acceso.EsTrabajador(User)) return RedirectToAction("AccesoDenegado", "Account");
         if (enPersona && !await EsReceptorAsync()) enPersona = false;
         ViewBag.EnPersona = enPersona;
         ViewBag.Personal = await PersonalAsync();
@@ -203,7 +203,7 @@ public class KarinController : Controller
     public async Task<IActionResult> Nueva(bool enPersona, int? denuncianteId, string? denuncianteNombre, string? denuncianteCargo, bool esAfectado, string? afectadoNombre,
         OrigenKarin origen, int? denunciadoId, string? denunciadoNombre, string? denunciadoCargo, TipoKarin tipo, string? hechos, string? fechas, string? lugar, string? testigos)
     {
-        if (!Acceso.EsPersonal(User)) return RedirectToAction("AccesoDenegado", "Account");
+        if (!Acceso.EsTrabajador(User)) return RedirectToAction("AccesoDenegado", "Account");
         var yo = UsuarioId(); var colegioId = ColegioId();
         if (enPersona && !await EsReceptorAsync()) enPersona = false;
         var personal = await PersonalAsync();

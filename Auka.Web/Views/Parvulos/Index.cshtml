@@ -1,0 +1,64 @@
+@* Auka.Web/Views/Parvulos/Index.cshtml — educación parvularia: cursos de prekínder y kínder con su equipo *@
+@model List<Auka.Web.Controllers.ParvulosController.CursoFila>
+@using Auka.Web.Controllers
+@{
+    ViewData["Title"] = "Párvulos";
+    var gestion = ViewBag.EsGestion == true;
+    var educadoras = (List<OpcionVm>?)ViewBag.Educadoras ?? new();
+    var tecnicos = (List<OpcionVm>?)ViewBag.Tecnicos ?? new();
+    var tecPorCurso = (Dictionary<int, List<int>>?)ViewBag.TecnicosPorCurso ?? new();
+}
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger mb-3">@TempData["Error"]</div> }
+<div class="au-head" style="background:linear-gradient(120deg,#9d174d,#ec4899 60%,#fbcfe8)">
+    <div class="ico">🧸</div>
+    <div class="txt"><h2>Educación parvularia</h2><p>Prekínder y kínder. Cada curso tiene una educadora de párvulos y sus técnicos. Aquí no hay notas ni repitencia: se pasa lista, se registran observaciones para la familia, se marca la pauta de logros y se entrega el informe al hogar.</p></div>
+</div>
+@if (Model.Count == 0)
+{
+    <div class="au-card p-4 text-muted">
+        @if (gestion) { <text>Aún no hay cursos de prekínder o kínder este año. Créalos en <a href="/Cursos">Cursos</a> o impórtalos con la planilla de alumnos (Nivel "Prekínder" o "Kínder").</text> }
+        else { <text>Todavía no tienes un curso asignado. Pídele a la UTP o al administrador que te asigne a tu curso.</text> }
+    </div>
+}
+<div class="row g-3">
+@foreach (var f in Model)
+{
+    <div class="col-md-6 col-xl-4">
+        <div class="au-card p-3 h-100 d-flex flex-column">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <b style="font-size:1.15rem">@f.C.Nombre @f.C.Letra</b>
+                <span class="ms-auto au-chip @(f.ListaHoy ? "verde" : "sol")">@(f.ListaHoy ? $"Hoy: {f.PresentesHoy} de {f.Ninos}" : "Lista de hoy pendiente")</span>
+            </div>
+            <div class="small">👩‍🏫 Educadora: <b>@(f.Educadora ?? "sin asignar")</b></div>
+            <div class="small">🤝 Técnicos: @(f.Tecnicos.Count == 0 ? "sin asignar" : string.Join(", ", f.Tecnicos))</div>
+            <div class="small text-muted mb-2">@f.Ninos niños y niñas</div>
+            @if (gestion)
+            {
+                <details class="mb-2">
+                    <summary class="small fw-bold">Asignar equipo</summary>
+                    <form method="post" action="/Parvulos/Equipo" class="mt-2">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="cursoId" value="@f.C.Id" />
+                        <label class="form-label small mb-0" for="ed@(f.C.Id)">Educadora de párvulos</label>
+                        <select id="ed@(f.C.Id)" name="educadoraId" class="form-select form-select-sm mb-2">
+                            <option value="">— Sin asignar —</option>
+                            @foreach (var e in educadoras) { <option value="@e.Id" selected="@(f.C.ProfesorJefeId == e.Id)">@e.Nombre</option> }
+                        </select>
+                        <div class="small mb-1">Técnicos en párvulos (se recomiendan 2 por curso)</div>
+                        <div style="max-height:140px;overflow:auto" class="border rounded p-2 mb-2">
+                        @foreach (var t in tecnicos)
+                        {
+                            <div class="form-check"><input class="form-check-input" type="checkbox" name="tecnicos" value="@t.Id" id="t@(f.C.Id)_@t.Id" checked="@(tecPorCurso.GetValueOrDefault(f.C.Id)?.Contains(t.Id) == true)" /><label class="form-check-label small" for="t@(f.C.Id)_@t.Id">@t.Nombre</label></div>
+                        }
+                        @if (tecnicos.Count == 0) { <span class="small text-muted">Agrega técnicos en <a href="/Personal">Personal</a> (cargo "Técnico en párvulos").</span> }
+                        </div>
+                        <button class="btn btn-sm btn-primary">Guardar equipo</button>
+                    </form>
+                </details>
+            }
+            <a href="/Parvulos/Curso/@f.C.Id" class="btn btn-sm btn-outline-primary mt-auto">Abrir curso ›</a>
+        </div>
+    </div>
+}
+</div>

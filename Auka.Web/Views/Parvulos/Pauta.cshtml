@@ -1,0 +1,78 @@
+@* Auka.Web/Views/Parvulos/Pauta.cshtml — pauta de logros de un niño/a en un semestre (solo la educadora edita) *@
+@model Auka.Application.Entities.Estudiante
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    var per = (int)ViewBag.Periodo;
+    var edita = ViewBag.Edita == true;
+    var logros = (Dictionary<string, NivelLogro>)ViewBag.Logros;
+    var anterior = (Dictionary<string, NivelLogro>)ViewBag.Anterior;
+    var comp = (List<ParvulosController.Nino>)ViewBag.Companeros;
+    var idx = comp.FindIndex(n => n.Id == Model.Id);
+    int? sig = idx >= 0 && idx + 1 < comp.Count ? comp[idx + 1].Id : null;
+    ViewData["Title"] = "Pauta de logros";
+}
+<style>
+    .pv-n { display:flex; gap:.25rem; flex-wrap:wrap; justify-content:flex-end }
+    .pv-n input { display:none }
+    .pv-n label { border:1px solid #d6dbe6; border-radius:999px; padding:.15rem .6rem; font-size:.8rem; cursor:pointer; background:#fff; white-space:nowrap }
+    .pv-n input:checked + label.l3 { background:#d1fae5; border-color:#10b981; font-weight:700 }
+    .pv-n input:checked + label.l2 { background:#fef3c7; border-color:#f59e0b; font-weight:700 }
+    .pv-n input:checked + label.l1 { background:#fee2e2; border-color:#ef4444; font-weight:700 }
+</style>
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
+<div class="d-flex flex-wrap gap-2 mb-2">
+    <a href="/Parvulos/Curso/@Model.CursoId#pauta" class="btn btn-outline-secondary btn-sm">‹ Volver al curso</a>
+    <a href="/Parvulos/Pauta/@Model.Id?periodo=1" class="btn btn-sm @(per == 1 ? "btn-primary" : "btn-outline-primary")">1er semestre</a>
+    <a href="/Parvulos/Pauta/@Model.Id?periodo=2" class="btn btn-sm @(per == 2 ? "btn-primary" : "btn-outline-primary")">2º semestre</a>
+    <a href="/Parvulos/Informe/@Model.Id?periodo=@per" class="btn btn-outline-secondary btn-sm ms-auto">📒 Informe al hogar</a>
+</div>
+<div class="au-card p-3 mb-3">
+    <h4 class="fw-bold mb-0">🌱 @Model.Usuario?.Nombre @Model.Usuario?.Apellido</h4>
+    <div class="small text-muted">@Model.Curso?.Nombre @Model.Curso?.Letra · @(per == 1 ? "primer" : "segundo") semestre @AsistenciaController.Hoy.Year · @logros.Count de @PautaParvulos.Todos.Count() aprendizajes marcados</div>
+    @if (!edita) { <div class="small mt-1">Solo lectura: la pauta la marca la educadora de párvulos.</div> }
+</div>
+<form method="post" action="/Parvulos/GuardarPauta">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" value="@Model.Id" />
+    <input type="hidden" name="periodo" value="@per" />
+    @foreach (var a in PautaParvulos.Ambitos)
+    {
+        <div class="au-card p-3 mb-3">
+            <h5 class="fw-bold">@a.Emoji @a.Nombre</h5>
+            @foreach (var n in a.Nucleos)
+            {
+                <h6 class="fw-bold mt-2 mb-1" style="color:#64748b">@n.Nombre</h6>
+                @foreach (var i in n.Indicadores)
+                {
+                    var v = logros.TryGetValue(i.Clave, out var x) ? (int)x : 0;
+                    <div class="d-flex flex-wrap align-items-center gap-2 border-bottom py-2">
+                        <div style="flex:1 1 320px">@i.Texto
+                            @if (anterior.TryGetValue(i.Clave, out var ant)) { <span class="small text-muted">· 1er sem.: @PautaParvulos.NivelTexto(ant)</span> }
+                        </div>
+                        @if (edita)
+                        {
+                            <div class="pv-n" role="radiogroup" aria-label="@i.Texto">
+                                <input type="radio" name="nivel[@i.Clave]" value="3" id="@(i.Clave)3" checked="@(v == 3)" /><label class="l3" for="@(i.Clave)3">Logrado</label>
+                                <input type="radio" name="nivel[@i.Clave]" value="2" id="@(i.Clave)2" checked="@(v == 2)" /><label class="l2" for="@(i.Clave)2">En desarrollo</label>
+                                <input type="radio" name="nivel[@i.Clave]" value="1" id="@(i.Clave)1" checked="@(v == 1)" /><label class="l1" for="@(i.Clave)1">Por lograr</label>
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="au-chip @(v == 3 ? "verde" : v == 2 ? "sol" : v == 1 ? "coral" : "")">@(v == 0 ? "Sin marcar" : PautaParvulos.NivelTexto((NivelLogro)v))</span>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    }
+    @if (edita)
+    {
+        <div class="d-flex gap-2 mb-4">
+            <button class="btn btn-primary">💾 Guardar</button>
+            @if (sig != null) { <button class="btn btn-outline-primary" name="siguiente" value="@sig">Guardar y seguir con @comp[idx + 1].Nombre ›</button> }
+        </div>
+    }
+</form>

@@ -492,6 +492,30 @@ public static class GuiaPantallas
         },
         ["Importar/Historial"] = new[] { I("🕓 Historial", "Quién importó o descargó qué, cuándo, cuántos registros y para qué.") },
         ["Importar/Faltan"] = new[] { I("⚠️ Datos por completar", "Personas a las que les falta un dato importante. Escríbelo aquí y la fila desaparece sola.") },
+        ["Parvulos/Index"] = new[]
+        {
+            I("🧸 Educación parvularia", "Prekínder y kínder: aquí no hay notas ni repitencia. Cada curso tiene su educadora y sus técnicos."),
+            S("Abrir curso@a", "📂 Cada curso", "Lista del día, observaciones para las familias, pauta de logros, informe al hogar y retiros."),
+            S("Asignar equipo@summary", "👩‍🏫 Equipo", "La UTP o el administrador asigna a la educadora (queda a cargo del curso) y a sus técnicos.", "SuperAdmin,Director,UTP"),
+        },
+        ["Parvulos/Curso"] = new[]
+        {
+            I("🧸 Tu curso", "Todo lo del día en una sola pantalla. La educadora y sus técnicos ven solo su curso."),
+            S("#lista", "✅ Lista del día", "Todos parten presentes: marca a quien faltó o llegó tarde y guarda. Las listas de la semana se pueden corregir."),
+            S("#obs", "📝 Observaciones", "No son anotaciones: son avisos para la familia (comió poco, se cayó, logró algo). Con \"Avisar\" le llega al apoderado/a."),
+            S("#pauta", "🌱 Pauta de logros", "La educadora marca cada aprendizaje: Logrado, En desarrollo o Por lograr. Con eso arma el informe al hogar."),
+            S("#retiros", "🚪 Retiros", "Antes de entregar a un niño/a, revisa que quien lo retira esté en la lista (apoderado/a o autorizado/a con RUT)."),
+        },
+        ["Parvulos/Pauta"] = new[]
+        {
+            I("🌱 Pauta de logros", "Ordenada por los ámbitos de las Bases Curriculares de la Educación Parvularia. No hay notas: se describe el avance."),
+            S("Guardar y seguir@button", "➡️ Siguiente niño/a", "Guarda y pasa al siguiente de la lista, para avanzar rápido con todo el curso.", "EducadoraParvulos,SuperAdmin,Director,UTP"),
+        },
+        ["Parvulos/Informe"] = new[]
+        {
+            I("📒 Informe al hogar", "Se imprime con solo el logo del colegio y, al publicarlo, el apoderado/a lo ve en AUKA."),
+            S("Publicar al apoderado@button", "📤 Publicar", "Escribe el comentario y publícalo: le llega el aviso al apoderado/a.", "EducadoraParvulos,SuperAdmin,Director,UTP"),
+        },
         ["Salidas/Index"] = new[]
         {
             I("🚌 Salidas pedagógicas", "Actividades fuera del colegio con la autorización de los apoderados/as en AUKA, sin papel."),

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Auka.Application.Entities;
 using Auka.Infrastructure.Data;
+using Auka.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +23,16 @@ public class PersonalController : Controller
     private static readonly HashSet<RolUsuario> RolesDelPersonal = new()
     {
         RolUsuario.Director, RolUsuario.UTP, RolUsuario.Docente, RolUsuario.Inspector,
-        RolUsuario.Psicologo, RolUsuario.Psicopedagogo, RolUsuario.TrabajadorSocial, RolUsuario.Orientadora
+        RolUsuario.Psicologo, RolUsuario.Psicopedagogo, RolUsuario.TrabajadorSocial, RolUsuario.Orientadora,
+        RolUsuario.EducadoraParvulos, RolUsuario.TecnicoParvulos
+    };
+
+    /// <summary>Nombre del cargo que se muestra (y queda en CargoInstitucional) para los roles de párvulos.</summary>
+    public static string? CargoParvulos(RolUsuario r) => r switch
+    {
+        RolUsuario.EducadoraParvulos => "Educadora de párvulos",
+        RolUsuario.TecnicoParvulos => "Técnico en párvulos",
+        _ => null
     };
 
     // Roles que solo existen en colegios con el módulo Psicosocial activo.
@@ -178,7 +188,7 @@ public class PersonalController : Controller
         usuario.Telefono = telefono?.Trim();
         usuario.Direccion = direccion?.Trim();
         usuario.Rol = rol;
-        usuario.CargoInstitucional = string.IsNullOrWhiteSpace(cargoEspecifico) ? rol.ToString() : cargoEspecifico.Trim();
+        usuario.CargoInstitucional = string.IsNullOrWhiteSpace(cargoEspecifico) ? (CargoParvulos(rol) ?? rol.ToString()) : cargoEspecifico.Trim();
         usuario.Asignaturas = asignaturasImpartidas?.Trim();
         // La asignatura que se escribe aquí es la misma que se ve en horarios y en todo AUKA
         usuario.Departamento = HorariosController.DepartamentoDesde(usuario.Asignaturas, usuario.Departamento);
@@ -277,7 +287,7 @@ public class PersonalController : Controller
             Telefono = telefono?.Trim(),
             Direccion = direccion?.Trim(),
             Rol = rol,
-            CargoInstitucional = string.IsNullOrWhiteSpace(cargoEspecifico) ? rol.ToString() : cargoEspecifico.Trim(),
+            CargoInstitucional = string.IsNullOrWhiteSpace(cargoEspecifico) ? (CargoParvulos(rol) ?? rol.ToString()) : cargoEspecifico.Trim(),
             EsInspectorGeneral = (rol == RolUsuario.Inspector) && esInspectorGeneral,
             Asignaturas = asignaturasImpartidas?.Trim(),
             Departamento = HorariosController.DepartamentoDesde(asignaturasImpartidas, null),
@@ -311,6 +321,9 @@ public class PersonalController : Controller
     {
         var t = SinTildes(texto ?? "");
         if (t.Length == 0) return null;
+        // Párvulos antes que "docente" o "profesor": "Técnico en párvulos", "Educadora de párvulos", "Asistente de párvulos"
+        if (t.Contains("parvul") && (t.Contains("tecnic") || t.Contains("asistente") || t.Contains("auxiliar"))) return RolUsuario.TecnicoParvulos;
+        if (t.Contains("parvul") || t.Contains("educadora") || t.Contains("educador ")) return RolUsuario.EducadoraParvulos;
         if (t.Contains("psicopedag")) return RolUsuario.Psicopedagogo;
         if (t.Contains("psicol")) return RolUsuario.Psicologo;
         if (t.Contains("social")) return RolUsuario.TrabajadorSocial;
@@ -326,12 +339,19 @@ public class PersonalController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = "SuperAdmin,Administrador,Director,UTP")]
-    public async Task<IActionResult> ImportarPersonal(IFormFile? archivo)
+    public async Task<IActionResult> ImportarPersonal(IFormFile? archivo, bool desdeImportar = false)
     {
-        if (archivo == null || archivo.Length == 0) return BadRequest(new { error = "Elige un archivo CSV." });
-        if (archivo.Length > 2_000_000) return BadRequest(new { error = "El archivo es demasiado grande." });
+        // Desde "📦 Importar y exportar" se muestra la página de claves; desde Personal responde JSON (lo lee su JavaScript)
+        IActionResult Falla(string error)
+        {
+            if (!desdeImportar) return BadRequest(new { error });
+            TempData["Error"] = error;
+            return RedirectToAction("Index", "Importar");
+        }
+        if (archivo == null || archivo.Length == 0) return Falla("Elige un archivo CSV.");
+        if (archivo.Length > 2_000_000) return Falla("El archivo es demasiado grande.");
         if (!archivo.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
-            return BadRequest(new { error = "Por ahora solo se lee CSV. En Excel: Archivo → Guardar como → CSV." });
+            return Falla("Por ahora solo se lee CSV. En Excel: Archivo → Guardar como → CSV.");
 
         var lineas = new List<string>();
         using (var lector = new StreamReader(archivo.OpenReadStream(), Encoding.UTF8, true))
@@ -340,16 +360,16 @@ public class PersonalController : Controller
             while ((linea = await lector.ReadLineAsync()) != null)
                 if (!string.IsNullOrWhiteSpace(linea)) lineas.Add(linea);
         }
-        if (lineas.Count < 2) return BadRequest(new { error = "El archivo no tiene filas de personal." });
-        if (lineas.Count > 501) return BadRequest(new { error = "Máximo 500 funcionarios/as por archivo." });
+        if (lineas.Count < 2) return Falla("El archivo no tiene filas de personal.");
+        if (lineas.Count > 501) return Falla("Máximo 500 funcionarios/as por archivo.");
 
         var sep = lineas[0].Count(c => c == ';') >= lineas[0].Count(c => c == ',') ? ';' : ',';
         var cab = lineas[0].Split(sep).Select(h => SinTildes(h.Trim().Trim('"').TrimStart('\ufeff'))).ToList();
         int Col(params string[] claves) => cab.FindIndex(h => claves.Any(k => h.StartsWith(k)));
         int iNom = Col("nombre"), iApe = Col("apellido"), iRut = Col("rut"), iCor = Col("correo institucional", "correo"),
-            iPer = Col("correo personal"), iTel = Col("tel"), iCar = Col("cargo", "rol"), iAsi = Col("asignatura");
+            iPer = Col("correo personal"), iTel = Col("tel"), iCar = Col("cargo", "rol"), iAsi = Col("asignatura"), iCur = Col("curso");
         if (iNom < 0 || iRut < 0 || iCor < 0 || iCar < 0)
-            return BadRequest(new { error = "Faltan columnas. Necesito al menos: Nombre, RUT, Correo y Cargo." });
+            return Falla("Faltan columnas. Necesito al menos: Nombre, RUT, Correo y Cargo.");
         string Celda(string[] p, int i) => i >= 0 && i < p.Length ? p[i].Trim().Trim('"').Trim() : "";
 
         var colegioId = ColegioActual();
@@ -359,6 +379,7 @@ public class PersonalController : Controller
         var credenciales = new List<object>();
         int creados = 0, omitidos = 0, actualizados = 0;
         var vistosCorreo = new HashSet<string>();
+        var aCursos = new List<(Usuario U, string Curso, int Fila)>();   // párvulos: "Prekínder A" → queda en ese curso
         var vistosRut = new HashSet<string>();
 
         var ruts = (await _context.Usuarios.Where(u => u.ColegioId == colegioId).Select(u => u.Rut).ToListAsync())
@@ -405,6 +426,7 @@ public class PersonalController : Controller
                     ya.Asignaturas = Celda(p, iAsi);
                     ya.Departamento = HorariosController.DepartamentoDesde(ya.Asignaturas, null);
                 }
+                if (CargoParvulos(ya.Rol) != null && Celda(p, iCur).Length > 0) aCursos.Add((ya, Celda(p, iCur), fila));
                 actualizados++;
                 continue;
             }
@@ -420,7 +442,7 @@ public class PersonalController : Controller
                 EmailPersonal = string.IsNullOrWhiteSpace(Celda(p, iPer)) ? null : Celda(p, iPer).ToLowerInvariant(),
                 Telefono = string.IsNullOrWhiteSpace(Celda(p, iTel)) ? null : Celda(p, iTel),
                 Rol = rol.Value,
-                CargoInstitucional = rol == RolUsuario.Inspector && SinTildes(rolTxt).Contains("general") ? "Inspector/a general" : rol.Value.ToString(),
+                CargoInstitucional = rol == RolUsuario.Inspector && SinTildes(rolTxt).Contains("general") ? "Inspector/a general" : CargoParvulos(rol.Value) ?? rol.Value.ToString(),
                 // "Inspector general" en la columna Cargo: queda marcado como inspector/a general
                 EsInspectorGeneral = rol == RolUsuario.Inspector && SinTildes(rolTxt).Contains("general"),
                 Asignaturas = rol == RolUsuario.Docente && !string.IsNullOrWhiteSpace(Celda(p, iAsi)) ? Celda(p, iAsi) : null,
@@ -432,12 +454,49 @@ public class PersonalController : Controller
             };
             u.PasswordHash = hasher.HashPassword(u.Email, clave);
             _context.Usuarios.Add(u);
+            if (CargoParvulos(u.Rol) != null && Celda(p, iCur).Length > 0) aCursos.Add((u, Celda(p, iCur), fila));
             credenciales.Add(new { rut, n = $"{nombre} {apellido}", e = correo, c = clave, r = rol.Value.ToString() });
             creados++;
         }
 
         if (creados + actualizados > 0) await _context.SaveChangesAsync();
-        return Json(new { creados, actualizados, omitidos, totalErrores = errores.Count, errores = errores.Take(30), credenciales });
+        var asignados = aCursos.Count > 0 ? await AsignarCursosParvulosAsync(colegioId, aCursos, errores) : 0;
+        if (desdeImportar)
+        {
+            ViewBag.Titulo = "Claves provisorias del personal";
+            ViewBag.Resumen = $"{creados} persona(s) nueva(s), {actualizados} ya existían (se actualizaron sus datos), {omitidos} omitida(s)."
+                + (asignados > 0 ? $" {asignados} asignada(s) a su curso de párvulos." : "");
+            ViewBag.Errores = errores;
+            ViewBag.VolverUrl = "/Personal"; ViewBag.VolverTexto = "Ir a Personal";
+            return View("~/Views/Cursos/Claves.cshtml", credenciales.Select(c => (dynamic)c)
+                .Select(c => new CursosController.Credencial(Enum.TryParse<RolUsuario>((string)c.r, out var rr) ? (CargoParvulos(rr) ?? (string)c.r) : (string)c.r, "Personal", (string)c.n, (string)c.rut, (string)c.e, (string)c.c)).ToList());
+        }
+        return Json(new { creados, actualizados, omitidos, asignados, totalErrores = errores.Count, errores = errores.Take(30), credenciales });
+    }
+
+    // Educadora → queda como profesora jefe del curso; técnico → equipo del curso (máximo 4 activos)
+    private async Task<int> AsignarCursosParvulosAsync(int colegioId, List<(Usuario U, string Curso, int Fila)> l, List<string> errores)
+    {
+        var anio = AsistenciaController.Hoy.Year;
+        var cursos = (await _context.Cursos.Where(c => c.ColegioId == colegioId && c.AnioAcademico == anio).ToListAsync())
+            .Where(c => PautaParvulos.EsParvulo(c.Nombre)).ToList();
+        int n = 0;
+        foreach (var (u, txt, fila) in l)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(txt.Trim(), @"^(.*?)\s+([A-Za-z])$");
+            var nivel = m.Success ? m.Groups[1].Value : txt; var letra = m.Success ? m.Groups[2].Value.ToUpperInvariant() : "";
+            var c = cursos.FirstOrDefault(x => Niveles.Normal(x.Nombre) == Niveles.Normal(nivel) && (letra == "" || (x.Letra ?? "").Trim().ToUpperInvariant() == letra));
+            if (c == null) { errores.Add($"Fila {fila}: no existe el curso de párvulos \"{txt}\" este año (créalo antes o importa primero a los niños/as)."); continue; }
+            if (u.Rol == RolUsuario.EducadoraParvulos) { c.ProfesorJefeId = u.Id; n++; continue; }
+            var activos = await _context.CursosPersonal.Where(x => x.CursoId == c.Id && x.Activo).ToListAsync();
+            if (activos.Any(x => x.UsuarioId == u.Id)) continue;
+            if (activos.Count >= 4) { errores.Add($"Fila {fila}: {c.Nombre} {c.Letra} ya tiene 4 técnicos."); continue; }
+            _context.CursosPersonal.Add(new CursoPersonal { ColegioId = colegioId, CursoId = c.Id, UsuarioId = u.Id });
+            await _context.SaveChangesAsync();
+            n++;
+        }
+        await _context.SaveChangesAsync();
+        return n;
     }
 
     // 5. POST: DESACTIVAR

@@ -44,6 +44,7 @@ public class NotasController : Controller
     public async Task<IActionResult> Index(int? asignaturaId)
     {
         if (User.IsInRole("Estudiante") || User.IsInRole("Apoderado")) return await MisNotas(asignaturaId);
+        if (Acceso.EsParvulos(User)) return RedirectToAction("Index", "Parvulos");   // en párvulos no hay notas
 
         // Personal: carpetas de cursos (el docente ve solo los cursos donde hace clases o es profesor/a jefe)
         var anio = DateTime.Now.Year;
@@ -55,7 +56,7 @@ public class NotasController : Controller
             var mios = (await CursosController.CursosDelProfesorAsync(_context, yo)).ToList();
             q = q.Where(c => mios.Contains(c.Id));
         }
-        var cursos = await q.ToListAsync();
+        var cursos = (await q.ToListAsync()).Where(c => !PautaParvulos.EsParvulo(c.Nombre)).ToList();   // párvulos: sin notas ni evaluaciones
         var ids = cursos.Select(c => c.Id).ToList();
         var alumnos = await _context.Estudiantes.Where(e => ids.Contains(e.CursoId)).GroupBy(e => e.CursoId)
             .Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);

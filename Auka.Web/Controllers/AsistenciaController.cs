@@ -133,7 +133,8 @@ public class AsistenciaController : Controller
             if (yaPasadas.Contains((cursoId, dia))) { saltados++; continue; }
             var curso = cursos.First(c => c.Id == cursoId);
             primeras.TryGetValue((cursoId, (int)dia.DayOfWeek), out var clase);
-            var asigId = await AsignaturaAsync(curso, clase?.Asignatura ?? asignaturas.FirstOrDefault(a => a.CursoId == cursoId)?.Nombre ?? "Clase", clase?.ProfesorId);
+            var asigId = await AsignaturaAsync(curso, clase?.Asignatura ?? asignaturas.FirstOrDefault(a => a.CursoId == cursoId)?.Nombre
+                ?? (PautaParvulos.EsParvulo(curso.Nombre) ? "Jornada diaria" : "Clase"), clase?.ProfesorId);
             var fechaUtc = DiaUtc(dia);
             var cierre = dia.ToDateTime(TimeOnly.MinValue).Add(clase?.Bloque?.HoraFin ?? new TimeSpan(9, 30, 0)).ToUniversalTime();
             foreach (var id in porCurso.GetValueOrDefault(cursoId) ?? new List<int>())

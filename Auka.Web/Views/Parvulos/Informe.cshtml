@@ -1,0 +1,83 @@
+@* Auka.Web/Views/Parvulos/Informe.cshtml — informe al hogar del semestre (se imprime con solo el logo del colegio) *@
+@model Auka.Application.Entities.Estudiante
+@using Auka.Application.Entities
+@using Auka.Web.Controllers
+@using Auka.Web.Services
+@{
+    var per = (int)ViewBag.Periodo;
+    var edita = ViewBag.Edita == true;
+    var esApo = ViewBag.Apoderado == true;
+    var inf = (InformeParvulo?)ViewBag.Informe;
+    var logros = (Dictionary<string, NivelLogro>)ViewBag.Logros;
+    var col = (Colegio?)ViewBag.Colegio;
+    var asis = (decimal?)ViewBag.Asistencia;
+    var anio = AsistenciaController.Hoy.Year;
+    ViewData["Title"] = "Informe al hogar";
+}
+<style>@@media print { header, nav, footer, .d-print-none, .gu-btn, .au-idea { display: none !important; } .au-card { box-shadow: none !important; border: 0 !important; } table { font-size: 10pt; } }</style>
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3 d-print-none">@TempData["SuccessMessage"]</div> }
+<div class="d-print-none mb-2 d-flex flex-wrap gap-2">
+    @if (esApo) { <a href="/Familia" class="btn btn-outline-secondary btn-sm">‹ Volver</a> }
+    else
+    {
+        <a href="/Parvulos/Curso/@Model.CursoId#pauta" class="btn btn-outline-secondary btn-sm">‹ Volver al curso</a>
+        <a href="/Parvulos/Informe/@Model.Id?periodo=1" class="btn btn-sm @(per == 1 ? "btn-primary" : "btn-outline-primary")">1er semestre</a>
+        <a href="/Parvulos/Informe/@Model.Id?periodo=2" class="btn btn-sm @(per == 2 ? "btn-primary" : "btn-outline-primary")">2º semestre</a>
+    }
+    <a href="#" class="btn btn-outline-primary btn-sm" onclick="window.print();return false;">🖨️ Imprimir</a>
+</div>
+@if (edita)
+{
+    <div class="au-card p-3 mb-3 d-print-none">
+        <form method="post" action="/Parvulos/GuardarInforme">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <input type="hidden" name="periodo" value="@per" />
+            <label class="form-label fw-bold" for="ifC">Comentario de la educadora para la familia</label>
+            <textarea id="ifC" name="comentario" rows="4" maxlength="2000" class="form-control mb-2" placeholder="Cómo vivió el semestre, qué logró, en qué la familia puede acompañar en casa.">@inf?.Comentario</textarea>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <button class="btn btn-outline-primary btn-sm">💾 Guardar borrador</button>
+                @if (inf?.PublicadoUtc == null)
+                {
+                    <button class="btn btn-primary btn-sm" name="publicar" value="true" onclick="return confirm('El informe le llegará al apoderado/a y podrá verlo en AUKA. ¿Publicar?');">📤 Publicar al apoderado/a</button>
+                    <span class="small text-muted">@logros.Count de @PautaParvulos.Todos.Count() aprendizajes marcados.</span>
+                }
+                else { <span class="au-chip verde">Publicado el @HoraChile.Texto(inf.PublicadoUtc.Value)</span> }
+            </div>
+        </form>
+    </div>
+}
+<div class="au-card p-4" style="max-width:900px;margin:auto">
+    <div class="d-flex align-items-center gap-3 mb-3">
+        @if (col?.LogoRuta != null) { <img src="/Documentos/Logo/@col.Id" alt="" style="height:64px" /> }
+        <div><b>@col?.Nombre</b>@if (col?.Rbd != null) { <div class="small">RBD @col.Rbd</div> }</div>
+    </div>
+    <h5 class="text-center fw-bold mb-1">INFORME AL HOGAR</h5>
+    <div class="text-center small mb-3">@(per == 1 ? "Primer" : "Segundo") semestre @anio · Educación parvularia</div>
+    <table class="table table-sm table-bordered small mb-3">
+        <tr><th style="width:28%">Nombre</th><td>@Model.Usuario?.Nombre @Model.Usuario?.Apellido</td><th style="width:12%">RUN</th><td>@Model.Usuario?.Rut</td></tr>
+        <tr><th>Curso</th><td>@Model.Curso?.Nombre @Model.Curso?.Letra</td><th>Asistencia</th><td>@(asis == null ? "—" : asis.Value.ToString("0.0") + "%")</td></tr>
+        <tr><th>Educadora de párvulos</th><td colspan="3">@(ViewBag.Educadora ?? "—")</td></tr>
+    </table>
+    <p class="small">En educación parvularia no hay notas. Cada aprendizaje se observa durante el semestre y se describe como <b>Logrado (L)</b>, <b>En desarrollo (ED)</b> o <b>Por lograr (PL)</b>, según las Bases Curriculares de la Educación Parvularia.</p>
+    @foreach (var a in PautaParvulos.Ambitos)
+    {
+        <h6 class="fw-bold mt-3">@a.Nombre</h6>
+        <table class="table table-sm table-bordered small mb-1">
+            @foreach (var n in a.Nucleos)
+            {
+                <tr><th colspan="2" style="background:#f8fafc">@n.Nombre</th></tr>
+                @foreach (var i in n.Indicadores)
+                {
+                    <tr><td>@i.Texto</td><td class="text-center" style="width:120px">@(logros.TryGetValue(i.Clave, out var v) ? PautaParvulos.NivelTexto(v) : "—")</td></tr>
+                }
+            }
+        </table>
+    }
+    <h6 class="fw-bold mt-3">Comentario de la educadora</h6>
+    <div class="border rounded p-2 small" style="min-height:70px;white-space:pre-wrap">@(inf?.Comentario ?? "")</div>
+    <div class="d-flex justify-content-around" style="margin-top:70px">
+        <div style="border-top:1px solid #000;width:240px;text-align:center;padding-top:4px" class="small">@(ViewBag.Educadora ?? "")<br />Educadora de párvulos</div>
+        <div style="border-top:1px solid #000;width:240px;text-align:center;padding-top:4px" class="small">Apoderado/a<br />Recibí conforme</div>
+    </div>
+</div>

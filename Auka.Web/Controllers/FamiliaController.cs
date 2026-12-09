@@ -29,6 +29,8 @@ public class FamiliaHijoVm
     public int Negativas { get; set; }
     public int CitacionesPendientes { get; set; }
     public bool AccesoPropio { get; set; } = true;
+    // Prekínder o kínder: sin notas ni "pasa de curso"; tiene observaciones e informe al hogar
+    public bool Parvulo { get; set; }
 }
 
 public record FamiliaFilaVm(int HijoId, string Titulo, string Detalle, bool PuedeResponder, string? Enlace = null);
@@ -149,7 +151,8 @@ public class FamiliaController : Controller
                 Positivas = anot.Count(a => a.EstudianteId == e.Id && a.Fecha >= iniMes && a.Tipo == TipoAnotacion.Positiva),
                 Negativas = anot.Count(a => a.EstudianteId == e.Id && a.Fecha >= iniMes && a.Tipo == TipoAnotacion.Negativa),
                 CitacionesPendientes = visibles.Count(c => Citaciones.PuedeResponder(c, true, false, e.AccesoPropio)),
-                AccesoPropio = e.AccesoPropio
+                AccesoPropio = e.AccesoPropio,
+                Parvulo = Auka.Web.Services.PautaParvulos.EsParvulo(e.Curso?.Nombre)
             });
 
             // Por responder: citaciones que le tocan al apoderado/a
@@ -160,7 +163,7 @@ public class FamiliaController : Controller
         }
 
         // 4) Ojo con esto: asistencia bajo 85% y anotaciones negativas de la última semana
-        foreach (var h in vm.Hijos.Where(h => vm.EsPremium && h.Asistencia.HasValue && h.Asistencia < MinimoAsistencia))
+        foreach (var h in vm.Hijos.Where(h => vm.EsPremium && !h.Parvulo && h.Asistencia.HasValue && h.Asistencia < MinimoAsistencia))
             vm.Alertas.Add(new FamiliaFilaVm(h.Id, $"Asistencia en {h.Asistencia:0.#}%",
                 "Está bajo 85%: necesita apoyo para ponerse al día. Conversa con su profesor/a jefe.", false));
         foreach (var a in anot.Where(a => a.Tipo == TipoAnotacion.Negativa && a.Fecha >= hace7).OrderByDescending(a => a.Fecha))

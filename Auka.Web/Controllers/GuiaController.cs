@@ -25,7 +25,7 @@ public class GuiaController : Controller
 
     private string Rol()
     {
-        foreach (var r in new[] { "AdminPlataforma", "SuperAdmin", "Director", "UTP", "Inspector", "Orientadora", "Psicologo", "TrabajadorSocial", "Psicopedagogo", "Docente", "Apoderado", "Estudiante" })
+        foreach (var r in new[] { "AdminPlataforma", "SuperAdmin", "Director", "UTP", "Inspector", "Orientadora", "Psicologo", "TrabajadorSocial", "Psicopedagogo", "Docente", "EducadoraParvulos", "TecnicoParvulos", "Apoderado", "Estudiante" })
             if (User.IsInRole(r)) return r;
         return "Otro";
     }
@@ -41,6 +41,8 @@ public class GuiaController : Controller
                 "Estudiante" => "Aquí están tu Aula (materias, tareas y consultas), tu horario y tus clubes.",
                 "Apoderado" => "Aquí está todo lo de tus hijos/as: notas, asistencia, tareas y pruebas, citaciones y reuniones.",
                 "Docente" => "Aquí pasas asistencia, pones notas, armas tu aula y ves tus cursos. Solo ves los cursos donde haces clases.",
+                "EducadoraParvulos" => "En 🧸 Párvulos está tu curso: la lista del día, las observaciones para las familias, la pauta de logros y el informe al hogar.",
+                "TecnicoParvulos" => "En 🧸 Párvulos está tu curso: pasas la lista del día y registras observaciones para las familias.",
                 _ => "Desde aquí entras a cada módulo del colegio: cursos, asistencia, convivencia, citaciones, aula y más."
             }),
             new(".au-search", "Buscador", rol is "Estudiante" or "Apoderado" ? "Escribe lo que buscas y AUKA te lleva." : "Busca un alumno/a por nombre o RUT, un curso o un profesor/a."),
@@ -57,6 +59,9 @@ public class GuiaController : Controller
         ("*", new("¿Cómo cambio mi contraseña?", "Toca tu nombre arriba a la derecha y elige 🔑 Cambiar contraseña.", "/Account/CambiarPassword", "clave contraseña password cambiar")),
         ("*", new("¿Dónde están los reglamentos del colegio?", "En el menú de tu nombre, 📄 Documentos del colegio: reglamento de evaluación, reglamento interno y protocolos.", "/Documentos", "reglamento documento protocolo evaluacion interno")),
         ("*", new("¿Qué leyes cumple AUKA?", "En el menú de tu nombre, ⚖️ Normativa en AUKA: qué pide cada ley y dónde está en AUKA.", "/Documentos/Normativa", "ley decreto normativa 67 legal")),
+        ("EducadoraParvulos,TecnicoParvulos,SuperAdmin,Director,UTP", new("¿Cómo paso la lista en párvulos?", "En 🧸 Párvulos → tu curso → Lista del día: todos parten presentes; marca a quien faltó o llegó tarde y guarda.", "/Parvulos", "lista asistencia parvulos kinder prekinder")),
+        ("EducadoraParvulos,TecnicoParvulos", new("¿Cómo aviso algo a la familia?", "En tu curso → 📝 Observaciones: elige al niño/a, el tipo (alimentación, salud, ánimo…) y escribe qué pasó. Con \"Avisar\" le llega al apoderado/a.", "/Parvulos", "observacion aviso familia apoderado comio cayo")),
+        ("EducadoraParvulos,SuperAdmin,Director,UTP", new("¿Cómo hago el informe al hogar?", "En tu curso → 🌱 Pauta de logros: marca cada aprendizaje (Logrado, En desarrollo, Por lograr). Luego toca Informe, escribe el comentario y 📤 Publicar.", "/Parvulos", "informe hogar pauta logros evaluacion kinder semestre")),
         ("Apoderado", new("¿Cómo justifico una ausencia o un atraso?", "En tu inicio (Familia), toca 📝 Justificar una ausencia o atraso. Tienes el plazo que fija el colegio (por defecto 5 días hábiles).", "/Justificativos/Familia", "justificar justificativo ausencia falta atraso certificado medico licencia")),
         ("Apoderado", new("¿Dónde veo las notas de mi hijo/a?", "En el menú, Notas, o en tu inicio al elegir a tu hijo/a.", "/Notas", "notas calificaciones promedio")),
         ("Apoderado", new("¿Dónde veo las tareas y pruebas?", "En el menú, 📚 Tareas y pruebas: tareas con su estado, pruebas con sus criterios y lo que se vio en clases.", "/Aula/Familia", "tareas pruebas evaluaciones criterios calendario leccionario")),
@@ -73,6 +78,8 @@ public class GuiaController : Controller
         ("Estudiante", new("¿Dónde veo mis notas y asistencia?", "En tu inicio están tus notas, tu asistencia y Mi año.", "/Alumno", "notas asistencia promedio mi año")),
         ("Docente", new("¿Cómo paso asistencia?", "En ✅ Asistencia aparecen tus clases de hoy: toca la clase y marca la lista.", "/Asistencia", "asistencia lista pasar ausente atrasado")),
         ("Docente", new("¿Cómo subo un material o una tarea?", "En 📚 Aula, entra a tu asignatura, crea una unidad y toca Agregar material, enlace o tarea.", "/Aula", "material tarea subir ppt guia archivo aula unidad")),
+        ("Docente", new("¿Cómo armo una prueba escrita paso a paso?", "1) 📚 Aula → tu asignatura → 📝 Armar pruebas. 2) Crea la prueba (título, fecha, exigencia 60%). 3) Agrega un ítem (I, II, III) y sus preguntas: alternativas, V/F, completar, pareados, desarrollo… con su puntaje. 4) 🧪 Probar para revisarla. 5) 🖨️ Imprimir la prueba y la pauta con la escala de notas.", "/Aula", "prueba escrita armar crear constructor items preguntas imprimir pauta escala")),
+        ("Docente", new("¿Cómo saco preguntas de un libro (PDF)?", "1) En tu prueba toca 📚 Sacar del libro. 2) Sube el PDF (por ejemplo, un texto escolar del Mineduc). 3) Arrastra sobre la página para recortar. 4) 🔤 Leer el texto (si está escaneado, lo lee igual). 5) 📌 Pegar: queda como una pregunta nueva con la imagen y/o el texto.", "/Aula", "libro pdf sacar recortar texto escolar ocr imagen pegar")),
         ("Docente", new("¿Cómo programo una prueba?", "En el menú de Notas o Evaluaciones, elige el curso y programa la prueba con sus criterios.", "/Evaluaciones", "prueba evaluacion programar calendario criterios")),
         ("Docente", new("¿Cómo cambio una nota?", "En Notas, entra al libro del curso, toca Editar y escribe el motivo del cambio (queda en el historial).", "/Notas", "nota cambiar corregir editar")),
         ("Docente", new("¿Cómo escribo el leccionario?", "En 📝 Leccionario (desde Asistencia) escribes lo que pasaste en cada clase.", "/Leccionario", "leccionario contenido clase")),
