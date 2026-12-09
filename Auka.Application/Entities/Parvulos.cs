@@ -56,6 +56,40 @@ public class LogroParvulo
     public DateTime ActualizadoUtc { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>
+/// Aviso de la educadora a las familias de su curso: un aviso simple, material de apoyo (con archivo)
+/// o un pedido de materiales con fecha límite, que cada apoderado/a responde (lo enviaré, ya lo envié, no puedo).
+/// Al quitarlo no se borra: queda inactivo.
+/// </summary>
+public class AvisoParvulo
+{
+    public int Id { get; set; }
+    public int ColegioId { get; set; }
+    public int CursoId { get; set; }
+    public string Tipo { get; set; } = "Aviso";          // Aviso, Material, Pedido
+    public string Titulo { get; set; } = string.Empty;
+    public string Texto { get; set; } = string.Empty;
+    public DateOnly? FechaLimite { get; set; }          // pedidos: hasta cuándo traerlo
+    public string? ArchivoRuta { get; set; }            // relativa a App_Data (nunca pública)
+    public string? ArchivoNombre { get; set; }
+    public int CreadoPorId { get; set; }
+    public DateTime CreadoUtc { get; set; } = DateTime.UtcNow;
+    public bool Activo { get; set; } = true;
+}
+
+/// <summary>Respuesta del apoderado/a a un pedido de materiales (una por niño/a; si responde de nuevo, se actualiza).</summary>
+public class RespuestaAvisoParvulo
+{
+    public int Id { get; set; }
+    public int ColegioId { get; set; }
+    public int AvisoId { get; set; }
+    public int EstudianteId { get; set; }
+    public int ApoderadoUsuarioId { get; set; }
+    public string Estado { get; set; } = "Lo enviaré";  // Lo enviaré, Ya lo envié, No puedo
+    public string? Comentario { get; set; }
+    public DateTime RespondidoUtc { get; set; } = DateTime.UtcNow;
+}
+
 /// <summary>Informe al hogar de un semestre: el comentario de la educadora y cuándo lo publicó al apoderado/a.</summary>
 public class InformeParvulo
 {

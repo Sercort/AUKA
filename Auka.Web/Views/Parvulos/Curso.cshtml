@@ -34,6 +34,7 @@
 
 <div class="d-flex flex-wrap gap-2 mb-3 small">
     <a class="au-chip" href="#lista">✅ Lista del día</a>
+    <a class="au-chip" href="#avisos">📣 Avisos y material</a>
     <a class="au-chip" href="#obs">📝 Observaciones</a>
     <a class="au-chip" href="#pauta">🌱 Pauta de logros</a>
     <a class="au-chip" href="#retiros">🚪 Retiros y familias</a>
@@ -93,6 +94,72 @@
             <button class="btn btn-primary btn-sm">💾 Guardar lista</button>
             <span class="small text-muted ms-2">En párvulos la asistencia no define si pasa de curso; sirve para acompañar a cada familia.</span>
         </form>
+    }
+</div>
+
+<!-- Avisos y material para las familias -->
+<div class="au-card p-3 mb-3" id="avisos">
+    <h5 class="fw-bold">📣 Avisos y material para las familias</h5>
+    <p class="small text-muted">Les llega a todos los apoderados/as del curso (en su inicio y en la campana). Con <b>Pedido de materiales</b> cada familia responde si lo enviará, y aquí ves quién falta.</p>
+    @if (editaPauta)
+    {
+        <details class="mb-3" @(Model.Avisos.Count == 0 ? "open" : "")>
+            <summary class="fw-bold small">➕ Nuevo aviso, material o pedido</summary>
+            <form method="post" action="/Parvulos/PublicarAviso" enctype="multipart/form-data" class="row g-2 mt-1" id="avForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="cursoId" value="@c.Id" />
+                <div class="col-md-3"><label class="form-label small mb-0" for="avTipo">Tipo</label>
+                    <select id="avTipo" name="tipo" class="form-select form-select-sm">
+                        <option value="Aviso">📣 Aviso</option><option value="Material">📎 Material de apoyo</option><option value="Pedido">🧺 Pedido de materiales</option>
+                    </select></div>
+                <div class="col-md-6"><label class="form-label small mb-0" for="avTit">Título</label>
+                    <input id="avTit" name="titulo" maxlength="150" required class="form-control form-control-sm" placeholder="Ej.: Traer una caja de zapatos forrada" /></div>
+                <div class="col-md-3" id="avFechaBox" style="display:none"><label class="form-label small mb-0" for="avFecha">Traer hasta el</label>
+                    <input id="avFecha" type="date" name="fechaLimite" min="@hoy.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+                <div class="col-12"><label class="form-label small mb-0" for="avTxt">Detalle (opcional)</label>
+                    <textarea id="avTxt" name="texto" rows="2" maxlength="2000" class="form-control form-control-sm" placeholder="Ej.: Para el proyecto de reciclaje. Si no tienen caja, avisen y el colegio les facilita una."></textarea></div>
+                <div class="col-md-8"><label class="form-label small mb-0" for="avArch">Archivo (opcional: foto, PDF, audio; hasta 20 MB)</label>
+                    <input id="avArch" type="file" name="archivo" class="form-control form-control-sm" /></div>
+                <div class="col-md-4 d-flex align-items-end"><button class="btn btn-primary btn-sm w-100">📤 Publicar a las familias</button></div>
+            </form>
+            <script>
+                (function () {
+                    var t = document.getElementById('avTipo'), b = document.getElementById('avFechaBox'), f = document.getElementById('avFecha');
+                    function ver() { var p = t.value !== 'Aviso'; b.style.display = p ? 'block' : 'none'; f.required = t.value === 'Pedido'; if (!p) f.value = ''; }
+                    t.addEventListener('change', ver); ver();
+                })();
+            </script>
+        </details>
+    }
+    @if (Model.Avisos.Count == 0) { <p class="text-muted small mb-0">Aún no hay avisos publicados para este curso.</p> }
+    @foreach (var a in Model.Avisos)
+    {
+        <div class="border rounded p-2 mb-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <b>@ParvulosController.TipoAvisoTexto(a.A.Tipo): @a.A.Titulo</b>
+                @if (a.A.FechaLimite != null) { <span class="au-chip @(a.A.FechaLimite < hoy ? "" : "sol")">hasta el @a.A.FechaLimite.Value.ToString("dddd d 'de' MMMM", cl)</span> }
+                <span class="small text-muted ms-auto">@HoraChile.ALocal(a.A.CreadoUtc).ToString("dd-MM HH:mm") · @a.Autor</span>
+                @if (editaPauta)
+                {
+                    <form method="post" action="/Parvulos/QuitarAviso" class="d-inline" onsubmit="return confirm('¿Quitar este aviso? Las familias dejarán de verlo.');">
+                        @Html.AntiForgeryToken()<input type="hidden" name="id" value="@a.A.Id" />
+                        <button class="btn btn-sm btn-outline-secondary py-0">Quitar</button>
+                    </form>
+                }
+            </div>
+            @if (!string.IsNullOrEmpty(a.A.Texto)) { <div class="small" style="white-space:pre-wrap">@a.A.Texto</div> }
+            @if (a.A.ArchivoNombre != null) { <a class="small" href="/Parvulos/AvisoArchivo/@a.A.Id">📎 @a.A.ArchivoNombre</a> }
+            @if (a.A.Tipo == "Pedido")
+            {
+                <div class="small mt-1">✅ Ya lo enviaron: <b>@a.Cuenta("Ya lo envié")</b> · 🕓 Lo enviarán: <b>@a.Cuenta("Lo enviaré")</b> · ❌ No pueden: <b>@a.Cuenta("No puedo")</b> · Sin responder: <b>@a.SinResponder</b></div>
+                @if (a.Respuestas.Count > 0)
+                {
+                    <details class="small"><summary>Ver respuestas</summary>
+                        <ul class="mb-0">@foreach (var r in a.Respuestas) { <li><b>@r.Nino</b>: @r.Estado@(string.IsNullOrEmpty(r.Comentario) ? "" : " · " + r.Comentario)</li> }</ul>
+                    </details>
+                }
+            }
+        </div>
     }
 </div>
 

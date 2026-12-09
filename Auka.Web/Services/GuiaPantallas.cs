@@ -502,6 +502,7 @@ public static class GuiaPantallas
         {
             I("🧸 Tu curso", "Todo lo del día en una sola pantalla. La educadora y sus técnicos ven solo su curso."),
             S("#lista", "✅ Lista del día", "Todos parten presentes: marca a quien faltó o llegó tarde y guarda. Las listas de la semana se pueden corregir."),
+            S("#avisos", "📣 Avisos y material", "Avisos, material de apoyo o pedidos de materiales para todo el curso. En los pedidos ves qué familias lo enviarán y cuáles faltan."),
             S("#obs", "📝 Observaciones", "No son anotaciones: son avisos para la familia (comió poco, se cayó, logró algo). Con \"Avisar\" le llega al apoderado/a."),
             S("#pauta", "🌱 Pauta de logros", "La educadora marca cada aprendizaje: Logrado, En desarrollo o Por lograr. Con eso arma el informe al hogar."),
             S("#retiros", "🚪 Retiros", "Antes de entregar a un niño/a, revisa que quien lo retira esté en la lista (apoderado/a o autorizado/a con RUT)."),

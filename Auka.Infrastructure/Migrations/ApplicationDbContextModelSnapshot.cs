@@ -559,6 +559,62 @@ namespace Auka.Infrastructure.Migrations
                     b.ToTable("AutorizadosRevision", (string)null);
                 });
 
+            modelBuilder.Entity("Auka.Application.Entities.AvisoParvulo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ArchivoNombre")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("ArchivoRuta")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CreadoPorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreadoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CursoId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("FechaLimite")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CursoId", "Activo");
+
+                    b.ToTable("AvisosParvulo", (string)null);
+                });
+
             modelBuilder.Entity("Auka.Application.Entities.AvisoRetiro", b =>
                 {
                     b.Property<int>("Id")
@@ -3529,6 +3585,46 @@ namespace Auka.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("ReglasPromocion", (string)null);
+                });
+
+            modelBuilder.Entity("Auka.Application.Entities.RespuestaAvisoParvulo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApoderadoUsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AvisoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ColegioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Comentario")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("EstudianteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RespondidoUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AvisoId", "EstudianteId")
+                        .IsUnique();
+
+                    b.ToTable("RespuestasAvisoParvulo", (string)null);
                 });
 
             modelBuilder.Entity("Auka.Application.Entities.RetiroEstudiante", b =>

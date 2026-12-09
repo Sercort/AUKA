@@ -49,6 +49,7 @@
         <span class="ms-auto btn btn-success btn-sm">Responder</span>
     </a>
 }
+@if (TempData["SuccessMessage"] != null) { <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div> }
 <div class="au-head compacto">
     <div class="txt">
         <h2>¡Hola, @Model.NombreApoderado!</h2>
@@ -183,6 +184,37 @@
                     foreach (var o in pv.Observaciones)
                     {
                         <div class="fa-fila"><b>@Auka.Web.Services.PautaParvulos.Emoji(o.Tipo) @o.Tipo</b><span class="text-muted small">@o.Fecha.ToString("dd-MM")</span><span style="flex:1 1 100%">@o.Texto</span></div>
+                    }
+                }
+            </div>
+            <div class="au-card fa-card" style="flex:1 1 100%">
+                <h3>📣 Avisos y material del curso</h3>
+                @if (pv == null || pv.Avisos.Count == 0) { <p class="text-muted mb-0">No hay avisos nuevos de la educadora.</p> }
+                else
+                {
+                    foreach (var a in pv.Avisos)
+                    {
+                        <div class="fa-fila" style="align-items:flex-start">
+                            <div style="flex:1 1 320px">
+                                <b>@Auka.Web.Controllers.ParvulosController.TipoAvisoTexto(a.Tipo): @a.Titulo</b>
+                                @if (a.FechaLimite != null) { <span class="small" style="color:#c2580a;font-weight:800"> · hasta el @a.FechaLimite.Value.ToString("dddd d 'de' MMMM", cl)</span> }
+                                @if (!string.IsNullOrEmpty(a.Texto)) { <div class="small" style="white-space:pre-wrap">@a.Texto</div> }
+                                @if (a.ArchivoNombre != null) { <a class="small" href="/Parvulos/AvisoArchivo/@a.Id">📎 @a.ArchivoNombre</a> }
+                            </div>
+                            @if (a.Tipo == "Pedido")
+                            {
+                                var mia = pv.MisRespuestas.GetValueOrDefault(a.Id);
+                                <form method="post" action="/Parvulos/ResponderAviso" class="d-flex flex-wrap gap-1 align-items-center">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@a.Id" /><input type="hidden" name="estudianteId" value="@sel.Id" />
+                                    @foreach (var e in Auka.Web.Controllers.ParvulosController.EstadosPedido)
+                                    {
+                                        <button name="estado" value="@e" class="btn btn-sm @(mia == e ? "btn-primary" : "btn-outline-primary")">@e</button>
+                                    }
+                                    <input name="comentario" maxlength="300" class="form-control form-control-sm" style="max-width:220px" placeholder="Comentario (opcional)" aria-label="Comentario para la educadora" />
+                                </form>
+                            }
+                        </div>
                     }
                 }
             </div>
